@@ -15,14 +15,18 @@
   const lastWorld = () => { const o = G.WORLDS.filter(w => G.worldOpen(w.id)); return (o.find(w => !G.beaten(w.id)) || o[o.length - 1]).id; };
   const nextStage = () => { const w = lastWorld(), i = [0, 1, 2, 3, 4].find(i => !G.stars(w, i)); return { w, i: i ?? 4 }; };
 
+  // The game carries the player's own name once they have picked one.
+  const gameName = () => (S.named ? S.name : 'Valerie') + '’s Pickleball World Games';
+  // Shrinks a line of text until a long name fits its box.
+  const fit = el => { const go = () => { el.style.fontSize = ''; for (let px = parseFloat(getComputedStyle(el).fontSize); px > 9 && el.scrollWidth > el.clientWidth; px -= .5) el.style.fontSize = px + 'px'; }; go(); document.fonts?.ready.then(go); };
   // ---------- screens ----------
   const SC = {
     menu: { home: 1, html() { const n = nextStage(), w = G.world(n.w), L = G.levelInfo();
-      return `<button class="user" data-user>${ic('user')}<span>${G.net.signedIn() ? esc(S.name) : 'Sign in'}</span></button><div class="logo"><small>Valerie’s Pickleball World Games</small><h1>Road to Gold</h1></div><div class="stack"><div class="row"><button class="pill" data-skills>${ic('star')}Level ${L.level}${G.skillPoints() ? `<i class="dot">${G.skillPoints()}</i>` : ''}</button><span class="pill">${ic('coin')}${fmt(S.coins)}</span><span class="pill">${ic('trophy')}${G.totalStars()} stars</span></div>
+      return `<button class="user" data-user>${ic('user')}<span>${G.net.signedIn() ? esc(S.name) : 'Sign in'}</span></button><div class="logo"><small>${esc(gameName())}</small><h1>Road to Gold</h1></div><div class="stack"><div class="row"><button class="pill" data-skills>${ic('star')}Level ${L.level}${G.skillPoints() ? `<i class="dot">${G.skillPoints()}</i>` : ''}</button><span class="pill">${ic('coin')}${fmt(S.coins)}</span><span class="pill">${ic('trophy')}${G.totalStars()} stars</span></div>
       <button class="btn play" data-act="go"><b>Play</b><span>${esc(w.name)}: ${G.STAGES[n.i].t.toLowerCase()}</span></button>
       <div class="modes">${[['career', 'globe', 'Career', 'Climb through every world'], ['adventure', 'compass', 'Adventure', 'Explore, find treasure, do quests'], ['cups', 'trophy', 'Tournaments', 'Four cups, one World Games'], ['courses', 'run', 'Obstacle courses', 'Race the clock and rivals'], ['multi', 'people', 'Multiplayer', 'Together, against, or online'], ['practice', 'target', 'Practice', 'Drills for every shot']].map(([id, i, n, d]) => `<button class="tile" data-go="${id}">${ic(i)}<b>${n}</b><span>${d}</span></button>`).join('')}</div>
       <div class="links">${[['daily', 'sun', 'Daily'], ['locker', 'shirt', 'Locker'], ['team', 'shield', 'Team'], ['courts', 'court', 'Courts'], ['awards', 'bars', 'Awards'], ['settings', 'gear', 'Settings']].map(([id, i, n]) => `<button data-go="${id}">${ic(i)}${n}${id === 'locker' && G.skillPoints() ? `<i class="dot">${G.skillPoints()}</i>` : ''}</button>`).join('')}</div></div>`; },
-      on(el) { $('[data-user]', el).onclick = userMenu; $('[data-skills]', el).onclick = () => ui.show('locker', { tab: 'skills' }); $('[data-act=go]', el).onclick = () => { const n = nextStage(); G.play.stage(n.w, n.i); }; } },
+      on(el) { fit($('.logo small', el)); $('[data-user]', el).onclick = userMenu; $('[data-skills]', el).onclick = () => ui.show('locker', { tab: 'skills' }); $('[data-act=go]', el).onclick = () => { const n = nextStage(); G.play.stage(n.w, n.i); }; } },
 
     career: { wide: 1, html: () => head('Career', 'menu') + `<div class="panel"><p>Win all five stages to beat a world and open what comes after it. Finishing its three adventure quests works too.</p><div class="worlds">${G.WORLDS.map(w => { const o = G.worldOpen(w.id); return `<button class="world ${o ? '' : 'lock'}" data-w="${w.id}">${art(w)}<span class="stars">${o ? ic('star') + G.worldStars(w.id) + ' of 15' : ic('lock') + 'Locked'}</span><div><b>${o || !w.secret ? w.name : 'Secret world'}</b><span>${o ? w.kind + (G.beaten(w.id) ? ' · champion beaten' : '') : w.secret || 'Beat ' + G.world(w.after).name}</span></div></button>`; }).join('')}</div></div>`,
       on(el) { $$('[data-w]', el).forEach(b => b.onclick = () => G.worldOpen(b.dataset.w) ? ui.show('world', { id: b.dataset.w }) : lockedMsg(b.dataset.w)); } },
@@ -160,6 +164,7 @@
   // ---------- start ----------
   try {
     if (G.input.touch) document.body.classList.add('touch'); G.stage.init(document.getElementById('c')); G.input.bindTouch(); ui.show('menu');
+    $('#title small').textContent = gameName(); fit($('#title small'));
     // Title screen: signed-in players just press Play, everyone else picks an account or guest play.
     const go = $('#start'), known = G.net.signedIn(), enter = next => { $$('#title button').forEach(b => b.disabled = true); G.audioStart(); const t = $('#title'); t.classList.add('off'); setTimeout(() => t.remove(), 400); next?.(); };
     go.disabled = false; go.textContent = known ? 'Play' : 'Play as guest'; go.onclick = () => enter(setup); synced = !known; $('#title').classList.toggle('choose', !known); $('#mkacc').hidden = $('#signin').hidden = known;
