@@ -3,7 +3,7 @@
 (() => {
   const KEY = 'valerie-pickleball-v1';
   const fresh = () => ({
-    v: 1, at: 0, name: 'Valerie', look: G.defaultLook(), coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
+    v: 1, at: 0, name: 'Player', named: false, look: G.defaultLook(), coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
     career: {}, adv: {}, cups: {}, bestCourse: {}, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' },
     serve: 'classic', team: { name: 'Golden Dinks', col: '#ffc531', emblem: 'star', partner: 'Mateo Cruz' }, courts: [], bestTarget: 0, bestDink: 0,
     set: { sound: 70, music: 40, assist: true, scoring: 'rally', diff: 'normal', quality: 'auto', side: 'right', shake: true },
@@ -11,11 +11,12 @@
   const merge = (a, b) => { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) merge(a[k], b[k]); else if (b[k] !== undefined) a[k] = b[k]; } return a; };
   let S = fresh();
   try { const raw = localStorage.getItem(KEY); if (raw) S = merge(fresh(), JSON.parse(raw)); } catch (e) { /* private mode: play without saving */ }
+  if (!S.named && !['Valerie', 'Player'].includes(S.name)) S.named = true; // named before the game asked
   G.S = S;
   let timer = 0;
   G.save = () => { S.at = Date.now(); clearTimeout(timer); timer = setTimeout(G.saveNow, 400); };
   G.saveNow = () => { clearTimeout(timer); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } G.cloudSave?.(); };
-  G.adopt = other => { const f = merge(fresh(), other); for (const k in S) delete S[k]; Object.assign(S, f); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
+  G.adopt = other => { const f = merge(fresh(), other); f.named = f.named || !['Valerie', 'Player'].includes(f.name); for (const k in S) delete S[k]; Object.assign(S, f); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
   G.resetSave = () => { const f = fresh(); for (const k in S) delete S[k]; Object.assign(S, f); G.save(); };
   addEventListener('pagehide', () => G.saveNow());
 
