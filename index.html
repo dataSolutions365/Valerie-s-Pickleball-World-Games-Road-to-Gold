@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Valerie's Pickleball World Games: Road to Gold</title>
+<meta name="claude:search" content="A 3D pickleball game for phones and computers. Create a player, then travel through themed worlds with career, adventure, tournament, obstacle course, practice, daily and multiplayer modes. Bright cartoon sports game with power-ups, a court designer, trophies and medal ceremonies.">
+<meta name="description" content="A free 3D pickleball adventure for phones and computers. Create your player, travel the worlds and go for gold.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#10264a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Road to Gold">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+
+<div id="hud" hidden>
+  <div id="board">
+    <div class="side a"><i class="srv" id="srvA"></i><span id="nA"></span><b id="sA">0</b></div>
+    <div class="side b"><b id="sB">0</b><span id="nB"></span><i class="srv" id="srvB"></i></div>
+    <p><strong id="hudTitle"></strong><span id="call"></span></p>
+  </div>
+  <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+  <div id="wind" hidden><svg viewBox="0 0 40 20" id="windArrow"><path d="M2 8h24V2l12 8-12 8v-6H2z"/></svg><span id="windTxt"></span></div>
+  <div id="banner" aria-live="polite"></div>
+  <div id="tag"></div>
+  <div id="meter" hidden><i></i><b id="needle"></b><span>Short</span><span>Perfect</span><span>Out</span></div>
+  <p id="keys"></p>
+  <div id="controls">
+    <div id="stickzone"><div id="stick"><div id="knob"></div></div></div>
+    <button data-btn="p" id="btnP" hidden><svg viewBox="0 0 24 24"><path id="pIcon"/></svg><span id="lblP"></span></button>
+    <button data-btn="c" id="btnC"><span id="lblC">Lob</span></button>
+    <button data-btn="b" id="btnB"><span id="lblB">Dink</span></button>
+    <button data-btn="a" id="btnA"><span id="lblA">Drive</span></button>
+  </div>
+</div>
+
+<main id="ui"><div id="loading"><h1>Road to Gold</h1><p id="loadmsg">Loading the courts…</p></div></main>
+<div id="toasts" aria-live="polite"></div>
+
+<script src="lib/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/save.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/art.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/match.js"></script>
+<script src="js/course.js"></script>
+<script src="js/explore.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/net.js"></script>
+<script src="js/play.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

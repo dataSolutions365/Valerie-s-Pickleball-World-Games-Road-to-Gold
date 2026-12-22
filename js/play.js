@@ -1,0 +1,91 @@
+// Starts every kind of game and hands out rewards when it ends.
+(() => {
+  const S = G.S, ui = () => G.ui, play = G.play = {};
+  const enter = view => { G.ui.clear(); G.stage.set(view); G.input.clear(); G.input.active = true; };
+  const leave = () => { document.getElementById('hud').hidden = true; G.input.active = false; G.input.local2 = false; G.input.clear(); };
+  play.retry = null; play.quit = null;
+
+  // o: { world, foes, doubles, coop, versus, to, wx, haz, powers, mod, custom, title, onEnd(win, match), quit() }
+  play.match = o => {
+    const me = G.myPlayer(); let pl;
+    if (o.versus) { me.name = S.name; pl = [me, { ...G.foe(o.foes[0], o.fw || o.world.id, .5), ctl: 'p2', name: 'Player 2' }]; }
+    else if (o.doubles) { const pa = G.partner(); if (o.coop) { pa.ctl = 'p2'; pa.name = 'Player 2'; } me.look.topCol = S.team.col; pl = [me, pa, ...o.foes.map(n => G.foe(n, o.fw || o.world.id, o.skill))]; if (pl.length < 4) pl.push(G.foe('Partner ' + o.foes[0], o.fw || o.world.id, o.skill)); }
+    else pl = [me, G.foe(o.foes[0], o.fw || o.world.id, o.skill)];
+    G.input.local2 = !!(o.versus || o.coop);
+    const m = new G.Match({ world: o.world, players: pl, to: o.to || 7, scoring: S.set.scoring, wx: o.wx, hazards: o.haz, powers: o.powers ?? o.haz, mod: o.mod }); m.players.forEach(p => { if (p.ctl !== 'ai') p.assist = S.set.assist; });
+    play.retry = () => play.match(o); play.quit = o.quit || (() => ui().show('menu'));
+    enter(new G.MatchView({ match: m, world: o.world, wx: o.wx, custom: o.custom, title: o.title, onEnd: () => { leave(); const win = m.winner === 0; if (!o.versus) commit(m, win, o); o.onEnd(win, m); } })); G.music(o.world); G.tipOnce?.();
+  };
+  function commit(m, win, o) {
+    const s = m.stats, st = S.stats; for (const k of ['aces', 'perfects', 'dinks', 'smashes', 'lobs', 'powers', 'points']) if (s[k]) G.bump(k, s[k]); G.bump('longRally', s.longRally, 'max'); G.bump('played'); if (win) { G.bump('wins'); if (o.doubles) G.bump('doublesWins'); if (m.score[1] === 0 && o.to >= 5) G.bump('flawless'); }
+  }
+  const reward = (win, m, skill, k = 1) => { const c = Math.round((win ? 40 + skill * 90 + m.to * 4 : 12 + m.score[0] * 2) * k), x = Math.round((win ? 50 + skill * 60 : 20) * k); G.addCoins(c); G.addXP(x); return { coins: c, xp: x }; };
+  const lines = m => [['Longest rally', m.stats.longRally + ' shots'], ['Perfect shots', m.stats.perfects], ['Aces', m.stats.aces]];
+
+  // ---------- career ----------
+  play.stage = (wid, si) => {
+    const w = G.world(wid), wi = G.WORLDS.indexOf(w), st = G.STAGES[si], sk = G.stageSkill(wi, si), quit = () => ui().show('world', { id: wid });
+    if (st.mode === 'course') return play.course({ world: w, title: w.name + ' course', quit, onEnd: r => { if (r.medal) G.setStars(wid, si, r.medal); after({ stars: r.medal, wid, si, ...r }); } });
+    const f = { singles: [w.foes[[0, 0, 1, 3, 4][si]]], doubles: [w.foes[1], w.foes[2]] }[st.mode];
+    play.match({ world: w, foes: f, doubles: st.mode === 'doubles', to: st.to, skill: sk, wx: w.wx[st.wx], haz: st.haz, title: st.t, quit, onEnd: (win, m) => {
+      const d = m.score[0] - m.score[1], stars = !win ? 0 : d >= Math.ceil(st.to * .6) ? 3 : d >= 3 ? 2 : 1, first = win && !G.stars(wid, si), r = reward(win, m, sk, st.boss ? 2 : 1); if (win) G.setStars(wid, si, stars);
+      const next = () => ui().result({ title: win ? 'You win!' : 'So close', score: m.score.join(' – '), stars, coins: r.coins, xp: r.xp, lines: lines(m), sub: win ? (first && si < 4 ? 'Next stage unlocked' : '') : f.join(' and ') + ' took this one. Try again.', again: () => play.stage(wid, si), next: win && si < 4 ? () => play.stage(wid, si + 1) : null, home: quit });
+      if (win && st.boss) play.ceremony({ world: w, title: w.name + ' champion', podium: [{ name: S.name, look: S.look }, { name: f[0], look: G.foeLook(f[0], wid) }, { name: w.foes[3], look: G.foeLook(w.foes[3], wid) }], done: next }); else next();
+    } });
+    function after(r) { ui().result({ title: ['Out of the medals', 'Bronze', 'Silver', 'Gold'][r.stars], score: r.time.toFixed(1) + ' s', stars: r.stars, coins: r.coins, xp: r.xp, lines: r.lines, sub: r.stars ? '' : 'Finish faster to earn a medal and open the next stage.', again: () => play.stage(wid, si), next: r.stars && si < 4 ? () => play.stage(wid, si + 1) : null, home: quit }); }
+  };
+
+  // ---------- obstacle courses ----------
+  play.course = o => {
+    const w = o.world, L = o.layout || G.courseLayout(w.id), wi = G.WORLDS.indexOf(w), sk = G.clamp(.15 + wi * .08 + G.difficulty(), 0, 1), riv = o.solo ? [] : [0, 1, 2].map(i => ({ name: w.foes[i], look: G.foeLook(w.foes[i], w.id), skill: G.clamp(sk + (i - 1) * .12, 0, 1) }));
+    play.retry = () => play.course(o); play.quit = o.quit || (() => ui().show('courses'));
+    enter(new G.CourseView({ world: w, layout: L, rivals: riv, title: o.title, look: o.look, name: o.name, onEnd: r => {
+      leave(); if (o.party) return o.onEnd(r); const was = S.bestCourse[w.id], best = !was || r.time < was; if (best) S.bestCourse[w.id] = Math.round(r.time * 100) / 100; G.bump('courses'); if (r.medal === 3) G.bump('courseGolds');
+      const c = r.coins * 2 + [10, 25, 45, 70][r.medal] + (r.place === 1 ? 25 : 0), xp = 25 + r.medal * 15; G.addCoins(c); G.addXP(xp); G.save(); o.onEnd({ ...r, coins: c, xp, lines: [['Place', r.place + ' of ' + r.of], ['Gold time', L.gold.toFixed(1) + ' s'], [best ? 'New best' : 'Your best', S.bestCourse[w.id].toFixed(1) + ' s']] });
+    } })); G.music(w);
+  };
+  play.freeCourse = wid => { const w = G.world(wid), home = () => ui().show('courses'); play.course({ world: w, title: w.name + ' course', quit: home, onEnd: r => { if (r.medal && G.stageOpen(wid, 1)) G.setStars(wid, 1, r.medal); ui().result({ title: ['Finished', 'Bronze', 'Silver', 'Gold'][r.medal], score: r.time.toFixed(1) + ' s', stars: r.medal, coins: r.coins, xp: r.xp, lines: r.lines, again: () => play.freeCourse(wid), home }); } }); };
+  // Pass and play: 2 to 4 people take turns on one device.
+  play.party = (wid, n) => {
+    const w = G.world(wid), seed = Math.floor(Math.random() * 1e6), L = G.courseLayout(wid, 0, seed), res = [], home = () => ui().show('multi'); const turn = i => ui().modal({ title: 'Player ' + (i + 1), text: i ? 'Pass the device to player ' + (i + 1) + '. Beat ' + Math.min(...res.map(r => r.time)).toFixed(1) + ' s.' : 'Same course for everyone. Fastest time wins.', yes: 'Start run', go: () => play.course({ world: w, layout: L, solo: true, party: true, name: 'Player ' + (i + 1), title: 'Player ' + (i + 1), look: i ? { ...G.foeLook('party' + i, 'beach') } : S.look, quit: home, onEnd: r => { res.push({ n: 'Player ' + (i + 1), time: r.time }); if (i + 1 < n) turn(i + 1); else { const o = res.slice().sort((a, b) => a.time - b.time); ui().result({ title: o[0].n + ' wins', score: o[0].time.toFixed(1) + ' s', lines: o.map((q, k) => [(k + 1) + '. ' + q.n, q.time.toFixed(1) + ' s']), again: () => play.party(wid, n), home }); } } }), no: home });
+    turn(0);
+  };
+
+  // ---------- tournaments: 8 entrants, 3 rounds ----------
+  play.newCup = (id, doubles) => { const c = G.CUPS.find(x => x.id === id), pool = G.WORLDS.slice(0, 8).flatMap(w => w.foes.slice(0, 4).map(n => [n, w.id])).concat(id === 'games' ? G.WORLDS.slice(0, 8).map(w => [w.foes[4], w.id]) : []), names = []; while (names.length < 7) { const p = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; names.push(p); } S.cup = { id, doubles, round: 0, R: [[null, ...names]], scores: [], skills: names.map((n, i) => G.clamp(c.skill + (i - 3) * .035, .02, .98)) }; G.save(); };
+  const seedOf = (c, e) => e === null ? .5 : c.skills[c.R[0].findIndex(x => x && x[0] === e[0]) - 1];
+  play.cupMatch = () => {
+    const c = S.cup, cup = G.CUPS.find(x => x.id === c.id), foe = c.R[c.round][1], final = c.round === 2, w = G.world(final || cup.id === 'games' ? cup.w : foe[1]), home = () => ui().show('cup'), sk = G.clamp(seedOf(c, foe) + c.round * .05, 0, 1);
+    play.match({ world: w, fw: foe[1], foes: c.doubles ? [foe[0], G.world(foe[1]).foes.find(n => n !== foe[0])] : [foe[0]], doubles: c.doubles, to: cup.to, skill: sk, wx: w.wx[final ? 0 : 1], haz: cup.id !== 'games' && c.round > 0, title: cup.n + ' · ' + ['Quarter-final', 'Semi-final', 'Final'][c.round], quit: home, onEnd: (win, m) => {
+      const r = reward(win, m, sk), cur = c.R[c.round], nx = [win ? null : foe], sc = [m.score.join('–')]; for (let i = 2; i < cur.length; i += 2) { const a = cur[i], b = cur[i + 1], pa = .5 + (seedOf(c, a) - seedOf(c, b)) * 2.4, aw = Math.random() < pa, lo = Math.floor(Math.random() * (cup.to - 1)); nx.push(aw ? a : b); sc.push(aw ? cup.to + '–' + lo : lo + '–' + cup.to); } c.scores[c.round] = sc; c.R.push(nx); c.round++;
+      const place = win ? (final ? 'gold' : '') : final ? 'silver' : c.round === 2 ? 'bronze' : 'out';
+      if (!place) { G.save(); return ui().result({ title: 'Through!', score: m.score.join(' – '), coins: r.coins, xp: r.xp, lines: lines(m), sub: final ? '' : 'Next up: ' + ['', 'the semi-final', 'the final'][c.round], next: () => ui().show('cup'), nextLabel: 'See the bracket', home }); }
+      c.over = place; const T = S.cups[c.id] = S.cups[c.id] || { gold: 0, silver: 0, bronze: 0 }, prize = { gold: cup.prize, silver: Math.round(cup.prize * .45), bronze: Math.round(cup.prize * .2), out: 0 }[place];
+      if (place !== 'out') G.watchUnlocks(() => { T[place]++; }); G.addCoins(prize); if (place === 'gold') { G.bump('cups'); if (c.id === 'games') G.bump('games'); G.addXP(200); } G.save();
+      const end = () => ui().result({ title: { gold: 'Champion!', silver: 'Silver medal', bronze: 'Bronze medal', out: 'Knocked out' }[place], score: m.score.join(' – '), coins: r.coins + prize, xp: r.xp, lines: lines(m), sub: place === 'gold' ? cup.n + ' winner' : place === 'out' ? 'Win one round to reach the medals.' : '', again: () => { play.newCup(c.id, c.doubles); ui().show('cup'); }, againLabel: 'Enter again', home: () => ui().show('cups') });
+      if (place === 'out') return end(); const meP = { name: S.name, look: S.look }, fl = e => ({ name: e[0], look: G.foeLook(e[0], e[1]) }), others = c.R[1].filter(e => e && e[0] !== foe[0]); const pod = place === 'gold' ? [meP, fl(foe), fl(others[0])] : place === 'silver' ? [fl(foe), meP, fl(others[0])] : [fl(foe), fl(c.R[2][1] || others[0]), meP];
+      play.ceremony({ world: G.world('arena'), title: cup.n, podium: pod, done: end });
+    } });
+  };
+  play.ceremony = o => { G.ui.clear(); G.stage.set(new G.CeremonyView({ ...o, reveal: i => G.ui.ceremonyName(o, i) })); G.music(G.world('arena')); G.ui.ceremony(o); };
+
+  // ---------- quick, custom, daily, practice ----------
+  play.quick = (wid, o = {}) => { const w = G.world(wid), foe = o.foe || G.pick(w.foes), wi = G.WORLDS.indexOf(w), sk = o.skill ?? G.stageSkill(wi, 2), wx = o.wx || G.pick(w.wx), home = o.home || (() => ui().show('multi')); play.match({ world: w, foes: o.doubles ? [foe, w.foes.find(n => n !== foe)] : [foe], doubles: o.doubles, versus: o.versus, coop: o.coop, to: o.to || 7, skill: sk, wx, haz: o.haz ?? true, powers: o.powers, mod: o.mod, custom: o.custom, title: o.title || w.name, quit: home, onEnd: (win, m) => { const r = o.versus ? { coins: 0, xp: 0 } : reward(win, m, sk, o.k || 1); if (o.done?.(win, m)) return; ui().result({ title: o.versus ? (win ? S.name : 'Player 2') + ' wins' : win ? 'You win!' : 'So close', score: m.score.join(' – '), coins: r.coins, xp: r.xp, lines: lines(m), again: () => play.quick(wid, o), home }); } }); };
+  play.daily = () => { const d = G.dailyFor(G.today()), D = G.daily(); play.quick(d.world, { foe: d.foe, mod: d.mod, to: 7, haz: true, skill: .3 + Math.min(.45, G.totalStars() / 200), title: 'Daily match: ' + d.mod.n, home: () => ui().show('daily'), done: win => { if (win && !D.match) { D.match = true; G.addCoins(150); G.toast('Daily match won', '150 coins', 'sun'); G.save(); } } }); };
+  play.court = c => { const w = G.world(c.world); play.quick(c.world, { custom: c, wx: w.wx[c.wx], haz: c.haz, powers: c.powers, mod: { g: [4.6, null, 14][c.grav] || undefined, bounce: [.55, null, .92][c.bounce] || undefined }, title: c.name, k: .8, skill: G.clamp(.2 + G.totalStars() / 165, .2, .9), home: () => ui().show('courts') }); };
+  play.drill = id => { const d = G.DRILLS.find(x => x.id === id), w = G.world('beach'), m = G.makeDrill(d, w), home = () => ui().show('practice'); play.retry = () => play.drill(id); play.quit = home; enter(new G.MatchView({ match: m, world: w, drill: d, title: d.n, onEnd: v => { leave(); const n = v.dr.score, coins = Math.min(120, n * d.coin); if (id === 'target') S.bestTarget = Math.max(S.bestTarget, n); S.bestDrill = S.bestDrill || {}; const best = n > (S.bestDrill[id] || 0); if (best) S.bestDrill[id] = n; if (m.stats.dinks) G.bump('dinks', m.stats.dinks); G.addCoins(coins); G.addXP(10 + Math.min(40, n)); G.save(); ui().result({ title: best && n ? 'New best' : 'Time!', score: String(n), coins, xp: 10 + Math.min(40, n), lines: [['Your best', S.bestDrill[id] || 0]], again: () => play.drill(id), home }); } })); G.music(w); G.tipOnce?.(); };
+
+  // ---------- adventure ----------
+  play.explore = (wid, at) => { const w = G.world(wid), home = () => ui().show('adventure'); play.retry = null; play.quit = home; enter(new G.ExploreView({ world: w, at, onLeave: () => { leave(); home(); }, onQuest: (q, v) => { G.stage.paused = true; G.input.active = false; const done = G.adv(wid).quests.includes(q.id), cont = () => { G.stage.paused = false; G.input.active = true; ui().clear(); }, back = v.pos, ret = () => play.explore(wid, back);
+      ui().modal({ title: q.n, text: q.ask + (done ? ' (Already done. Replay for a smaller reward.)' : ''), yes: 'Let’s go', no: cont, noLabel: 'Not now', go: () => { if (q.id === 'balls') { cont(); v.startHunt(); } if (q.id === 'rival') play.quick(wid, { to: 3, haz: false, powers: false, foe: w.foes[2], skill: G.stageSkill(G.WORLDS.indexOf(w), 1), title: 'Pick-up game', home: ret, done: win => { if (win) G.questDone(wid, 'rival'); } }); if (q.id === 'run') play.course({ world: w, layout: G.courseLayout(wid, 0, 99), title: 'Trail race', quit: ret, onEnd: r => { if (r.medal) G.questDone(wid, 'run'); ui().result({ title: ['No medal yet', 'Bronze', 'Silver', 'Gold'][r.medal], score: r.time.toFixed(1) + ' s', stars: r.medal, coins: r.coins, xp: r.xp, lines: r.lines, again: play.retry, home: ret }); } }); } }); } })); G.music(w); };
+
+  // ---------- online head to head ----------
+  play.online = link => {
+    const w = G.world('arena'), meP = { ...G.myPlayer(), look: G.net.cleanLook(S.look), name: G.cleanName(S.name) }, fr = link.peer, host = link.host, home = () => { link.close(); link.cancel?.(); ui().show('multi'); };
+    const me = { ...meP, team: host ? 0 : 1 }, them = { team: host ? 1 : 0, ctl: 'net', name: fr.name, look: fr.look, skills: fr.skills }, cfg = { world: w, players: host ? [me, them] : [them, me], to: 7, scoring: 'rally', wx: w.wx[0], hazards: false, powers: true, haz: [] }; let m, sync, ended = false;
+    if (host) { m = new G.Match(cfg); m.players[0].assist = S.set.assist; m.players[1].assist = fr.assist; sync = new G.net.HostSync(link, m); } else { m = new G.net.RemoteMatch(cfg, link); sync = new G.net.GuestSync(link); }
+    link.onDrop = () => { if (ended) return; ended = true; leave(); ui().result({ title: 'Connection lost', score: m.score.join(' – '), sub: fr.name + ' left the game.', home: () => ui().show('multi') }); };
+    play.retry = null; play.quit = home; const t = host ? 0 : 1; enter(new G.MatchView({ match: m, world: w, wx: w.wx[0], viewTeam: t, online: sync, title: 'Online match', onEnd: () => { ended = true; leave(); const win = m.winner === t; G.bump('played'); if (win) G.bump('wins'); G.addCoins(win ? 100 : 40); G.addXP(win ? 90 : 40); link.close(); ui().result({ title: win ? 'You win!' : fr.name + ' wins', score: (t ? m.score.slice().reverse() : m.score).join(' – '), coins: win ? 100 : 40, xp: win ? 90 : 40, home: () => ui().show('multi') }); } })); G.music(w);
+  };
+  play.leave = leave;
+})();

@@ -1,1 +1,85 @@
-# Valerie-s-Pickleball-World-Games-Road-to-Gold
+# Valerie's Pickleball World Games: Road to Gold
+
+A 3D pickleball game that runs in the browser on phones and computers. It mixes traditional pickleball with Olympic-style medals, obstacle courses and a world to explore.
+
+## What is in the game
+
+| Mode | What you do |
+| --- | --- |
+| Career | Five matches in each world, up to three stars each. Win the fifth to beat the world champion. |
+| Adventure | Walk around each world, find coins, chests and golden paddles, and take on quests and rivals. |
+| Obstacle courses | Race through one course per world for bronze, silver or gold times. |
+| Tournaments | Knockout cups in singles or doubles, ending in a medal ceremony. |
+| Multiplayer | Two players on one keyboard, pass and play on one phone, or online with a 5-character code. |
+| Practice | Target, serve, dink and rally drills, plus free matches. |
+| Daily challenges | One match and three goals that change every day. |
+
+There are eight main worlds (beach, jungle, snowy mountains, desert, volcano, future city, outer space and the championship arena) and three secret worlds to unlock. Each has its own weather, hazards, opponents and course.
+
+Players earn coins, medals, trophies and achievements. They can change their character, outfit, accessories and paddle, train skills, build a team, and design their own courts.
+
+## Controls
+
+| Action | Keyboard | Phone |
+| --- | --- | --- |
+| Move | W A S D or arrow keys | Drag on the left side |
+| Drive, serve, or jump | J or Space | Main button |
+| Dink, or talk | K | Second button |
+| Lob | L | Third button |
+| Use power-up | E | Power-up button |
+| Pause | Esc or P | Pause button |
+
+To serve, hold the drive button and let go while the marker is in the green. With two players on one keyboard, player one uses W A S D with F, G, H and T, and player two uses the arrow keys with comma, period, slash and M. Gamepads are supported too, but have not been tested yet.
+
+## Run it on your computer
+
+There is no build step. Serve the folder with any static web server and open the address it prints:
+
+```sh
+npx http-server -p 8080
+```
+
+Opening `index.html` straight from the disk is not supported.
+
+## Test it
+
+```sh
+node --test tests/rules.test.js
+```
+
+This plays computer-only games through the real rules engine in every world and checks scoring, faults and stage data.
+
+## How the code is laid out
+
+| Path | Purpose |
+| --- | --- |
+| `js/data.js` | Worlds, opponents, items, paddles, power-ups, cups, achievements |
+| `js/sim.js` | Pickleball rules, ball physics, computer players, hazards. No drawing code |
+| `js/match.js`, `js/course.js`, `js/explore.js`, `js/scenes.js` | The 3D match, obstacle course, adventure, menu and ceremony views |
+| `js/art.js` | Characters, courts and worlds, all built in code |
+| `js/stage.js` | Drawing loop and keyboard, touch and gamepad input |
+| `js/save.js`, `js/net.js` | Saved progress, and everything that uses Firebase |
+| `js/play.js`, `js/ui.js` | Game flow, rewards and screens |
+| `lib/`, `fonts/` | three.js, Firebase and fonts, stored here so nothing loads from other sites |
+
+## Firebase
+
+The game uses the Firebase project `valerie-pickleball-world-games` for leaderboards, optional accounts with cloud saves, and connecting online matches. Everything else works offline.
+
+- **Sign-in methods needed:** Anonymous and Email/Password.
+- **Database:** Cloud Firestore, protected by `firestore.rules`. Players can only write their own save and their own leaderboard row.
+- **Publish the rules after changing them:** `npx firebase-tools deploy --only firestore:rules`
+
+The web config in `js/net.js` is meant to be public. The rules are what protect the data. Leaderboard scores are sent by the player's own browser, so a determined cheat could post a false score within the limits set in the rules.
+
+Online matches connect the two players directly. Some strict networks, such as offices or schools, block that kind of connection.
+
+## Publishing
+
+GitHub Pages serves the `main` branch from the top folder. Every push to `main` updates the site. All paths are relative, so the same files work at the github.io address and later at a custom domain.
+
+For an app store, the same files can be wrapped with a tool such as [Capacitor](https://capacitorjs.com). That has not been set up yet.
+
+## Credits
+
+Built with [three.js](https://threejs.org) (MIT) and the [Firebase JavaScript SDK](https://github.com/firebase/firebase-js-sdk) (Apache 2.0). Fonts are Lilita One and Figtree (SIL Open Font License).

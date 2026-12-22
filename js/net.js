@@ -1,0 +1,83 @@
+// Online features through Firebase: leaderboards, accounts with cloud saves, and
+// head-to-head matches. Matches are peer to peer (WebRTC); Firestore only passes
+// the two connection notes. With no connection the rest of the game still works.
+(() => {
+  const CFG = { apiKey: 'AIzaSyCVGHP-eaV_U3pPzNlPloJi0VQfI5UFM8I', authDomain: 'valerie-pickleball-world-games.firebaseapp.com', projectId: 'valerie-pickleball-world-games', storageBucket: 'valerie-pickleball-world-games.firebasestorage.app', messagingSenderId: '949841705582', appId: '1:949841705582:web:e8ddb67ddc6c28442d447f' };
+  const S = G.S, net = G.net = { ready: false, user: null }; let boot = null, db, auth;
+  const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('offline')); document.head.append(s); });
+  const slow = (p, ms = 15000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+  net.start = () => boot = boot || (async () => {
+    for (const f of ['app', 'auth', 'firestore']) await script('lib/firebase-' + f + '-compat.js');
+    firebase.initializeApp(CFG); auth = firebase.auth(); db = firebase.firestore();
+    await slow(new Promise(r => { const off = auth.onAuthStateChanged(u => { net.user = u; off(); r(); }); }));
+    if (!net.user) net.user = (await slow(auth.signInAnonymously())).user; net.ready = true; S.online = true; return net;
+  })().catch(e => { boot = null; throw e; });
+  net.why = e => ({ 'auth/email-already-in-use': 'That email already has an account. Choose Sign in instead.', 'auth/invalid-email': 'That email address does not look right.', 'auth/weak-password': 'Use at least 6 characters for the password.', 'auth/wrong-password': 'Email or password is not right.', 'auth/user-not-found': 'Email or password is not right.', 'auth/invalid-credential': 'Email or password is not right.', 'auth/invalid-login-credentials': 'Email or password is not right.', 'auth/too-many-requests': 'Too many tries. Wait a few minutes.', 'auth/requires-recent-login': 'Sign in again first, then delete.', 'permission-denied': 'The game server refused that. Try again later.' })[e?.code] || 'Could not reach the game server. Check your connection and try again.';
+
+  // ---------- accounts and cloud saves ----------
+  net.account = () => net.user && !net.user.isAnonymous ? net.user.email : '';
+  const pack = () => ({ data: JSON.stringify(S), at: S.at || Date.now() });
+  const score = s => (s?.xp || 0);
+  net.signUp = async (email, pw) => { await net.start(); const c = firebase.auth.EmailAuthProvider.credential(email, pw); net.user = (await (net.user?.isAnonymous ? net.user.linkWithCredential(c) : auth.createUserWithEmailAndPassword(email, pw))).user; await db.doc('saves/' + net.user.uid).set(pack()); };
+  // Signing in returns 'cloud' or 'local' for whichever save had more progress.
+  net.signIn = async (email, pw) => { await net.start(); net.user = (await auth.signInWithEmailAndPassword(email, pw)).user; return net.pull(); };
+  net.pull = async () => { const d = await db.doc('saves/' + net.user.uid).get(); if (d.exists) { let o = null; try { o = JSON.parse(d.data().data); } catch (e) { } if (o && score(o) > score(S)) { G.adopt(o); S.online = true; return 'cloud'; } } await db.doc('saves/' + net.user.uid).set(pack()); return 'local'; };
+  net.reset = async email => { await net.start(); await auth.sendPasswordResetEmail(email); };
+  net.signOut = async () => { await G.cloudFlush(); await auth.signOut(); net.user = (await auth.signInAnonymously()).user; };
+  net.erase = async () => { await net.start(); const u = net.user; clearTimeout(ct); clearTimeout(bt); await db.doc('saves/' + u.uid).delete(); await db.doc('boards/' + u.uid).delete(); await u.delete(); net.user = null; net.ready = false; S.online = false; boot = null; try { await firebase.app().delete(); } catch (e) { } G.saveNow(); };
+  let ct = 0, bt = 0, lastBoard = '';
+  G.cloudFlush = async () => { clearTimeout(ct); ct = 0; if (net.ready && net.account()) await db.doc('saves/' + net.user.uid).set(pack()).catch(() => { }); };
+  G.cloudSave = () => { if (!net.ready) return; if (net.account() && !ct) ct = setTimeout(G.cloudFlush, 12000); if (!bt) bt = setTimeout(() => { bt = 0; net.post().catch(() => { }); }, 9000); };
+
+  // ---------- leaderboards ----------
+  const BAD = /(fuck|shit|bitch|cunt|dick|cock|pussy|nigg|fag|slut|whore|rape|nazi|porn|sex|penis|vagina|asshole)/i;
+  G.cleanName = (n, d = 'Player') => { n = String(n || '').replace(/[^\p{L}\p{N} .'’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14); return !n || BAD.test(n.replace(/[^a-z]/gi, '')) ? d : n; };
+  net.BOARDS = [['stars', 'Career stars'], ['wins', 'Matches won'], ['rally', 'Longest rally'], ['target', 'Target practice'], ['golds', 'Course golds']];
+  net.row = () => ({ name: G.cleanName(S.name), team: G.cleanName(S.team.name, 'Team'), stars: G.totalStars(), wins: S.stats.wins || 0, rally: S.stats.longRally || 0, target: S.bestTarget || 0, golds: G.courseGolds() });
+  net.post = async () => { if (!net.ready) return; const r = net.row(), k = JSON.stringify(r); if (k === lastBoard || !(r.stars + r.wins + r.rally + r.target + r.golds)) return; await db.doc('boards/' + net.user.uid).set({ ...r, at: firebase.firestore.FieldValue.serverTimestamp() }); lastBoard = k; };
+  net.board = async stat => { await net.start(); await net.post().catch(() => { }); const q = await slow(db.collection('boards').orderBy(stat, 'desc').limit(30).get({ source: 'server' })); return q.docs.map(d => ({ me: d.id === net.user.uid, ...d.data() })); };
+
+  // ---------- online matches ----------
+  const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] }, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const gathered = pc => new Promise(r => { if (pc.iceGatheringState === 'complete') return r(); const t = setTimeout(r, 3500); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); });
+  // Never trust the other side: keep only known item ids, hex colours and small numbers.
+  const HEX = /^#[0-9a-f]{6}$/i; const cleanLook = l => { const o = G.defaultLook(); l = l && typeof l === 'object' ? l : {}; for (const k in o) { const v = l[k]; if (k === 'size') continue; if (HEX.test(o[k])) { if (HEX.test(v)) o[k] = v; } else if (k === 'paddle') { if (G.PADDLES.some(p => p.id === v)) o[k] = v; } else if (G.ITEMS[k]?.some(i => i.id === v)) o[k] = v; } return o; };
+  const cleanSkills = s => { const o = {}; for (const [k] of G.SKILLS) o[k] = G.clamp(Math.floor(+s?.[k]) || 0, 0, 10); return o; };
+  const hello = () => ({ t: 'hi', name: G.cleanName(S.name), look: S.look, skills: S.skills, assist: !!S.set.assist });
+  class Link {
+    constructor(pc) { this.pc = pc; this.q = []; this.open = false; pc.addEventListener('connectionstatechange', () => { if (['failed', 'closed'].includes(pc.connectionState)) this.drop(); if (pc.connectionState === 'disconnected') setTimeout(() => pc.connectionState === 'disconnected' && this.drop(), 5000); }); }
+    bind(ch) { const fast = ch.label === 'fast'; this[fast ? 'fast' : 'sure'] = ch; ch.onopen = () => { if (this.fast?.readyState === 'open' && this.sure?.readyState === 'open' && !this.open) { this.open = true; this.sure.send(JSON.stringify(hello())); } }; ch.onmessage = e => { if (typeof e.data !== 'string' || e.data.length > 16000) return; let d; try { d = JSON.parse(e.data); } catch (x) { return; } if (d?.t === 'hi') { this.peer = { name: G.cleanName(d.name), look: cleanLook(d.look), skills: cleanSkills(d.skills), assist: !!d.assist }; this.onReady?.(this); return; } if (d?.t === 'bye') return this.drop(); this.onMsg?.(d); }; ch.onclose = () => this.drop(); }
+    send(d, fast) { const c = fast ? this.fast : this.sure; if (c?.readyState === 'open') try { c.send(JSON.stringify(d)); } catch (e) { } }
+    drop() { if (this.dead) return; this.dead = true; try { this.pc.close(); } catch (e) { } this.onDrop?.(); }
+    close() { this.onDrop = null; this.send({ t: 'bye' }); setTimeout(() => this.drop(), 150); }
+  }
+  net.host = async onCode => {
+    await net.start(); const pc = new RTCPeerConnection(ICE), L = new Link(pc); L.bind(pc.createDataChannel('fast', { ordered: false, maxRetransmits: 0 })); L.bind(pc.createDataChannel('sure')); await pc.setLocalDescription(await pc.createOffer()); await gathered(pc);
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => ABC[b % 32]).join(''), ref = db.doc('rooms/' + code); await slow(ref.set({ host: net.user.uid, guest: null, offer: pc.localDescription.sdp, answer: null, at: firebase.firestore.FieldValue.serverTimestamp() })); onCode(code);
+    const off = ref.onSnapshot(s => { const d = s.data(); if (d?.answer && !pc.currentRemoteDescription && !L.got) { L.got = true; pc.setRemoteDescription({ type: 'answer', sdp: d.answer }).catch(() => L.drop()); } }, () => L.drop()); L.cancel = () => { off(); ref.delete().catch(() => { }); }; L.host = true; return L;
+  };
+  net.join = async code => {
+    await net.start(); code = code.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 5) throw Object.assign(new Error(), { say: 'Codes have 5 letters or numbers.' }); const ref = db.doc('rooms/' + code), s = await slow(ref.get()); const d = s.data(); if (!s.exists || d.guest || d.at && Date.now() - d.at.toMillis() > 18e5) throw Object.assign(new Error(), { say: 'No open game with that code. Ask your friend for a new one.' });
+    const pc = new RTCPeerConnection(ICE), L = new Link(pc); pc.ondatachannel = e => L.bind(e.channel); await pc.setRemoteDescription({ type: 'offer', sdp: d.offer }); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc); await slow(ref.update({ guest: net.user.uid, answer: pc.localDescription.sdp })); L.cancel = () => { }; return L;
+  };
+
+  // Host side: read the friend's input, send snapshots 20 times a second.
+  const r2 = v => Math.round(v * 100) / 100;
+  net.HostSync = class {
+    constructor(link, m) { this.link = link; this.m = m; this.host = true; this.acc = 0; const p = this.p = m.players[1]; link.onMsg = d => { if (Array.isArray(d.i)) { p.in.x = G.clamp(+d.i[0] || 0, -1, 1); p.in.z = G.clamp(+d.i[1] || 0, -1, 1); } if (['drive', 'dink', 'lob'].includes(d.k)) m.press(p, d.k); if (d.r) m.release(p); if (d.use) m.use(p); }; }
+    send(d) { if (d.use) this.m.use(this.m.players[0]); }
+    push(dt) {
+      const m = this.m; if (m.events.length) this.link.send({ ev: m.events.map(e => { const o = {}; for (const k in e) o[k] = k === 'p' ? e.p.i : typeof e[k] === 'number' ? r2(e[k]) : e[k]; return o; }) });
+      this.acc += dt; if (this.acc < .05) return; this.acc = 0; const b = m.ball; this.link.send({ n: this.n = (this.n || 0) + 1, t: r2(m.t), b: [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ax].map(r2).concat(b.live ? 1 : 0, b.last, b.bounces, b.fire), P: m.players.map(p => [r2(p.x), r2(p.z), r2(p.vx), r2(p.vz), p.item, p.fx.big ? 1 : 0, p.fx.shoes ? 1 : 0, p.slow ? 1 : 0, p.fx.fire ? 1 : 0, p.side]), s: m.score, sv: m.serving, si: m.server.i, st: m.state, mt: m.meter ? r2(m.meter.v) : null, H: m.haz.map(h => [r2(h.x), r2(h.z), r2(h.y || 0), r2(h.ph || 0), h.state || 0, r2(h.vx || 0), r2(h.vz || 0)]), O: m.orbs.map(o => [o.id, o.kind, r2(o.x), r2(o.z), r2(o.life)]), L: m.landing ? [r2(m.landing.x), r2(m.landing.z)] : null, ov: m.over ? m.winner : null }, true);
+    }
+  };
+  // Guest side: same shape as a Match, filled from snapshots.
+  net.RemoteMatch = class {
+    constructor(cfg, link) { const m = new G.Match(cfg); Object.assign(this, m); this.events = []; this.link = link; this.haz = cfg.haz; link.onMsg = d => { if (Array.isArray(d.ev)) for (const e of d.ev.slice(0, 40)) { if (!e || typeof e.e !== 'string') continue; if (e.p !== undefined) { e.p = this.players[e.p]; if (!e.p) continue; } if (e.kind && ['grab', 'power'].includes(e.e) && !G.POWERS[e.kind]) continue; this.events.push(e); } else if (d.n > (this.last || 0)) { this.last = d.n; this.apply(d); } }; }
+    apply(d) { try { const b = this.ball, B = d.b; [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ax, b.live, b.last, b.bounces, b.fire] = B; b.served = true; d.P.forEach((q, i) => { const p = this.players[i]; p.tx = q[0]; p.tz = q[1]; p.vx = q[2]; p.vz = q[3]; p.item = G.POWERS[q[4]] ? q[4] : null; p.fx = { big: q[5], shoes: q[6], fire: q[8] }; p.slow = q[7]; p.side = q[9]; }); this.t = d.t; this.score = [+d.s[0], +d.s[1]]; this.serving = d.sv ? 1 : 0; this.server = this.players[d.si] || this.players[0]; this.state = d.st; this.meter = d.mt === null ? null : { v: d.mt }; d.H.forEach((h, i) => { const o = this.haz[i]; if (o) [o.x, o.z, o.y, o.ph, o.state, o.vx, o.vz] = h; }); this.orbs = d.O.filter(o => G.POWERS[o[1]]).slice(0, 6).map(([id, kind, x, z, life]) => ({ id, kind, x, z, life })); this.landing = d.L ? { x: d.L[0], z: d.L[1] } : null; if (d.ov !== null && !this.over) { this.over = true; this.winner = d.ov; } } catch (e) { } }
+    update(dt) { this.t += dt; const b = this.ball, M = G.Match.prototype; if (this.state === 'rally') { M.move.call(this, b, dt, this.windNow(), this.env); if (b.y < G.COURT.R && b.vy < 0) M.rebound.call(this, b, this.env); } for (const p of this.players) { if (p.tx === undefined) continue; p.tx += p.vx * dt; p.tz += p.vz * dt; const k = 1 - Math.exp(-dt * 14); p.x += (p.tx - p.x) * k; p.z += (p.tz - p.z) * k; } }
+    windNow() { return G.Match.prototype.windNow.call(this); } callScore() { return G.Match.prototype.callScore.call(this); } inCourt(x, z) { return G.Match.prototype.inCourt.call(this, x, z); }
+  };
+  net.GuestSync = class { constructor(link) { this.link = link; this.guest = true; this.acc = 0; } send(d) { this.link.send(d); } frame(dt, pad, vs) { this.acc += dt; if (this.acc < .05) return; this.acc = 0; this.link.send({ i: [r2(pad.x * vs), r2(pad.z * vs)] }, true); } };
+  net.cleanLook = cleanLook;
+})();
