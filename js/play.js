@@ -83,12 +83,64 @@
       ui().modal({ title: q.n, text: q.ask + (done ? ' (Already done. Replay for a smaller reward.)' : ''), yes: 'Let’s go', no: cont, noLabel: 'Not now', go: () => { if (q.id === 'balls') { cont(); v.startHunt(); } if (q.id === 'rival') play.quick(wid, { to: 3, haz: false, powers: false, foe: w.foes[2], skill: G.stageSkill(w.lv, 1), title: 'Pick-up game', home: ret, done: win => { if (win) G.questDone(wid, 'rival'); } }); if (q.id === 'run') play.course({ world: w, layout: G.courseLayout(wid, 0, 99), title: 'Trail race', quit: ret, onEnd: r => { if (r.medal) G.questDone(wid, 'run'); ui().result({ title: ['No medal yet', 'Bronze', 'Silver', 'Gold'][r.medal], score: r.time.toFixed(1) + ' s', stars: r.medal, coins: r.coins, xp: r.xp, lines: r.lines, again: play.retry, home: ret }); } }); } }); } })); G.music(w); };
 
   // ---------- online head to head ----------
-  play.online = link => {
-    const w = G.world('arena'), meP = { ...G.myPlayer(), look: G.net.cleanLook(S.look), name: G.cleanName(S.name) }, fr = link.peer, host = link.host, home = () => { link.close(); link.cancel?.(); ui().show('multi'); };
-    const me = { ...meP, team: host ? 0 : 1 }, them = { team: host ? 1 : 0, ctl: 'net', name: fr.name, look: fr.look, skills: fr.skills, serves: fr.serves, serve: fr.serve }, cfg = { world: w, players: host ? [me, them] : [them, me], to: 7, scoring: 'rally', wx: w.wx[0], hazards: false, powers: true, haz: [] }; let m, sync, ended = false;
-    if (host) { m = new G.Match(cfg); m.players[0].assist = S.set.assist; m.players[1].assist = fr.assist; sync = new G.net.HostSync(link, m); } else { m = new G.net.RemoteMatch(cfg, link); sync = new G.net.GuestSync(link); }
-    link.onDrop = () => { if (ended) return; ended = true; leave(); ui().result({ title: 'Connection lost', score: m.score.join(' – '), sub: fr.name + ' left the game.', home: () => ui().show('multi') }); };
-    play.retry = null; play.quit = home; const t = host ? 0 : 1; enter(new G.MatchView({ match: m, world: w, wx: w.wx[0], viewTeam: t, online: sync, title: 'Online match', onEnd: () => { ended = true; leave(); const win = m.winner === t; G.did(win ? 'online' : 'play', w.id); G.bump('played'); if (win) G.bump('wins'); G.hs = win ? [wonToday()] : []; G.addCoins(win ? 100 : 40); G.addXP(win ? 90 : 40); link.close(); ui().result({ title: win ? 'You win!' : fr.name + ' wins', score: (t ? m.score.slice().reverse() : m.score).join(' – '), coins: win ? 100 : 40, xp: win ? 90 : 40, home: () => ui().show('multi') }); } })); G.music(w);
+  // Friends on their own devices. P: the connected net.Party. c: what the host sent, see net.cleanStart.
+  play.together = (P, c) => {
+    const w = G.world(c.w), you = P.host ? 0 : c.you, pl = c.players, me = pl[you], others = pl.map((q, i) => i).filter(i => i !== you && !pl[i].ai), out = () => ui().show(c.friends ? 'online' : 'multi'), again = c.friends ? () => G.friends.again(c, you) : null;
+    let ended = false, view; const end = () => { ended = true; P.close(); G.friends.done(); }, quit = () => { end(); out(); };
+    const begin = v => { view = v; play.retry = null; play.quit = quit; enter(v); G.music(w); G.stage.paused = true; const b = document.getElementById('banner'); b.textContent = 'Waiting for ' + (others.length > 1 ? 'everyone' : pl[others[0]].name); b.className = 'soft'; P.ready(() => { if (ended || G.stage.cur !== v) return; b.textContent = ''; b.className = ''; G.stage.paused = false; }); };
+    const pay = win => { const coins = win ? 100 : 40, xp = win ? 90 : 40; G.addCoins(coins); G.addXP(xp); return { coins, xp }; };
+
+    // Between tournament matches: the table so far, then the host deals the next pairs. After three, medals.
+    const standings = m => {
+      ended = true; const T = P.cup = c.r && P.cup || pl.map(() => ({ w: 0, p: 0 })); pl.forEach((q, i) => { T[i].w += m.winner === q.team; T[i].p += m.score[q.team] - m.score[1 - q.team]; }); const o = pl.map((q, i) => i).sort((a, b) => T[b].w - T[a].w || T[b].p - T[a].p), won = i => T[i].w + (T[i].w === 1 ? ' win' : ' wins');
+      const fin = () => { P.close(); G.friends.done(); };
+      if (c.r === 2) { fin(); const at = o.indexOf(you); G.did(at ? 'online' : 'cup', w.id, 99); return play.ceremony({ world: w, title: 'Friends’ tournament', podium: o.slice(0, 3).map(i => ({ name: pl[i].name, look: pl[i].look })), done: () => ui().result({ title: at ? pl[o[0]].name + ' wins the tournament' : 'Champion!', score: won(you), sub: o.map((i, k) => (k + 1) + '. ' + (i === you ? 'You' : pl[i].name) + ' ' + won(i)).join(' · '), ...pay(!at), again, home: out }) }); }
+      let timer = 0; const stop = () => { clearTimeout(timer); fin(); };
+      ui().modal({ title: 'After match ' + (c.r + 1) + ' of 3', text: 'New partners next. It starts by itself.', html: `<table><tbody>${o.map((i, k) => `<tr class="${i === you ? 'me' : ''}"><td>${k + 1}</td><td>${G.esc(pl[i].name)}${i === you ? ' (you)' : ''}</td><td>${won(i)}</td></tr>`).join('')}</tbody></table>`, noLabel: 'Leave', no: () => { stop(); out(); } });
+      P.onLeft = i => { if (!i || !others.some(j => !P.gone.has(j))) { stop(); ui().result({ title: 'Tournament over', score: won(you), sub: pl[i].name + ' left the game.', home: out }); } };
+      if (!P.host && P.gone.has(0)) P.onLeft(0); else if (!others.some(j => !P.gone.has(j))) P.onLeft(others[0]);
+      P.onMsg = d => { const n = !P.host && d.t === 'start' && G.net.cleanStart(d); if (n) play.together(P, n); };
+      if (P.host) timer = setTimeout(() => G.friends.deal(P, { ...c, players: pl.map((q, i) => P.gone.has(i) ? { ...q, ai: true, skill: .5 } : q) }, c.r + 1), 7000);
+    };
+    if (c.kind === 'match' || c.kind === 'cup') {
+      const cup = c.kind === 'cup', t = me.team, cfg = { world: w, to: cup ? 5 : 7, scoring: 'rally', wx: w.wx[c.wx], hazards: true, powers: true, players: pl.map((q, i) => ({ ...q, ctl: i === you ? 'me' : q.ai && P.host ? 'ai' : 'net' })) }; let m, sync;
+      if (P.host) { m = new G.Match(cfg); m.players.forEach((p, i) => { p.assist = pl[i].assist; }); m.haz = c.haz; sync = new G.net.HostSync(P, m); } else { m = new G.net.RemoteMatch({ ...cfg, haz: c.haz }, P); sync = new G.net.GuestSync(P); }
+      P.onLeft = i => {
+        if (ended || m.over) return; const left = others.filter(j => !P.gone.has(j)); if (P.host && left.length) { m.players[i].ctl = 'ai'; m.players[i].plan = null; } if (i && left.length) return G.toast(pl[i].name + ' left', 'The computer is playing for them', 'people');
+        leave(); end(); ui().result({ title: 'Connection lost', score: m.score.join(' – '), sub: pl[i].name + ' left the game.', home: out });
+      };
+      return begin(new G.MatchView({ match: m, world: w, wx: w.wx[c.wx], viewTeam: t, online: sync, title: cup ? 'Match ' + (c.r + 1) + ' of 3' : 'Online match', onEnd: () => {
+        const win = m.winner === t; if (!cup) end(); leave(); G.did(win ? 'online' : 'play', w.id); G.bump('played'); if (win) G.bump('wins'); G.hs = win ? [wonToday()] : []; if (cup) return standings(m); const names = pl.filter(q => q.team !== t).map(q => q.name).join(' and ');
+        ui().result({ title: win ? 'You win!' : names + (pl.length > 2 ? ' win' : ' wins'), score: (t ? m.score.slice().reverse() : m.score).join(' – '), ...pay(win), again, home: out });
+      } }));
+    }
+
+    // Course and target practice: everyone plays their own copy at the same time and the best result wins.
+    const course = c.kind === 'course', res = pl.map(() => undefined), show = v => v === null ? 'left' : course ? v.toFixed(2) + ' s' : String(v), sc = pl.map(() => 0); let mine = false, timer = 0, last = -1;
+    const check = () => {
+      if (ended || !mine) return; const wait = others.filter(i => res[i] === undefined);
+      if (wait.length) { ui().modal({ title: show(res[you]), text: 'Waiting for ' + wait.map(i => pl[i].name).join(' and ') + ' to finish…', no: () => { clearTimeout(timer); quit(); }, noLabel: 'Leave' }); return; }
+      clearTimeout(timer); end(); const o = pl.map((q, i) => i).sort((a, b) => res[a] === null ? 1 : res[b] === null ? -1 : course ? res[a] - res[b] : res[b] - res[a]), best = res[o[0]], top = o.filter(i => res[i] === best), win = res[you] === best;
+      ui().result({ title: top.length > 1 && win ? 'It’s a tie!' : win ? 'You win!' : pl[o[0]].name + ' wins', score: show(res[you]), sub: o.map((i, k) => (k + 1) + '. ' + (i === you ? 'You' : pl[i].name) + ' ' + show(res[i])).join(' · '), ...pay(win), again, home: out });
+    };
+    const finish = v => { leave(); mine = true; res[you] = v; P.send({ fin: v, all: 1 }); timer = setTimeout(() => { others.forEach(i => { if (res[i] === undefined) res[i] = null; }); check(); }, 90000); check(); };
+    P.onLeft = i => { if (ended) return; for (const j of i ? [i] : others) if (res[j] === undefined) { res[j] = null; G.toast(pl[j].name + ' left', mine ? '' : 'You can still finish', 'people'); } check(); };
+    P.onMsg = (d, f) => {
+      if (f === you || !pl[f]) return; if (typeof d.fin === 'number' && isFinite(d.fin) && res[f] === undefined) { res[f] = Math.max(0, d.fin); if (course) { const p = view?.run.find(p => p.net && p.net.i === f); if (p) p.done = res[f]; if (!mine) G.toast(pl[f].name + ' finished', show(res[f]), 'run'); } check(); }
+      if (Number.isInteger(d.sc)) sc[f] = d.sc; if (course && Array.isArray(d.c) && d.c.every(v => typeof v === 'number' && isFinite(v))) { const p = view?.run.find(p => p.net && p.net.i === f), [dd, x, y, v, slide, stun, swing] = d.c; if (p) Object.assign(p.net, { d: G.clamp(dd, -2, 400), x: G.clamp(x, -3, 3), y: G.clamp(y, 0, 5), v: G.clamp(v, 0, 16), slide, stun, swing }); }
+    };
+    if (course) {
+      const L = G.courseLayout(w.id), lanes = [0, -1.9, 1.9, -.95], r2 = v => Math.round(v * 100) / 100; let acc = 0;
+      begin(new G.CourseView({ world: w, layout: L, lane: lanes[you], rivals: others.map(i => ({ ...pl[i], net: true, i, lane: lanes[i] })), title: w.name, online: { push: (p, dt) => { acc += dt; if (acc < .07) return; acc = 0; P.send({ c: [p.d, p.x, p.y, p.v].map(r2).concat(p.slide ? 1 : 0, p.stun ? 1 : 0, p.swing ? 1 : 0), all: 1 }, true); } }, onEnd: r => {
+        const t = Math.round(r.time * 100) / 100, rec = G.courseTime(w.id, t); G.did('course', w.id, t); G.bump('courses'); if (r.medal === 3) G.bump('courseGolds'); if (!S.bestCourse[w.id] || t < S.bestCourse[w.id]) S.bestCourse[w.id] = t; G.addCoins(r.coins * 2); G.save();
+        G.hs = [{ when: 'all', k: 't:' + w.id, v: S.times[w.id], best: rec, t: (rec ? '' : 'Your best: ') + S.times[w.id].toFixed(2) + ' s on this course' }]; finish(t);
+      } }));
+    } else {
+      const d = G.DRILLS.find(x => x.id === 'target');
+      begin(new G.MatchView({ match: G.makeDrill(d, w), world: w, drill: d, title: d.n, online: { board: n => { if (n !== last) P.send({ sc: last = n, all: 1 }); return others.map(i => pl[i].name + ' ' + (res[i] === null ? 'left' : sc[i])).join(' · '); } }, onEnd: v => {
+        const n = v.dr.score, rec = n > S.bestTarget; if (n) { S.bestTarget = Math.max(S.bestTarget, n); G.tally('target', n, true); G.did('target', '', n); G.hs = [{ when: 'all', k: 'target', v: S.bestTarget, best: rec, t: (rec ? '' : 'Your best: ') + S.bestTarget + ' in Target practice' }]; } G.save(); finish(n);
+      } }));
+    }
   };
   play.leave = leave;
 })();

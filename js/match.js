@@ -29,7 +29,7 @@
     dispose() { G.input.listeners.delete(this.onKey); }
     frame(a) { this.camera.fov = a < .7 ? 62 : a < 1.1 ? 52 : 42; this.aspect = a; }
     key(pad, btn, down) {
-      const p = pad ? this.p2 : this.me; if (!p) return; if (btn === 'p') { if (down) this.o.online ? this.o.online.send({ use: 1 }) : this.m.use(p); return; }
+      const p = pad ? this.p2 : this.me; if (!p) return; if (btn === 'p') { if (down) this.o.online && !this.o.drill ? this.o.online.send({ use: 1 }) : this.m.use(p); return; }
       const kind = { a: 'drive', b: 'dink', c: 'lob' }[btn]; if (this.o.online?.guest) { this.o.online.send({ k: down ? kind : null, r: !down }); return; } if (down) this.m.press(p, kind); else this.m.release(p);
     }
     setupDrill() { const d = this.o.drill; this.dr = { t: d.time, score: 0, streak: 0, best: 0 }; if (d.targets) for (let i = 0; i < (d.id === 'serve' ? 2 : 3); i++) this.addTarget(); }
@@ -43,7 +43,7 @@
       $('wind').hidden = !m.env.wind; $('controls').className = 'match'; $('lblA').textContent = 'Drive'; $('lblB').textContent = 'Dink'; $('lblC').textContent = 'Lob';
       const k = G.input.local2 ? 'Player 1: WASD, F drive, G dink, H lob, T power. Player 2: arrows, comma drive, period dink, slash lob, M power.' : 'WASD or arrows move and aim · Space drive · K dink · L lob · E power-up · Esc pause'; $('keys').textContent = k;
     }
-    refresh() { const m = this.m, a = this.vs < 0 ? 1 : 0; if (this.o.drill) { $('sA').textContent = this.dr.score; $('sB').textContent = Math.ceil(this.dr.t); $('nA').textContent = 'Score'; $('nB').textContent = 'Seconds left'; return; } $('sA').textContent = m.score[a]; $('sB').textContent = m.score[1 - a]; $('srvA').className = m.serving === a ? 'srv on' : 'srv'; $('srvB').className = m.serving !== a ? 'srv on' : 'srv'; $('call').textContent = 'First to ' + m.to + ', win by 2 · Call ' + m.callScore(); }
+    refresh() { const m = this.m, a = this.vs < 0 ? 1 : 0; if (this.o.drill) { $('sA').textContent = this.dr.score; $('sB').textContent = Math.ceil(this.dr.t); $('nA').textContent = 'Score'; $('nB').textContent = 'Seconds left'; if (this.o.online) $('call').textContent = this.o.online.board(this.dr.score); return; } $('sA').textContent = m.score[a]; $('sB').textContent = m.score[1 - a]; $('srvA').className = m.serving === a ? 'srv on' : 'srv'; $('srvB').className = m.serving !== a ? 'srv on' : 'srv'; $('call').textContent = 'First to ' + m.to + ', win by 2 · Call ' + m.callScore(); }
     say(t, sub = '', cls = '') { const b = $('banner'); b.className = ''; void b.offsetWidth; b.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; b.append(s); } b.className = 'go ' + cls; }
 
     // ---------- events from the rules engine ----------

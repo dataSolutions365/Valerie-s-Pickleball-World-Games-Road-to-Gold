@@ -34,16 +34,16 @@
     rows.forEach((r, i) => { r.place = i && rows[i - 1].v === r.v ? rows[i - 1].place : i + 1; }); return rows;
   };
   // Counting on the server costs one read however long the board is.
-  const count = async (when, where) => {
-    await net.start(); const parts = col(when).split('/'), id = parts.pop(), t = await net.user.getIdToken();
+  const count = net.count = async (path, where) => {
+    await net.start(); const parts = path.split('/'), id = parts.pop(), t = await net.user.getIdToken();
     const r = await slow(fetch('https://firestore.googleapis.com/v1/' + [P, ...parts].join('/') + ':runAggregationQuery', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: id }], ...(where ? { where: { fieldFilter: where } } : {}) }, aggregations: [{ alias: 'n', count: {} }] } }) }));
     if (!r.ok) throw new Error('count'); return +(await r.json())[0].result.aggregateFields.n.integerValue;
   };
-  net.rank = async (when, k, v) => 1 + await count(when, { field: { fieldPath: field(k) }, op: isTime(k) ? 'LESS_THAN' : 'GREATER_THAN', value: isTime(k) ? { doubleValue: v } : { integerValue: String(v) } });
-  net.playersToday = () => count('d');
+  net.rank = async (when, k, v) => 1 + await count(col(when), { field: { fieldPath: field(k) }, op: isTime(k) ? 'LESS_THAN' : 'GREATER_THAN', value: isTime(k) ? { doubleValue: v } : { integerValue: String(v) } });
+  net.playersToday = () => count(col('d'));
   net.activity = async () => { await net.start(); const q = await slow(net.db.collection('activity').orderBy('at', 'desc').limit(12).get({ source: 'server' })); return q.docs.map(d => ({ me: d.id === net.user.uid, ...d.data(), name: G.cleanName(d.data().name), t: d.data().at?.toMillis?.() || Date.now() })); };
 
   const place = id => G.WORLDS.find(w => w.id === id)?.name || 'the World Games';
-  G.actText = a => { const n = +a.n || 0; return ({ win: () => 'won a match in ' + place(a.w), play: () => 'played a match in ' + place(a.w), champ: () => 'beat the champion of ' + place(a.w), course: () => 'ran the ' + place(a.w) + ' course in ' + n.toFixed(1) + ' s', target: () => 'scored ' + n + ' in Target practice', cup: () => 'won the ' + (G.CUPS[n]?.n || 'cup'), online: () => 'won an online match' }[a.what] || (() => 'played a match'))(); };
+  G.actText = a => { const n = +a.n || 0; return ({ win: () => 'won a match in ' + place(a.w), play: () => 'played a match in ' + place(a.w), champ: () => 'beat the champion of ' + place(a.w), course: () => 'ran the ' + place(a.w) + ' course in ' + n.toFixed(1) + ' s', target: () => 'scored ' + n + ' in Target practice', cup: () => 'won the ' + (G.CUPS[n]?.n || 'friends’ tournament'), online: () => 'won an online match' }[a.what] || (() => 'played a match'))(); };
   G.ago = t => { const m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 2 ? 'just now' : m < 60 ? m + ' minutes ago' : m < 120 ? 'an hour ago' : m < 1440 ? Math.floor(m / 60) + ' hours ago' : m < 2880 ? 'yesterday' : Math.floor(m / 1440) + ' days ago'; };
 })();

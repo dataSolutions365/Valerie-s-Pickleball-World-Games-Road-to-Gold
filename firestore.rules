@@ -69,6 +69,32 @@ service cloud.firestore {
       }
     }
 
+    // Who has the game open: one note per player, removed when they leave or hide.
+    match /online/{uid} {
+      allow read: if request.auth != null;
+      allow delete: if me(uid);
+      allow create, update: if me(uid) && open(request.resource.data);
+      function open(d) { return d.keys().hasOnly(['name', 'lv', 'st', 'at']) && word(d.name) && count(d.lv, 999) && d.st in ['free', 'busy'] && d.at == request.time; }
+    }
+
+    // Challenges, named sender_receiver so each player can have only one waiting for another. Only those two can see it.
+    match /invites/{id} {
+      function mine() { return request.auth != null && (id.split('_')[0] == request.auth.uid || id.split('_')[1] == request.auth.uid); }
+      function sent(d) {
+        return d.keys().hasOnly(['from', 'to', 'name', 'kind', 'w', 'n', 'state', 'room', 'at']) && d.from == request.auth.uid && d.to is string && d.to != d.from
+          && id == d.from + '_' + d.to && word(d.name) && d.kind in ['match', 'course', 'target', 'cup'] && word(d.w) && d.n is int && d.n >= 2 && d.n <= 4
+          && d.state == 'sent' && d.room == '' && d.at == request.time;
+      }
+      allow get, delete: if mine();
+      allow list: if request.auth != null && resource.data.to == request.auth.uid;
+      allow create: if request.auth != null && sent(request.resource.data);
+      allow update: if request.auth != null && (sent(request.resource.data)
+        || (resource.data.to == request.auth.uid && resource.data.state == 'sent'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state']) && request.resource.data.state in ['yes', 'no', 'busy'])
+        || (resource.data.from == request.auth.uid && resource.data.state == 'yes'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['room']) && request.resource.data.room.matches('^[A-Z2-9]{5}$')));
+    }
+
     // Online match lobby: open one by its code (no listing), one guest answers once.
     match /rooms/{code} {
       allow get: if request.auth != null;

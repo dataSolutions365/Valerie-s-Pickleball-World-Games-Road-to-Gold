@@ -69,12 +69,12 @@ This plays computer-only games through the real rules engine in every world and 
 The game uses the Firebase project `valerie-pickleball-world-games` for leaderboards, optional accounts with cloud saves (offered on the title screen and from the user icon on the main menu; guest progress stays on the device, signed-in progress stays with the account, and a new account takes the guest's progress with it), and connecting online matches. Everything else works offline.
 
 - **Sign-in methods needed:** Anonymous and Email/Password.
-- **Database:** Cloud Firestore, protected by `firestore.rules`. Players can only write their own save, their own leaderboard rows (`boards` for all time, `periods` for today and this week) and their own latest-activity note.
+- **Database:** Cloud Firestore, protected by `firestore.rules`. Players can only write their own save, their own leaderboard rows (`boards` for all time, `periods` for today and this week) and their own latest-activity note. `online` holds one short note per player with the game open, refreshed every two minutes. `invites` holds challenges, which only the two players involved can read.
 - **Publish the rules after changing them:** `npx firebase-tools deploy --only firestore:rules`
 
 The web config in `js/net.js` is meant to be public. The rules are what protect the data. Leaderboard scores are sent by the player's own browser, so a determined cheat could post a false score within the limits set in the rules.
 
-Online matches connect the two players directly. Some strict networks, such as offices or schools, block that kind of connection.
+Online games connect the players directly, up to four at once, through the device of whoever sent the challenge. Some strict networks, such as offices or schools, block that kind of connection.
 
 ## Publishing
 

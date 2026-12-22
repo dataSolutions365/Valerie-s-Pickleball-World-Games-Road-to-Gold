@@ -6,7 +6,7 @@
     v: 1, at: 0, name: 'Player', named: false, styled: false, look: G.defaultLook(), coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
     career: {}, adv: {}, cups: {}, bestCourse: {}, times: {}, per: { old: [] }, act: null, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' },
     serve: 'classic', team: { name: 'Golden Dinks', col: '#ffc531', emblem: 'star', partner: 'Mateo Cruz' }, courts: [], bestTarget: 0, bestDink: 0,
-    set: { sound: 70, music: 40, assist: true, scoring: 'rally', diff: 'normal', quality: 'auto', side: 'right', shake: true, share: true },
+    set: { sound: 70, music: 40, assist: true, scoring: 'rally', diff: 'normal', quality: 'auto', side: 'right', shake: true, share: true, online: true },
   });
   const merge = (a, b) => { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) merge(a[k], b[k]); else if (b[k] !== undefined) a[k] = b[k]; } return a; };
   let S = fresh();

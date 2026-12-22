@@ -31,7 +31,7 @@
     await net.start(); net.hold = true;
     try {
       // A guest's leaderboard row can only be removed by that guest, and is posted again when they return.
-      if (net.user.isAnonymous) { await net.unpost().catch(() => { }); }
+      await net.away?.(); if (net.user.isAnonymous) await net.unpost().catch(() => { });
       net.user = (await auth.signInWithEmailAndPassword(email, pw)).user; await net.pull();
     } catch (e) { if (net.account()) await guest(); net.hold = false; G.cloudSave(); throw e; }
   };
@@ -42,8 +42,8 @@
   };
   const guest = async () => { try { await auth.signOut(); net.user = (await slow(auth.signInAnonymously())).user; } catch (e) { net.user = null; net.ready = false; boot = null; } net.hold = false; };
   net.reset = async email => { await net.start(); await auth.sendPasswordResetEmail(email); };
-  net.signOut = async () => { await net.start(); if (net.account()) await slow(slot().set(pack())); clearTimeout(ct); ct = 0; net.hold = true; own(''); switchTo(G.guestSlot()); G.guestSlot(null); await guest(); };
-  net.erase = async () => { await net.start(); const u = net.user, had = !!net.account(); clearTimeout(ct); clearTimeout(bt); await db.doc('saves/' + u.uid).delete(); await net.unpost(); await u.delete(); own(''); if (had) { switchTo(G.guestSlot()); G.guestSlot(null); } net.user = null; net.ready = false; S.online = false; boot = null; try { await firebase.app().delete(); } catch (e) { } G.saveNow(); };
+  net.signOut = async () => { await net.start(); await net.away?.(); if (net.account()) await slow(slot().set(pack())); clearTimeout(ct); ct = 0; net.hold = true; own(''); switchTo(G.guestSlot()); G.guestSlot(null); await guest(); };
+  net.erase = async () => { await net.start(); await net.away?.(); const u = net.user, had = !!net.account(); clearTimeout(ct); clearTimeout(bt); await db.doc('saves/' + u.uid).delete(); await net.unpost(); await u.delete(); own(''); if (had) { switchTo(G.guestSlot()); G.guestSlot(null); } net.user = null; net.ready = false; S.online = false; boot = null; try { await firebase.app().delete(); } catch (e) { } S.set.share = S.set.online = false; G.saveNow(); };
   let ct = 0, bt = 0;
   G.cloudFlush = async () => { clearTimeout(ct); ct = 0; if (net.ready && !net.hold && net.account()) await db.doc('saves/' + net.user.uid).set(pack()).catch(() => { }); };
   G.cloudSave = () => { if (!net.ready) return; if (net.account() && !ct) ct = setTimeout(G.cloudFlush, 12000); if (!bt) bt = setTimeout(() => { bt = 0; net.post().catch(() => { }); }, 3000); };
@@ -76,11 +76,44 @@
     const pc = new RTCPeerConnection(ICE), L = new Link(pc); pc.ondatachannel = e => L.bind(e.channel); await pc.setRemoteDescription({ type: 'offer', sdp: d.offer }); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc); await slow(ref.update({ guest: net.user.uid, answer: pc.localDescription.sdp })); L.cancel = () => { }; return L;
   };
 
-  // Host side: read the friend's input, send snapshots 20 times a second.
+  // Two to four players: everyone connects to the host, who passes messages along. Player 0 is the host.
+  net.Party = class {
+    constructor(links, host) {
+      Object.assign(this, { links, host, n: links.length + 1, gone: new Set(), rdy: new Set() });
+      links.forEach((L, k) => {
+        const i = k + 1; L.onReady = null;
+        L.onMsg = d => {
+          if (!d || typeof d !== 'object') return; let from = host ? i : 0;
+          if (host) { if (d.all) links.forEach(o => { if (o !== L) o.send({ ...d, f: i }, !!d.fast); }); } else if (Number.isInteger(d.f)) from = d.f;
+          if (d.rdy && host) { this.rdy.add(i); return this.check(); } if (d.go && !host) return this.start(); if (d.left && !host) return this.left(+d.left);
+          this.onMsg?.(d, from);
+        };
+        L.onDrop = () => { if (this.closed) return; if (host) links.forEach(o => o.send({ left: i })); this.left(host ? i : 0); };
+      });
+    }
+    send(d, fast) { if (fast && d.all) d.fast = 1; for (const L of this.links) L.send(d, fast); }
+    left(i) { if (this.gone.has(i)) return; this.gone.add(i); this.onLeft?.(i); this.check(); }
+    // Holds the start until every player's device has built the world.
+    ready(go) { this.onGo = go; if (this.host) { this.rdy.add(0); this.check(); } else this.send({ rdy: 1 }); this.rt = setTimeout(() => this.host ? this.check(true) : this.start(), this.host ? 15000 : 20000); }
+    check(force) { if (!this.host || !this.onGo) return; for (let i = 0; i < this.n; i++) if (!force && !this.rdy.has(i) && !this.gone.has(i)) return; this.send({ go: 1 }); this.start(); }
+    start() { const f = this.onGo; this.onGo = null; this.rdy.clear(); clearTimeout(this.rt); f?.(); }
+    close() { this.closed = true; clearTimeout(this.rt); for (const L of this.links) { L.cancel?.(); L.close(); } }
+  };
+  // What the host sends to begin. Checked here too, since it comes from another player's device.
+  net.cleanStart = d => {
+    const w = G.world(d?.w); if (!w || !['match', 'course', 'target', 'cup'].includes(d.kind) || !Array.isArray(d.players) || d.players.length < 2 || d.players.length > 4 || d.kind === 'cup' && d.players.length < 4) return null; const num = (v, a) => G.clamp(+v || 0, -a, a);
+    return { kind: d.kind, w: w.id, wx: G.clamp(Math.floor(+d.wx) || 0, 0, w.wx.length - 1), you: G.clamp(Math.floor(+d.you) || 0, 0, d.players.length - 1), friends: !!d.friends, r: G.clamp(Math.floor(+d.r) || 0, 0, 2),
+      players: d.players.map(p => ({ uid: String(p?.uid || '').slice(0, 40), name: G.cleanName(p?.name), look: cleanLook(p?.look), skills: cleanSkills(p?.skills), serves: G.SERVES.map(s => s.id).filter(id => Array.isArray(p?.serves) && p.serves.includes(id)), serve: String(p?.serve), assist: !!p?.assist, team: p?.team ? 1 : 0, ai: !!p?.ai, skill: G.clamp(+p?.skill || 0, 0, 1) })),
+      haz: (Array.isArray(d.haz) ? d.haz : []).slice(0, 16).filter(h => ['roam', 'air', 'vent', 'slick', 'pad'].includes(h?.t) && (h.model === undefined || HAZ.includes(h.model))).map(h => ({ t: h.t, model: h.model, x: num(h.x, 9), z: num(h.z, 9), y: num(h.y, 9), y0: num(h.y0, 9), vx: num(h.vx, 9), vz: num(h.vz, 9), r: num(h.r, 3), every: num(h.every, 30), ph: num(h.ph, 60), state: num(h.state, 9), cd: 0 })) };
+  };
+  const HAZ = ['sheep', 'acorn', 'stone', 'scarab', 'crab', 'coconut', 'penguin', 'tumble', 'lava', 'drone', 'asteroid', 'gummy', 'jelly'];
+  net.hello = hello;
+
+  // Host side: read the friends' input, send snapshots 20 times a second.
   const r2 = v => Math.round(v * 100) / 100;
   net.HostSync = class {
-    constructor(link, m) { this.link = link; this.m = m; this.host = true; this.acc = 0; const p = this.p = m.players[1]; link.onMsg = d => { if (Array.isArray(d.i)) { p.in.x = G.clamp(+d.i[0] || 0, -1, 1); p.in.z = G.clamp(+d.i[1] || 0, -1, 1); } if (['drive', 'dink', 'lob'].includes(d.k)) m.press(p, d.k); if (d.r) m.release(p); if (d.use) m.use(p); }; }
-    send(d) { if (d.use) this.m.use(this.m.players[0]); }
+    constructor(link, m) { this.link = link; this.m = m; this.host = true; this.acc = 0; link.onMsg = (d, from) => { const p = m.players[from]; if (p?.ctl !== 'net') return; if (Array.isArray(d.i)) { p.in.x = G.clamp(+d.i[0] || 0, -1, 1); p.in.z = G.clamp(+d.i[1] || 0, -1, 1); } if (['drive', 'dink', 'lob'].includes(d.k)) m.press(p, d.k); if (d.r) m.release(p); if (d.use) m.use(p); }; }
+    send(d) { if (d.use) this.m.use(this.m.players.find(p => p.ctl === 'me')); }
     push(dt) {
       const m = this.m; if (m.events.length) this.link.send({ ev: m.events.map(e => { const o = {}; for (const k in e) o[k] = k === 'p' ? e.p.i : typeof e[k] === 'number' ? r2(e[k]) : e[k]; return o; }) });
       this.acc += dt; if (this.acc < .05) return; this.acc = 0; const b = m.ball; this.link.send({ n: this.n = (this.n || 0) + 1, t: r2(m.t), b: [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ax].map(r2).concat(b.live ? 1 : 0, b.last, b.bounces, b.fire), P: m.players.map(p => [r2(p.x), r2(p.z), r2(p.vx), r2(p.vz), p.item, p.fx.big ? 1 : 0, p.fx.shoes ? 1 : 0, p.slow ? 1 : 0, p.fx.fire ? 1 : 0, p.side]), s: m.score, sv: m.serving, si: m.server.i, st: m.state, mt: m.meter ? r2(m.meter.v) : null, sy: m.server.style, H: m.haz.map(h => [r2(h.x), r2(h.z), r2(h.y || 0), r2(h.ph || 0), h.state || 0, r2(h.vx || 0), r2(h.vz || 0)]), O: m.orbs.map(o => [o.id, o.kind, r2(o.x), r2(o.z), r2(o.life)]), L: m.landing ? [r2(m.landing.x), r2(m.landing.z)] : null, ov: m.over ? m.winner : null }, true);
