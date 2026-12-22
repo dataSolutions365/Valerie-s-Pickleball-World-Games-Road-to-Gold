@@ -51,3 +51,7 @@ test('picking a gender keeps every style the player chose', () => {
   l.hair = 'afro'; l.bottom = 'joggers'; for (const g of ['none', 'boy', 'girl']) { G.setGender(l, g); assert.deepEqual([l.gender, l.hair, l.bottom], [g, 'afro', 'joggers']); }
 });
 test('every world has a full outfit, and every outfit a real world', () => { const w = new Set(G.ITEMS.outfit.slice(1).map(o => o.w)); assert.deepEqual([...w].sort(), G.WORLDS.map(x => x.id).sort()); });
+test('training tasks, the database rules and the guide agree', () => {
+  global.window = global; (0, eval)(fs.readFileSync(path.join(__dirname, '../js/training.js'), 'utf8')); const { TASKS, GROUPS, PROBLEMS } = TRAINING, rules = fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8');
+  assert.equal(new Set(TASKS.map(t => t.id)).size, TASKS.length); for (const t of TASKS) { assert(GROUPS.some(g => g[0] === t.g)); assert(t.steps.length && t.want); assert(rules.includes(`d.done.get('${t.id}', 1) is int`), t.id); } for (const [k] of PROBLEMS) assert(rules.includes(`'${k}'`), k);
+});

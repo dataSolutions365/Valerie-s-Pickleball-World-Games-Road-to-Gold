@@ -2,6 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function me(uid) { return request.auth != null && request.auth.uid == uid; }
+    function admin() { return request.auth != null && exists(/databases/$(database)/documents/staff/$(request.auth.uid)); }
     function count(v, max) { return v is int && v >= 0 && v <= max; }
     function word(v) { return v is string && v.size() > 0 && v.size() <= 14; }
     function got(d, k, max) { return !(k in d) || count(d[k], max); }
@@ -94,6 +95,33 @@ service cloud.firestore {
         || (resource.data.from == request.auth.uid && resource.data.state == 'yes'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['room']) && request.resource.data.room.matches('^[A-Z2-9]{5}$')));
     }
+
+    // Training results: one note per tester with what they finished and when. Only the tester and an admin can read it.
+    match /testers/{uid} {
+      function tasks(m) { return m is map && m.keys().hasOnly(['player', 'match', 'shots', 'drill', 'power', 'course', 'quest', 'cup', 'official', 'outfit', 'skill', 'scores', 'account', 'online', 'challenge', 'race', 'code', 'group', 'sound', 'screen', 'back']); }
+      function result(d) {
+        return d.keys().hasOnly(['name', 'device', 'start', 'sign', 'done', 'bad', 'at']) && word(d.name) && d.device in ['phone', 'computer']
+          && d.start is int && d.sign is int && d.at == request.time && tasks(d.done) && tasks(d.bad)
+          && d.done.get('player', 1) is int && d.done.get('match', 1) is int && d.done.get('shots', 1) is int && d.done.get('drill', 1) is int && d.done.get('power', 1) is int && d.done.get('course', 1) is int && d.done.get('quest', 1) is int && d.done.get('cup', 1) is int && d.done.get('official', 1) is int && d.done.get('outfit', 1) is int && d.done.get('skill', 1) is int && d.done.get('scores', 1) is int && d.done.get('account', 1) is int && d.done.get('online', 1) is int && d.done.get('challenge', 1) is int && d.done.get('race', 1) is int && d.done.get('code', 1) is int && d.done.get('group', 1) is int && d.done.get('sound', 1) is int && d.done.get('screen', 1) is int && d.done.get('back', 1) is int
+          && d.bad.values().hasOnly(['stuck', 'lost', 'unclear', 'looks', 'slow', 'connect', 'alone']);
+      }
+      allow read, delete: if me(uid) || admin();
+      allow create, update: if me(uid) && result(request.resource.data);
+    }
+
+    // What went wrong when the game broke for someone: up to 20 short notes per player. Only an admin can read them.
+    match /errors/{id} {
+      function note(d) {
+        return d.keys().hasOnly(['msg', 'where', 'scr', 'device', 'app', 'name', 'at']) && word(d.name) && d.at == request.time
+          && d.msg is string && d.msg.size() > 0 && d.msg.size() <= 200 && d.where is string && d.where.size() <= 200 && d.scr is string && d.scr.size() <= 30
+          && d.device in ['phone', 'computer'] && d.app in ['Chrome', 'Safari', 'Firefox', 'Edge', 'Other'];
+      }
+      allow read, delete: if admin();
+      allow create, update: if request.auth != null && id.matches('^[A-Za-z0-9]+_1?[0-9]$') && id.split('_')[0] == request.auth.uid && note(request.resource.data);
+    }
+
+    // Admins, by user id. Added only from the Firebase console, never from the game.
+    match /staff/{uid} { allow get: if me(uid); }
 
     // Online match lobby: open one by its code (no listing), one guest answers once.
     match /rooms/{code} {

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Player and tester guide: Road to Gold</title>
+<meta name="description" content="How to get around Valerie's Pickleball World Games, play online with friends, and test the game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10264a">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+@font-face{font-family:"Lilita One";src:url(fonts/lilita-one.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Figtree;font-weight:500 800;src:url(fonts/figtree.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light;--ink:#10264a;--mute:#475a7e;--soft:#e9f1fb;--line:#cfdcee;--gold:#ffc531;--goldd:#d6950c;--blue:#1457d9}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:16px}body{margin:0;background:#fff;color:var(--ink);font:500 17px/1.55 Figtree,"Trebuchet MS",sans-serif}
+h1,h2,h3{font-family:"Lilita One","Arial Rounded MT Bold",sans-serif;font-weight:400;line-height:1.1;margin:0;text-wrap:balance}p{margin:0}img{display:block;max-width:100%;height:auto}a{color:var(--blue);font-weight:700}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.hero{position:relative;background:var(--ink);color:#fff;overflow:hidden}.hero>img{width:100%;height:min(66vh,560px);object-fit:cover;object-position:50% 22%}
+.hero div{position:absolute;left:0;right:0;bottom:0;padding:90px max(20px,calc(50vw - 500px)) 28px;background:linear-gradient(#10264a00,#10264ae6 62%)}.hero h1{font-size:clamp(38px,7vw,72px);color:var(--gold)}.hero p{font-size:clamp(17px,2.2vw,21px);max-width:34em;margin-top:8px}
+main{max-width:1040px;margin:0 auto;padding:28px 20px 60px}section{margin-top:52px}section:first-child{margin-top:0}h2{font-size:clamp(29px,4.4vw,40px);margin-bottom:14px}h3{font-size:23px;margin:26px 0 8px}
+main p+p{margin-top:12px}p,li{max-width:66ch}ol,ul{margin:10px 0 0;padding-left:1.4em}li{margin-top:7px}li::marker{font-weight:800;color:var(--blue)}
+.btn{display:inline-block;background:var(--gold);box-shadow:0 4px 0 var(--goldd);color:var(--ink);border-radius:15px;padding:13px 24px;font-weight:800;text-decoration:none;margin-top:18px}
+nav{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:22px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:36px;align-items:start}.shot{width:100%;max-width:270px;border-radius:24px;border:5px solid var(--ink)}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:20px;max-width:820px}.shots figure{margin:0}.shots figcaption{font-size:15px;font-weight:700;margin-top:8px;line-height:1.35}
+table{width:100%;border-collapse:collapse;margin-top:14px}th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--line)}th{font-size:15px;color:var(--mute)}td:first-child{font-weight:800;width:32%}
+.world{width:100%;height:170px;object-fit:cover;object-position:50% 80%;border-radius:20px;margin:40px 0 14px}.world+h3{margin-top:0;font-size:29px}
+.task{padding:18px 0 20px;border-bottom:1px solid var(--line)}.task h4{margin:0;font-size:19px;font-weight:800;line-height:1.3}.task h4 small{font-size:15px;font-weight:700;color:var(--mute)}.task p{margin-top:10px}
+.key{background:var(--soft);border-radius:18px;padding:18px 20px;margin-top:20px}
+@media(max-width:720px){.split{grid-template-columns:1fr}.split .shot{margin:0 auto}.shots{gap:10px}.shots .shot{border-width:3px;border-radius:14px}.shots figcaption{font-size:14px}.world{height:130px}td:first-child{width:38%}}
+@media print{.hero>img{height:260px}.btn,nav{display:none}.task,figure,tr{break-inside:avoid}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="hero"><img src="art/title.webp" alt=""><div><h1>Player and tester guide</h1><p>How to get around Valerie’s Pickleball World Games: Road to Gold, play online with friends, and test that it all works.</p></div></header>
+<main>
+<section id="start">
+<h2>Start here</h2>
+<p>The game runs in a web browser on a phone, tablet or computer. There is nothing to install.</p>
+<ol>
+<li>Open <a href="https://valerie-pickleball.datasolutions365.com/?training">valerie-pickleball.datasolutions365.com/?training</a>.</li>
+<li>Tap <b>Create account</b>, <b>Sign in</b> or <b>Play as guest</b>. A guest’s progress stays on that one device. An account works on every device.</li>
+<li>Type a player name. If you are testing, use a name the person running the test will know, because your results are saved under it.</li>
+<li>Design your player, then tap <b>Done</b>.</li>
+<li>The Training screen opens. Tap <b>Start training</b>.</li>
+</ol>
+<a class="btn" href="./?training">Open the game</a>
+<nav aria-label="In this guide"><a href="#menu">Main menu</a><a href="#controls">Controls</a><a href="#online">Playing online</a><a href="#training">How training works</a><a href="#tests">The tests</a></nav>
+</section>
+
+<section id="menu">
+<h2>Getting around the main menu</h2>
+<div class="split"><div>
+<p>Everything starts from the main menu. The yellow arrow at the top left of any screen takes you back.</p>
+<table>
+<thead><tr><th>Button</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td>Play</td><td>Goes straight to your next career stage.</td></tr>
+<tr><td>Career</td><td>Five stages in each world. Beat a world to open the next one.</td></tr>
+<tr><td>Adventure</td><td>Walk around a world, collect coins and do quests.</td></tr>
+<tr><td>Tournaments</td><td>Knockout cups with medals.</td></tr>
+<tr><td>Obstacle courses</td><td>Race the clock and three rivals.</td></tr>
+<tr><td>Multiplayer</td><td>Play with friends, online or on one device. Quick match is here too.</td></tr>
+<tr><td>Practice</td><td>Short drills for each shot, and How to play.</td></tr>
+<tr><td>Who’s online</td><td>The dark button near the top. Shows other players and lets you challenge them.</td></tr>
+<tr><td>High scores</td><td>The best players today, this week and of all time.</td></tr>
+<tr><td>Locker</td><td>Change your look, outfit, paddle, serve and skills.</td></tr>
+<tr><td>Daily, Team, Courts, Awards</td><td>Daily challenges, your team, your own court designs, and your trophies.</td></tr>
+<tr><td>Settings</td><td>Sound, difficulty, rules, graphics and privacy.</td></tr>
+<tr><td>Training</td><td>The strip at the bottom. It shows your next task.</td></tr>
+</tbody></table>
+</div><img class="shot" src="art/guide/menu.webp" width="780" height="1520" alt="The main menu on a phone, with Play at the top, the game modes below it, and the Training strip at the bottom" loading="lazy"></div>
+</section>
+
+<section id="controls">
+<h2>Controls</h2>
+<div class="split"><div>
+<table>
+<thead><tr><th>To do this</th><th>Phone</th><th>Keyboard</th></tr></thead>
+<tbody>
+<tr><td>Move and aim</td><td>Drag on the left side</td><td>Arrow keys, or W A S D</td></tr>
+<tr><td>Serve</td><td>Hold Drive, let go in the green</td><td>Hold Space, let go in the green</td></tr>
+<tr><td>Hit hard</td><td>Drive</td><td>Space</td></tr>
+<tr><td>Soft shot, or talk</td><td>Dink or Talk</td><td>K</td></tr>
+<tr><td>High shot</td><td>Lob</td><td>L</td></tr>
+<tr><td>Use a power-up</td><td>Power-up button</td><td>E</td></tr>
+<tr><td>Pause</td><td>Pause button, top right</td><td>Esc</td></tr>
+</tbody></table>
+<p style="margin-top:14px">Your player runs to the ball by itself, so at first you only need to hit it at the right moment.</p>
+</div><img class="shot" src="art/guide/match.webp" width="780" height="1520" alt="A match on a phone, with the score at the top, the stick at the bottom left and the shot buttons at the bottom right" loading="lazy"></div>
+</section>
+
+<section id="online">
+<h2>Playing online</h2>
+<p>You each need your own phone or computer, and you both need the game open. Guests can play online too.</p>
+<h3>Challenge someone by name</h3>
+<ol>
+<li>Both of you open the game and stay on the main menu.</li>
+<li>One of you taps <b>Who’s online</b>, near the top of the main menu.</li>
+<li>Tap your friend’s player name. If it isn’t there yet, wait a few seconds.</li>
+<li>Choose a game and a world, then tap <b>Send challenge</b>.</li>
+<li>Your friend sees a box that says you challenge them, and taps <b>Accept</b>. They have 45 seconds.</li>
+<li>The game starts by itself on both screens.</li>
+</ol>
+<div class="shots">
+<figure><img class="shot" src="art/guide/online.webp" width="780" height="1520" alt="The Players online list with a Challenge button beside each name" loading="lazy"><figcaption>1. Tap a name</figcaption></figure>
+<figure><img class="shot" src="art/guide/ask.webp" width="780" height="1520" alt="The challenge box with a choice of four games and a world" loading="lazy"><figcaption>2. Choose the game</figcaption></figure>
+<figure><img class="shot" src="art/guide/invite.webp" width="780" height="1520" alt="A box at the top of the friend’s screen with Accept and Decline buttons" loading="lazy"><figcaption>3. Your friend accepts</figcaption></figure>
+</div>
+<h3>Play with 3 or 4 people</h3>
+<ol>
+<li>Everyone opens the game on their own device.</li>
+<li>One person taps <b>Who’s online</b>, then a friend’s name.</li>
+<li>Under <b>Add more players</b>, tap the other names, then <b>Send challenge</b>.</li>
+<li>Everyone taps <b>Accept</b>. With three people in a match, the computer plays the fourth.</li>
+</ol>
+<h3>Use a game code instead</h3>
+<div class="split"><div>
+<ol>
+<li>One of you taps <b>Multiplayer</b>, then <b>Make a game</b>.</li>
+<li>A 5-character code appears. Tell it to your friend and stay on that screen.</li>
+<li>Your friend taps <b>Multiplayer</b>, then <b>Join with a code</b>.</li>
+<li>They type the code and tap <b>Join</b>. The match starts by itself.</li>
+</ol>
+<p style="margin-top:12px">Each code works once, for one friend, for up to 30 minutes.</p>
+</div><img class="shot" src="art/guide/code.webp" width="780" height="1520" alt="A box showing the game code K7M2P" loading="lazy"></div>
+<h3>If it doesn’t work</h3>
+<table>
+<thead><tr><th>What you see</th><th>Try this</th></tr></thead>
+<tbody>
+<tr><td>Your friend isn’t in the list</td><td>Ask them to keep the game on their screen. Switching to another app or tab takes them off the list. Also check that <b>Let players challenge me</b> is set to Yes in their Settings.</td></tr>
+<tr><td>“Could not connect”</td><td>Put both devices on the same Wi-Fi and try again. Some school, office and mobile networks block direct play.</td></tr>
+<tr><td>“No answer”</td><td>The 45 seconds ran out. Send the challenge again.</td></tr>
+<tr><td>“No open game with that code”</td><td>Check the letters, or make a new code.</td></tr>
+</tbody></table>
+</section>
+
+<section id="training">
+<h2>How training works</h2>
+<div class="split"><div>
+<p>Training is a checklist inside the game. It is a good way to learn the game, and it shows the person running the test what works.</p>
+<ol>
+<li>On the main menu, tap <b>Training</b> at the bottom, then <b>Start training</b>.</li>
+<li>Tap a task to read its steps, close it, and do them in the game.</li>
+<li>Most tasks tick themselves off when you do them. For two of them you tap <b>It works</b>.</li>
+<li>If something breaks or confuses you, open the task and tap <b>Something went wrong</b>, then pick what happened.</li>
+<li>When every task is done or reported, tap <b>Sign off</b> to finish and get 300 coins.</li>
+</ol>
+<p style="margin-top:12px">You can stop and carry on later on the same device. If you have nobody to play online with, open each online task, tap <b>Something went wrong</b> and choose <b>I had nobody to play with</b>.</p>
+<p>Your player name, the tasks you finish, the times and any problems you report are saved online for the person running the game.</p>
+</div><img class="shot" src="art/guide/train.webp" width="780" height="1520" alt="The Training screen with three tasks done" loading="lazy"></div>
+</section>
+
+<section id="tests">
+<h2>The tests</h2>
+<p>These are the same tasks as in the game’s Training screen. You can do them in any order.</p>
+<div id="tasks"></div>
+</section>
+</main>
+<script src="js/training.js"></script>
+<script>
+const T = window.TRAINING, art = { start: 'beach', world: 'meadow', yours: 'candy', online: 'arena', eye: 'space' };
+document.getElementById('tasks').innerHTML = T.GROUPS.map(([g, n]) => `<img class="world" src="art/worlds/${art[g]}.webp" alt="" loading="lazy"><h3>${n}</h3>` + T.TASKS.filter(t => t.g === g).map(t => `<div class="task"><h4>${t.t}${t.opt ? ' <small>(extra)</small>' : ''}</h4><ol>${t.steps.map(s => `<li>${T.bold(s)}</li>`).join('')}</ol><p><b>You should see:</b> ${t.want}</p></div>`).join('')).join('');
+</script>
+</body>
+</html>

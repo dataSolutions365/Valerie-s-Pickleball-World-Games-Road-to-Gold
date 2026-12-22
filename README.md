@@ -33,6 +33,12 @@ Matches use one of two sets of rules, picked on the career, tournament, multipla
 
 Before you serve, press Lob to switch between the serve styles you have unlocked. To serve, hold the drive button and let go while the marker is in the green. With two players on one keyboard, player one uses W A S D with F, G, H and T, and player two uses the arrow keys with comma, period, slash and M. Gamepads are supported too, but have not been tested yet.
 
+## Training, testers and admin
+
+The Training strip on the main menu opens a checklist that takes a player around the whole game. Tasks tick off when the game sees them happen, and testers can report a problem on any of them. The task list is in `js/training.js`, and `guide.html` shows the same tasks with instructions for the menus and online play. Add `?training` to the game's address to go straight there. If a task or problem type is added, add it to `firestore.rules` too.
+
+Results go to `testers` and short error notes to `errors`. Only admins can read them, on the Admin screen, which also has a testing mode that opens every world and item without touching the high scores. An admin is an account whose user id has a document in the `staff` collection. Add or remove those in the Firebase console; the game cannot.
+
 ## Run it on your computer
 
 There is no build step. Serve the folder with any static web server and open the address it prints:
@@ -60,7 +66,7 @@ This plays computer-only games through the real rules engine in every world and 
 | `js/match.js`, `js/course.js`, `js/explore.js`, `js/scenes.js` | The 3D match, obstacle course, adventure, menu and ceremony views |
 | `js/art.js` | Characters, courts and worlds, all built in code |
 | `js/stage.js` | Drawing loop and keyboard, touch and gamepad input |
-| `js/save.js`, `js/net.js` | Saved progress, and everything that uses Firebase |
+| `js/save.js`, `js/net.js`, `js/training.js` | Saved progress, everything that uses Firebase, and training, error notes and admin |
 | `js/play.js`, `js/ui.js` | Game flow, rewards and screens |
 | `models/` | 3D models from Hyper3D, cut down to 8,000 triangles and one 1024 px picture each: trophy (ceremonies), statue (Ember Isle), rover (Lunar Orbit). Loaded only where they appear |
 | `art/` | Title picture, the picture shown when the link is shared, and one picture per world in `art/worlds/` |

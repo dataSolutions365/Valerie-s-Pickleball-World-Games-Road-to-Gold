@@ -13,7 +13,7 @@
 
   // Sends only what changed since the last time.
   net.post = async () => {
-    if (!net.ready || net.hold || !S.set.share || !S.named) return;
+    if (!net.ready || net.hold || !S.set.share || !S.named || G.free()) return;
     const uid = net.user.uid, db = net.db, b = db.batch(), next = {}, id = S.name + '|' + S.team.name; let n = 0;
     const put = (path, row) => { const k = JSON.stringify([id, row]); if (sent[path] === k) return; next[path] = k; b.set(db.doc(path), { ...who(), ...row }); n++; };
     const all = net.row(); if (some(all)) put('boards/' + uid, all);

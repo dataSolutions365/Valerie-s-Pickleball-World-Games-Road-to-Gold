@@ -4,7 +4,7 @@
   const KEY = 'valerie-pickleball-v1';
   const fresh = () => ({
     v: 1, at: 0, name: 'Player', named: false, styled: false, look: G.defaultLook(), coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
-    career: {}, adv: {}, cups: {}, bestCourse: {}, times: {}, per: { old: [] }, act: null, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' },
+    career: {}, adv: {}, cups: {}, bestCourse: {}, times: {}, per: { old: [] }, act: null, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' }, train: { on: false, at: 0, sign: 0, base: {}, done: {}, bad: {} }, real: '',
     serve: 'classic', team: { name: 'Golden Dinks', col: '#ffc531', emblem: 'star', partner: 'Mateo Cruz' }, courts: [], bestTarget: 0, bestDink: 0,
     set: { sound: 70, music: 40, assist: true, scoring: 'rally', rules: 'quick', diff: 'normal', quality: 'auto', side: 'right', shake: true, share: true, online: true },
   });
@@ -62,13 +62,14 @@
   G.adv = wid => S.adv[wid] = S.adv[wid] || { quests: [], golden: false, chest: '' };
   G.courseGolds = () => G.WORLDS.filter(w => G.stars(w.id, 1) === 3).length;
   G.worldOpen = wid => {
+    if (G.free?.()) return true;
     const p = G.world(wid).after;
     if (wid === 'candy') return G.WORLDS.filter(x => S.adv[x.id]?.golden).length >= 5;
     if (wid === 'atlantis') return G.courseGolds() >= 4;
     if (wid === 'golden') return !!S.cups.games?.gold;
     return !p || G.beaten(p) || (S.adv[p]?.quests.length || 0) >= 3;
   };
-  G.stageOpen = (wid, si) => G.worldOpen(wid) && (si === 0 || G.stars(wid, si - 1) > 0);
+  G.stageOpen = (wid, si) => G.worldOpen(wid) && (si === 0 || G.free?.() || G.stars(wid, si - 1) > 0);
   G.setStars = (wid, si, n) => {
     const a = S.career[wid] = S.career[wid] || [0, 0, 0, 0, 0], open = G.WORLDS.map(w => G.worldOpen(w.id));
     if (n > a[si]) { const d = n - a[si]; a[si] = n; G.bump('stars', d); }
@@ -80,7 +81,7 @@
   // ---- items ----
   G.ruleMet = get => get[0] === 'world' ? G.beaten(get[1]) : get[0] === 'cup' ? !!S.cups[get[1]]?.gold : get[0] === 'stars' ? G.totalStars() >= get[1] : get[0] === 'level' ? G.levelInfo().level >= get[1] : get[0] === 'stat' ? (S.stats[get[1]] || 0) >= get[2] : false;
   G.ruleText = get => get[0] === 'world' ? 'Beat the champion of ' + G.world(get[1]).name : get[0] === 'cup' ? 'Win the ' + G.CUPS.find(c => c.id === get[1]).n : get[0] === 'level' ? 'Reach level ' + get[1] : get[0] === 'stat' ? 'Serve ' + get[2] + ' ' + get[1] + ' (' + Math.min(get[2], S.stats[get[1]] || 0) + ' so far)' : 'Earn ' + get[1] + ' career stars';
-  G.owns = (slot, it) => it.get ? G.ruleMet(it.get) : !it.cost || !!S.owned[slot + ':' + it.id];
+  G.owns = (slot, it) => G.free?.() ? true : it.get ? G.ruleMet(it.get) : !it.cost || !!S.owned[slot + ':' + it.id];
   G.myServes = () => G.SERVES.filter(s => G.owns('serve', s)).map(s => s.id);
   G.buy = (slot, it) => { if (it.get || S.coins < it.cost) return false; S.coins -= it.cost; S.owned[slot + ':' + it.id] = 1; G.save(); return true; };
   G.partners = () => G.PARTNERS.filter((p, i) => i < 3 || G.beaten(p.after));
