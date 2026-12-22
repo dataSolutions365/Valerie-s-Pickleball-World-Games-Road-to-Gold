@@ -6,6 +6,7 @@ service cloud.firestore {
     function count(v, max) { return v is int && v >= 0 && v <= max; }
     function word(v) { return v is string && v.size() > 0 && v.size() <= 14; }
     function got(d, k, max) { return !(k in d) || count(d[k], max); }
+    function badge(d) { return got(d, 'rk', 10) && got(d, 'vb', 2); }
     function lap(t, w) { return !(w in t) || (t[w] is number && t[w] >= 5 && t[w] <= 1000); }
     function laps(t) {
       return t is map && t.keys().hasOnly(['beach', 'meadow', 'jungle', 'forest', 'snow', 'desert', 'ruins', 'volcano', 'city', 'space', 'arena', 'candy', 'atlantis', 'golden'])
@@ -36,7 +37,7 @@ service cloud.firestore {
       allow delete: if me(uid);
       allow create, update: if me(uid) && allTime(request.resource.data);
       function allTime(d) {
-        return d.keys().hasOnly(['name', 'team', 'stars', 'wins', 'played', 'aces', 'rally', 'target', 'golds', 'times', 'at'])
+        return d.keys().hasOnly(['name', 'team', 'stars', 'wins', 'played', 'aces', 'rally', 'target', 'golds', 'times', 'rk', 'vb', 'at']) && badge(d)
           && word(d.name) && word(d.team) && d.at == request.time
           && got(d, 'stars', 210) && got(d, 'wins', 100000) && got(d, 'played', 200000) && got(d, 'aces', 500000)
           && got(d, 'rally', 2000) && got(d, 'target', 500) && got(d, 'golds', 14)
@@ -50,7 +51,7 @@ service cloud.firestore {
       allow delete: if me(uid);
       allow create, update: if me(uid) && current(id) && recent(request.resource.data);
       function recent(d) {
-        return d.keys().hasOnly(['name', 'team', 'stars', 'wins', 'played', 'aces', 'rally', 'target', 'golds', 'times', 'at'])
+        return d.keys().hasOnly(['name', 'team', 'stars', 'wins', 'played', 'aces', 'rally', 'target', 'golds', 'times', 'rk', 'vb', 'at']) && badge(d)
           && word(d.name) && word(d.team) && d.at == request.time
           && got(d, 'stars', 210) && got(d, 'wins', 2000) && got(d, 'played', 2000) && got(d, 'aces', 10000)
           && got(d, 'rally', 2000) && got(d, 'target', 500) && got(d, 'golds', 2000)
@@ -75,7 +76,7 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow delete: if me(uid);
       allow create, update: if me(uid) && open(request.resource.data);
-      function open(d) { return d.keys().hasOnly(['name', 'lv', 'st', 'at']) && word(d.name) && count(d.lv, 999) && d.st in ['free', 'busy'] && d.at == request.time; }
+      function open(d) { return d.keys().hasOnly(['name', 'lv', 'rk', 'vb', 'st', 'at']) && badge(d) && word(d.name) && count(d.lv, 999) && d.st in ['free', 'busy', 'away'] && d.at == request.time; }
     }
 
     // Challenges, named sender_receiver so each player can have only one waiting for another. Only those two can see it.
@@ -98,11 +99,11 @@ service cloud.firestore {
 
     // Training results: one note per tester with what they finished and when. Only the tester and an admin can read it.
     match /testers/{uid} {
-      function tasks(m) { return m is map && m.keys().hasOnly(['player', 'match', 'shots', 'drill', 'power', 'course', 'quest', 'cup', 'official', 'outfit', 'skill', 'scores', 'account', 'online', 'challenge', 'race', 'code', 'group', 'sound', 'screen', 'back']); }
+      function tasks(m) { return m is map && m.keys().hasOnly(['player', 'match', 'shots', 'moves', 'steer', 'drill', 'power', 'course', 'quest', 'cup', 'official', 'outfit', 'paddle', 'skill', 'scores', 'account', 'online', 'challenge', 'race', 'code', 'group', 'sound', 'screen', 'back']); }
       function result(d) {
         return d.keys().hasOnly(['name', 'device', 'start', 'sign', 'done', 'bad', 'at']) && word(d.name) && d.device in ['phone', 'computer']
           && d.start is int && d.sign is int && d.at == request.time && tasks(d.done) && tasks(d.bad)
-          && d.done.get('player', 1) is int && d.done.get('match', 1) is int && d.done.get('shots', 1) is int && d.done.get('drill', 1) is int && d.done.get('power', 1) is int && d.done.get('course', 1) is int && d.done.get('quest', 1) is int && d.done.get('cup', 1) is int && d.done.get('official', 1) is int && d.done.get('outfit', 1) is int && d.done.get('skill', 1) is int && d.done.get('scores', 1) is int && d.done.get('account', 1) is int && d.done.get('online', 1) is int && d.done.get('challenge', 1) is int && d.done.get('race', 1) is int && d.done.get('code', 1) is int && d.done.get('group', 1) is int && d.done.get('sound', 1) is int && d.done.get('screen', 1) is int && d.done.get('back', 1) is int
+          && d.done.get('player', 1) is int && d.done.get('match', 1) is int && d.done.get('shots', 1) is int && d.done.get('moves', 1) is int && d.done.get('steer', 1) is int && d.done.get('paddle', 1) is int && d.done.get('drill', 1) is int && d.done.get('power', 1) is int && d.done.get('course', 1) is int && d.done.get('quest', 1) is int && d.done.get('cup', 1) is int && d.done.get('official', 1) is int && d.done.get('outfit', 1) is int && d.done.get('skill', 1) is int && d.done.get('scores', 1) is int && d.done.get('account', 1) is int && d.done.get('online', 1) is int && d.done.get('challenge', 1) is int && d.done.get('race', 1) is int && d.done.get('code', 1) is int && d.done.get('group', 1) is int && d.done.get('sound', 1) is int && d.done.get('screen', 1) is int && d.done.get('back', 1) is int
           && d.bad.values().hasOnly(['stuck', 'lost', 'unclear', 'looks', 'slow', 'connect', 'alone']);
       }
       allow read, delete: if me(uid) || admin();

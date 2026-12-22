@@ -7,19 +7,30 @@
   const game = k => F.GAMES.find(g => g[0] === k) || F.GAMES[0], place = i => i.kind === 'target' ? '' : ' in ' + (G.world(i.w)?.name || 'the World Games');
 
   // ---------- being online ----------
-  // One small note per player, refreshed every two minutes while the game is on screen, and removed when it is not.
+  // One small note per player, refreshed every two minutes while the game is on screen. Switching apps or locking the
+  // phone marks it 'away', and it drops off the list a few minutes later. Closing the game removes it.
   let uid = '', sig = '', beat = 0, retry = 0, quiet = 0, offIn = null, countAt = 0, tok = '';
   const here = () => net.db.doc('online/' + uid);
   const off = () => { if (!uid) return; const u = uid; offIn?.(); offIn = null; uid = sig = ''; clear(); if (net.ready && net.user?.uid === u) return net.db.doc('online/' + u).delete().catch(() => { }); };
+  const DB = 'projects/valerie-pickleball-world-games/databases/(default)/documents', row = st => ({ name: G.cleanName(S.name), lv: Math.min(999, G.levelInfo().level), ...G.badgeRow(), st });
+  // Phones freeze the page moments after it is hidden, so this is one plain request that can finish on its own.
+  let left = 0;
+  const doze = () => {
+    if (!uid) return; const u = uid, name = DB + '/online/' + u; offIn?.(); offIn = null; uid = sig = ''; left = Date.now(); clear(); if (!tok || net.user?.uid !== u) return;
+    const fields = Object.fromEntries(Object.entries(row('away')).map(([k, v]) => [k, typeof v === 'number' ? { integerValue: String(v) } : { stringValue: v }]));
+    fetch('https://firestore.googleapis.com/v1/' + DB + ':commit', { method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + tok }, body: JSON.stringify({ writes: [{ update: { name, fields }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }] }] }) }).catch(() => { });
+  };
+  // A frozen page can come back with a dead connection, so open a new one before trusting the list again.
+  const wake = () => { if (document.hidden) return doze(); if (left && Date.now() - left > 8000 && net.ready) net.db.disableNetwork().then(() => net.db.enableNetwork()).catch(() => { }); left = 0; tick(); if (ui()?.at === 'menu') F.recount(true); };
   const tick = () => {
-    const t = Date.now(); if (!S.named || net.hold || t < quiet || document.getElementById('title')) return; if (document.hidden) return off();
+    const t = Date.now(); if (!S.named || net.hold || t < quiet || document.getElementById('title')) return; if (document.hidden) return doze();
     if (!net.ready) { if (S.set.online && t > retry) { retry = t + 6e4; net.start().then(tick).catch(() => { }); } return; }
     if (uid && uid !== net.user.uid) { offIn?.(); offIn = null; uid = sig = ''; clear(); } if (!S.set.online) return off();
     if (!uid) { uid = net.user.uid; offIn = net.db.collection('invites').where('to', '==', uid).onSnapshot(got, () => { offIn = null; uid = ''; quiet = Date.now() + 6e4; }); }
-    const row = { name: G.cleanName(S.name), lv: Math.min(999, G.levelInfo().level), st: F.party ? 'busy' : 'free' }, k = JSON.stringify(row); if (k === sig && t - beat < BEAT) return;
-    sig = k; beat = t; net.user.getIdToken().then(v => tok = v).catch(() => { }); here().set({ ...row, at: now() }).then(() => { if (ui().at === 'menu') F.recount(true); }).catch(() => { });
+    const me = row(F.party ? 'busy' : 'free'), k = JSON.stringify(me); if (k === sig && t - beat < BEAT) return;
+    sig = k; beat = t; net.user.getIdToken().then(v => tok = v).catch(() => { }); here().set({ ...me, at: now() }).then(() => { if (ui().at === 'menu') F.recount(true); }).catch(() => { });
   };
-  setInterval(tick, 3000); document.addEventListener('visibilitychange', tick); addEventListener('pagehide', () => { if (uid && tok) fetch('https://firestore.googleapis.com/v1/projects/valerie-pickleball-world-games/databases/(default)/documents/online/' + uid, { method: 'DELETE', keepalive: true, headers: { Authorization: 'Bearer ' + tok } }).catch(() => { }); off(); }); F.sync = tick;
+  setInterval(tick, 3000); document.addEventListener('visibilitychange', wake); addEventListener('pagehide', () => { if (uid && tok) fetch('https://firestore.googleapis.com/v1/' + DB + '/online/' + uid, { method: 'DELETE', keepalive: true, headers: { Authorization: 'Bearer ' + tok } }).catch(() => { }); off(); }); F.sync = tick;
   // Called just before the signed-in player changes.
   net.away = async () => { quiet = Date.now() + 5000; if (uid) await slow(off() || Promise.resolve()).catch(() => { }); };
   const cutoff = () => new Date(Date.now() - FRESH);
@@ -27,7 +38,7 @@
   const paint = () => { const e = document.querySelector('[data-online] span'); if (e) e.textContent = F.count ? F.count + ' online' : 'Who’s online'; };
   setInterval(() => { if (ui()?.at === 'menu' && !document.hidden) F.recount(); }, 6e4);
   // Live list of everyone else. Returns a function that stops it.
-  F.watch = cb => { let docs = [], stop = null, dead = false; const push = () => cb(docs.map(d => ({ uid: d.id, d: d.data() })).filter(x => x.uid !== net.user?.uid && (x.d.at?.toMillis?.() || 0) > Date.now() - FRESH).map(({ uid, d }) => ({ uid, name: G.cleanName(d.name), lv: +d.lv || 1, busy: d.st === 'busy' })).sort((a, b) => a.busy - b.busy || a.name.localeCompare(b.name))); const iv = setInterval(() => !dead && docs.length && push(), 15000); net.start().then(() => { tick(); if (!dead) stop = net.db.collection('online').where('at', '>', cutoff()).orderBy('at', 'desc').limit(50).onSnapshot(q => { docs = q.docs; push(); }, e => cb(null, e)); }).catch(e => cb(null, e)); return () => { dead = true; clearInterval(iv); stop?.(); }; };
+  F.watch = cb => { let docs = [], stop = null, dead = false; const push = () => { const l = docs.map(d => ({ uid: d.id, d: d.data() })).filter(x => x.uid !== net.user?.uid && (x.d.at?.toMillis?.() || 0) > Date.now() - FRESH).map(({ uid, d }) => ({ uid, name: G.cleanName(d.name), lv: +d.lv || 1, ...G.badgeRead(d), busy: d.st === 'busy' || d.st === 'away', away: d.st === 'away' })).sort((a, b) => a.busy - b.busy || a.away - b.away || a.name.localeCompare(b.name)); F.count = l.length + (S.set.online ? 1 : 0); countAt = Date.now(); cb(l); }; const iv = setInterval(() => !dead && docs.length && push(), 15000); net.start().then(() => { tick(); if (!dead) stop = net.db.collection('online').where('at', '>', cutoff()).orderBy('at', 'desc').limit(50).onSnapshot({ includeMetadataChanges: true }, q => { if (q.metadata.fromCache) return; docs = q.docs; push(); }, e => cb(null, e)); }).catch(e => cb(null, e)); return () => { dead = true; clearInterval(iv); stop?.(); }; };
 
   // ---------- getting a challenge ----------
   let inbox = new Map(), card = null, joining = null; const no = {};

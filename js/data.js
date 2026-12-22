@@ -103,6 +103,7 @@ G.ITEMS = {
   outfit: [
     { id: 'none', n: 'My own clothes', cost: 0 }, { id: 'tracksuit', n: 'Tracksuit', w: 'arena', cost: 0 }, { id: 'hawaiian', n: 'Hawaiian shirt', w: 'beach', cost: 0 }, { id: 'courtdress', n: 'Court dress', w: 'arena', cost: 0 },
     { id: 'island', n: 'Island dress', w: 'beach', cost: 80 }, { id: 'gingham', n: 'Gingham dress', w: 'meadow', cost: 120 }, { id: 'overalls', n: 'Garden overalls', w: 'meadow', cost: 120 }, { id: 'utility', n: 'Utility vest', w: 'jungle', cost: 160 },
+    { id: 'field', n: 'Field uniform', w: 'jungle', cost: 0 }, { id: 'flight', n: 'Flight suit', w: 'desert', cost: 250 }, { id: 'parade', n: 'Parade uniform', w: 'arena', get: ['rank', 5] },
     { id: 'flannel', n: 'Flannel and jeans', w: 'forest', cost: 180 }, { id: 'fairy', n: 'Forest fairy', w: 'forest', cost: 200 }, { id: 'puffer', n: 'Puffer jacket', w: 'snow', cost: 220 }, { id: 'skisuit', n: 'Ski suit', w: 'snow', cost: 240 },
     { id: 'trekker', n: 'Desert trekker', w: 'desert', cost: 220 }, { id: 'mummy', n: 'Mummy wraps', w: 'ruins', cost: 300 }, { id: 'toga', n: 'Champion toga', w: 'ruins', cost: 300 }, { id: 'moto', n: 'Moto jacket', w: 'volcano', cost: 350 },
     { id: 'firefighter', n: 'Firefighter', w: 'volcano', cost: 350 }, { id: 'windbreaker', n: 'Windbreaker', w: 'city', cost: 350 }, { id: 'basketball', n: 'Basketball kit', w: 'city', cost: 300 }, { id: 'starry', n: 'Starry dress', w: 'space', cost: 400 },
@@ -113,7 +114,7 @@ G.ITEMS = {
     { id: 'hoodie', n: 'Hoodie', cost: 350 }, { id: 'tux', n: 'Tuxedo', cost: 900 }, { id: 'space', n: 'Space suit', get: ['world', 'space'] }, { id: 'gold', n: 'Champion gold', get: ['world', 'arena'] }],
   bottom: [{ id: 'shorts', n: 'Shorts', cost: 0 }, { id: 'skirt', n: 'Skirt', cost: 0 }, { id: 'leggings', n: 'Leggings', cost: 80 }, { id: 'joggers', n: 'Joggers', cost: 120 }, { id: 'tutu', n: 'Tutu', cost: 400 }],
   hat: [
-    { id: 'none', n: 'No hat', cost: 0 }, { id: 'headband', n: 'Headband', cost: 0 }, { id: 'visor', n: 'Visor', cost: 60 }, { id: 'cap', n: 'Cap', cost: 80 }, { id: 'party', n: 'Party hat', cost: 250 },
+    { id: 'none', n: 'No hat', cost: 0 }, { id: 'headband', n: 'Headband', cost: 0 }, { id: 'visor', n: 'Visor', cost: 60 }, { id: 'cap', n: 'Cap', cost: 80 }, { id: 'vetcap', n: 'Veteran cap', cost: 0 }, { id: 'beret', n: 'Beret', cost: 60 }, { id: 'party', n: 'Party hat', cost: 250 },
     { id: 'sunhat', n: 'Sun hat', get: ['world', 'beach'] }, { id: 'flowers', n: 'Flower crown', get: ['world', 'meadow'] }, { id: 'explorer', n: 'Explorer hat', get: ['world', 'jungle'] }, { id: 'acorn', n: 'Acorn cap', get: ['world', 'forest'] }, { id: 'beanie', n: 'Bobble hat', get: ['world', 'snow'] }, { id: 'fedora', n: 'Desert fedora', get: ['world', 'desert'] },
     { id: 'headdress', n: 'Temple headdress', get: ['world', 'ruins'] }, { id: 'horns', n: 'Magma horns', get: ['world', 'volcano'] }, { id: 'antenna', n: 'Neon antenna', get: ['world', 'city'] }, { id: 'helmet', n: 'Space helmet', get: ['world', 'space'] }, { id: 'crown', n: 'Crown', get: ['world', 'arena'] },
     { id: 'laurel', n: 'Laurel wreath', get: ['cup', 'games'] }, { id: 'unicorn', n: 'Unicorn horn', get: ['world', 'candy'] }, { id: 'tiara', n: 'Coral tiara', get: ['world', 'atlantis'] }, { id: 'halo', n: 'Golden halo', get: ['world', 'golden'] }],
@@ -152,7 +153,7 @@ G.SERVES = [
 ];
 G.serveStyle = id => G.SERVES.find(s => s.id === id) || G.SERVES[0];
 
-G.defaultLook = () => ({ gender: '', skin: '#e3a878', hair: 'pony', hairCol: '#4a2c1a', face: 'smile', top: 'tee', topCol: '#ff5a4f', bottom: 'skirt', botCol: '#ffffff', outfit: 'none', shoeCol: '#d8f03a', hat: 'none', hatCol: '#ffffff', glasses: 'none', extra: 'none', extraCol: '#ffc531', paddle: 'classic', size: 1 });
+G.defaultLook = () => ({ gender: '', skin: '#e3a878', hair: 'pony', hairCol: '#4a2c1a', face: 'smile', top: 'tee', topCol: '#ff5a4f', bottom: 'skirt', botCol: '#ffffff', outfit: 'none', shoeCol: '#d8f03a', hat: 'none', hatCol: '#ffffff', glasses: 'none', extra: 'none', extraCol: '#ffc531', paddle: 'classic', padArt: '', rank: '', vet: '', size: 1 });
 
 // Picking a gender changes the body shape. It also swaps hair and bottoms, but only while they are still the starter ones,
 // so nothing the player chose is lost. Every style stays open to everyone.
@@ -216,6 +217,7 @@ G.ACH = [
   ['Sweet spot', 'Hit 100 perfect shots', 'perfects', 100, 250], ['Powered up', 'Use 20 power-ups', 'powers', 20, 120], ['Off the blocks', 'Finish an obstacle course', 'courses', 1, 50], ['Course master', 'Win 5 course golds', 'courseGolds', 5, 400],
   ['Explorer', 'Finish 3 adventure quests', 'quests', 3, 150], ['World traveller', 'Finish 16 adventure quests', 'quests', 16, 700], ['Treasure hunter', 'Find 5 golden paddles', 'golden', 5, 300], ['Champion', 'Win a tournament', 'cups', 1, 300], ['Road to Gold', 'Win the World Games', 'games', 1, 1500],
   ['Daily habit', 'Finish 10 daily challenges', 'dailies', 10, 250], ['Star player', 'Earn 50 career stars', 'stars', 50, 400], ['Better together', 'Win 10 doubles matches', 'doublesWins', 10, 200], ['Flawless', 'Win a match without losing a point', 'flawless', 1, 200], ['Big saver', 'Earn 5,000 coins in total', 'coinsTotal', 5000, 300],
+  ['Lift off', 'Hit a fire slam', 'slams', 1, 80], ['Human torch', 'Hit 50 fire slams', 'slams', 50, 400], ['Show-off', 'Hit 10 shots between the legs', 'tricks', 10, 200], ['Grass stains', 'Save 10 balls with a dive', 'dives', 10, 200],
 ].map(([n, d, stat, goal, coins], i) => ({ id: 'a' + i, n, d, stat, goal, coins }));
 
 // ---------- daily challenge templates ----------

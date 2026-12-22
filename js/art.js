@@ -18,10 +18,14 @@
   const shade = G.shade = (c, k) => '#' + new T.Color(c).multiplyScalar(k).getHexString();
 
   // ================= paddle =================
-  G.buildPaddle = id => {
-    const p = G.paddle(id), g = new T.Group();
+  G.buildPaddle = (id, word, rank) => {
+    const p = G.paddle(id), art = G.padArt(word), g = new T.Group();
     const s = GG('paddle', () => { const a = new T.Shape(), w = .135, h = .3, r = .07; a.moveTo(-w + r, 0); a.lineTo(w - r, 0); a.quadraticCurveTo(w, 0, w, r); a.lineTo(w, h - r); a.quadraticCurveTo(w, h, w - r, h); a.lineTo(-w + r, h); a.quadraticCurveTo(-w, h, -w, h - r); a.lineTo(-w, r); a.quadraticCurveTo(-w, 0, -w + r, 0); const e = new T.ExtrudeGeometry(a, { depth: .02, bevelEnabled: true, bevelSize: .012, bevelThickness: .008, bevelSegments: 2 }); e.translate(0, .1, -.01); return e; });
     const glow = ['magma', 'neon', 'gold', 'comet'].includes(id) ? .45 : 0;
+    if (art) { // the player's own design, painted on both faces
+      const face = canvasTex(128, 144, x => G.paintPad(x, art, rank)); face.encoding = T.sRGBEncoding; const m = new T.MeshLambertMaterial({ map: face, transparent: true }), pl = GG('padface', () => new T.PlaneGeometry(.286, .322));
+      add(g, mesh(s, M(art.trim)), mesh(cyl(.022, .026, .16, 8), M('#1d2440'), 0, .03, 0)); for (const q of [1, -1]) { const f = mesh(pl, m, 0, .25, q * .0205, false); if (q < 0) f.rotation.y = Math.PI; g.add(f); } return g;
+    }
     add(g, mesh(s, M(p.c[0], { glow })), mesh(box(.27, .05, .045), M(p.c[1], { glow }), 0, .25, 0), mesh(cyl(.055, .055, .046, 18), M(p.c[1], { glow }), 0, .17, 0), mesh(cyl(.022, .026, .16, 8), M('#1d2440'), 0, .03, 0));
     g.children[2].rotation.x = Math.PI / 2; return g;
   };
@@ -37,6 +41,7 @@
     flowers: (x, r) => { for (let i = 0; i < 9; i++) { const X = 20 + i % 3 * 43, Y = 20 + (i / 3 | 0) * 43, t = r() * 6; x.fillStyle = i % 2 ? '#ffd23f' : '#ffffff'; for (let k = 0; k < 5; k++) { const a = k * 1.257 + t; x.beginPath(); x.arc(X + Math.cos(a) * 8, Y + Math.sin(a) * 8, 6, 0, 7); x.fill(); } x.fillStyle = '#ff8a3c'; x.beginPath(); x.arc(X, Y, 4.5, 0, 7); x.fill(); } },
     leaves: (x, r) => { x.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 12; i++) { x.beginPath(); x.ellipse(16 + i % 4 * 32, 21 + (i / 4 | 0) * 43, 12, 5, r() * 6, 0, 7); x.fill(); } },
     wraps: (x, r) => { for (let y = 5; y < 128; y += 21) { const d = r() * 14 - 7; x.strokeStyle = 'rgba(105,85,55,.5)'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, y); x.quadraticCurveTo(64, y + d, 128, y); x.stroke(); } },
+    camo: (x, r) => { for (let i = 0; i < 22; i++) { x.fillStyle = ['#8a7a4c', '#2e3a1a', '#6f7d3f'][i % 3]; x.beginPath(); const X = r() * 128, Y = r() * 128; for (let k = 0; k < 3; k++) x.ellipse(X + r() * 24 - 12, Y + r() * 16 - 8, 8 + r() * 10, 5 + r() * 6, r() * 3, 0, 7); x.fill(); } },
     stars: (x, r) => { for (let i = 0; i < 30; i++) { x.fillStyle = ['#ffffff', '#ffe27a', '#ffb3e6'][i % 3]; x.beginPath(); x.arc(4 + r() * 120, 4 + r() * 120, i % 5 ? 1.8 : 4, 0, 7); x.fill(); } },
     scales: x => { x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 2.5; for (let j = 0; j < 9; j++) for (let i = -1; i < 9; i++) { x.beginPath(); x.arc(i * 16 + j % 2 * 8, j * 16 - 8, 8, 0, 3.15); x.stroke(); } },
   };
@@ -67,6 +72,9 @@
     gingham: () => ({ shoe: '#e8456b', top: fabric('gingham', '#4fb6ff'), bot: M('#4fb6ff'), sleeve: 1, legs: '', trim(P, D) { skirt(P, fabric('gingham', '#4fb6ff'), .31, .29, 9); belt(P, white()); collar(D, white()); } }),
     overalls: () => ({ shoe: '#3f7d3a', top: fabric('bands', '#ffc531'), bot: fabric('denim', '#3f6fc4'), sleeve: 1, legs: 'joggers', trim(P, D) { const d = fabric('denim', '#3f6fc4'); band(D, d, .1, .03, .197); patch(D, d, .2, .22, 0, .17, .197); patch(D, d, .2, .24, .619, .18, .197); patch(D, M('#a9c4ff'), .1, .012, 0, .235, .2); patch(D, M('#345da6'), .1, .07, 0, .2, .199); for (const s of [-1, 1]) { strap(D, d, s); add(D, mesh(sph(.016, 8), gold(), .08 * s, .27, .149)); } ankles(P, M('#a9c4ff')); } }),
     utility: () => ({ shoe: '#4a2c1a', top: M('#5d6b3a'), arm: M('#ececec'), bot: M('#a08c5b'), sleeve: 1, legs: 'joggers', trim(P, D) { const d = M('#46522b'); collar(D, d); zip(D); for (const s of [-1, 1]) { patch(D, d, .085, .07, .095 * s, .265, .199); patch(D, d, .1, .08, .1 * s, .11, .199); } both(P, (s, a, e, l) => add(l, mesh(box(.03, .1, .09), M('#8a7748'), .085 * s, -.17, 0))); belt(P, M('#3a2a1e')); } }),
+    field: () => ({ shoe: '#8a7a4c', top: fabric('camo', '#4b5a2a'), bot: fabric('camo', '#4b5a2a'), sleeve: 2, legs: 'joggers', trim(P, D) { const d = M('#3a4720'); collar(D, d); zip(D); for (const s of [-1, 1]) { patch(D, d, .085, .012, .095 * s, .31, .199); patch(D, M('#8a7a4c'), .07, .02, .095 * s, .335, .199); } both(P, (s, a, e, l) => add(l, mesh(box(.03, .1, .09), d, .085 * s, -.17, 0))); belt(P, M('#2b2a22')); cuffs(P, d); ankles(P, M('#8a7a4c')); } }),
+    flight: () => ({ shoe: '#1d1d22', top: M('#5f6b46'), bot: M('#5f6b46'), sleeve: 2, legs: 'joggers', trim(P, D) { const d = M('#4b5636'), red = M('#d8452e'); collar(D, d); for (const s of [-1, 1]) patch(D, steel(), .012, .34, .05 * s, .16, .198); patch(D, red, .06, .045, .11, .29, .2); patch(D, white(), .06, .045, -.11, .29, .2); both(P, (s, a, e, l) => { add(a, mesh(cyl(.058, .058, .04, 14), red, 0, -.09, 0)); add(l, mesh(box(.026, .1, .08), d, .086 * s, -.17, 0)); }); belt(P, d); cuffs(P, d); } }),
+    parade: () => ({ shoe: '#1d1d22', top: M('#1b2a4e'), bot: M('#e9ecf2'), sleeve: 2, legs: 'joggers', trim(P, D) { const w = white(), g = gold(), red = M('#b5272d'); patch(D, w, .075, .12, 0, .32); patch(D, red, .02, .11, 0, .31, .199); for (const s of [-1, 1]) buttons(D, g, .05 * s); for (const [i, c] of ['#b5272d', '#ffc531', '#2aa7e0', '#3fb95a', '#ffffff', '#6a4bd6'].entries()) patch(D, M(c), .026, .018, .075 + i % 3 * .028, .275 - (i > 2 ? .022 : 0), .2); belt(P, w); cuffs(P, g); both(P, (s, a, e, l, k) => { add(a, mesh(sph(.074, 14), g, .01 * s, .032, 0)).scale.set(1.1, .4, 1); add(l, mesh(box(.012, .2, .03), red, .087 * s, -.14, 0)); add(k, mesh(box(.012, .15, .028), red, .077 * s, -.1, 0)); }); } }),
     flannel: () => ({ shoe: '#8a5a2b', top: fabric('plaid', '#c0392b'), bot: fabric('denim', '#3a5bd9'), sleeve: 2, legs: 'joggers', trim(P, D) { patch(D, white(), .1, .36, 0, .17); for (const s of [-1, 1]) patch(D, M('#8f2a1f'), .016, .36, .055 * s, .17, .199); ring(D, white(), .137, .016, .432); cuffs(P, M('#8f2a1f')); ankles(P, M('#a9c4ff')); } }),
     fairy: () => ({ shoe: '#3f7d3a', top: M('#6fcf73'), bot: M('#6fcf73'), sleeve: 0, legs: '', trim(P, D) { skirt(P, soft('#4fae58'), .3, .28, 6, .2); skirt(P, soft('#a6ecaa'), .29, .2, 6, .24, .7, .062, .19); ring(P.hips, M('#ffc531'), .192, .014, .055, .86); for (let i = 0; i < 5; i++) { const a = (i / 4 - .5) * 1.7; add(D, mesh(sph(.024, 8), M(i % 2 ? '#ffffff' : '#ff9ec4'), Math.sin(a) * .13, .385 - Math.cos(a) * .02, Math.cos(a) * .117)); } } }),
     puffer: () => ({ shoe: '#ffc531', top: M('#2aa7e0'), bot: M('#1d2440'), sleeve: 2, legs: 'joggers', trim(P, D) { const m = M('#2aa7e0'); for (const y of [0, .08, .16, .24, .32]) ring(D, m, y > .3 ? .158 : .165, .042, y); add(D, mesh(cyl(.1, .115, .09, 18), m, 0, .44, 0)); patch(D, white(), .02, .36, 0, .17, .211); both(P, (s, a, e) => { for (const y of [-.05, -.13]) ring(a, m, .042, .03, y, 1); for (const y of [-.03, -.1]) ring(e, m, .038, .027, y, 1); }); ankles(P, M('#2aa7e0')); } }),
@@ -130,7 +138,7 @@
     }
     if (W) { W.trim(P, D); lay(root); }
     // Model faces +z, so its right hand is at -x.
-    const hold = P.hold = grp(P.eL, 0, -.19, .02); hold.rotation.x = Math.PI * .8; const pad = P.paddle = G.buildPaddle(L.paddle); hold.add(pad);
+    const hold = P.hold = grp(P.eL, 0, -.19, .02); hold.rotation.x = Math.PI * .8; const pad = P.paddle = G.buildPaddle(L.paddle, L.padArt, L.rank); hold.add(pad);
     // head
     const head = P.head = grp(tor0, 0, .5, 0); add(tor0, mesh(cyl(.06, .07, .1, 10), skin, 0, .43, 0));
     const H = grp(head, 0, .23, 0); add(H, mesh(sph(.265, 24), skin)).scale.set(1, .96, .95);
@@ -165,6 +173,8 @@
       headband: () => add(hat, mesh(cyl(.283, .29, .06, 24, true), M(L.hatCol, { p: { side: T.DoubleSide } }), 0, .02, 0)),
       visor: () => add(hat, mesh(cyl(.29, .294, .06, 24, true), M(L.hatCol, { p: { side: T.DoubleSide } }), 0, .02, 0), bill(hc)),
       cap: () => add(hat, dome(hc), bill(M(shade(L.hatCol, .8))), mesh(sph(.025, 8), hc, 0, .3, 0)),
+      vetcap: () => { const n = M('#141a2c'), t = tex('vetcap', 256, 96, x => { x.clearRect(0, 0, 256, 96); x.fillStyle = '#ffc531'; x.font = '800 44px Figtree, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('VETERAN', 128, 44); [['#d62839', 58], ['#ffffff', 68], ['#1457d9', 78]].forEach(([c, y]) => { x.fillStyle = c; x.fillRect(38, y, 180, 8); }); }); add(hat, dome(n), bill(M('#0c1120')), mesh(sph(.025, 8), M('#ffc531'), 0, .3, 0)); const f = add(hat, mesh(GG('capfront', () => new T.CylinderGeometry(.262, .3, .16, 20, 1, true, -.75, 1.5)), new T.MeshBasicMaterial({ map: t, transparent: true }), 0, .1, .008, false)); f.renderOrder = 1; },
+      beret: () => { add(hat, mesh(cyl(.288, .292, .05, 24, true), M('#1d1d22', { p: { side: T.DoubleSide } }), 0, .02, 0)); const d = add(hat, mesh(sph(.32, 22), hc, -.05, .09, -.01)); d.scale.set(1.08, .42, 1.05); d.rotation.z = .16; add(hat, mesh(GG('beretstar', () => new T.CylinderGeometry(.045, .045, .02, 5)), gold, .1, .1, .29)).rotation.x = Math.PI / 2; },
       party: () => add(hat, mesh(cone(.16, .4, 18), hc, 0, .4, 0), mesh(sph(.05, 10), gold, 0, .6, 0)),
       sunhat: () => add(hat, dome(M('#f0d28c'), .29), brim(.5, M('#f0d28c')), mesh(cyl(.297, .297, .06, 24), M('#ff5a4f'), 0, .05, 0)),
       flowers: () => { add(hat, mesh(tor(.285, .02), M('#3fae58'), 0, .03, 0)).rotation.x = Math.PI / 2; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, x = Math.cos(a) * .3, z = Math.sin(a) * .3; add(hat, mesh(sph(.055, 8), M(['#ff9ec4', '#ffffff', '#ffc531', '#b57be0'][i % 4]), x, .04, z), mesh(sph(.024, 6), M(i % 4 === 2 ? '#8a5528' : '#ffc531'), x * 1.17, .05, z * 1.17)); } },
@@ -199,14 +209,17 @@
     const st = { run: Math.random() * 6, sw: 0, swT: 0, kind: 'drive', cheer: 0, stun: 0, fall: 0, lean: 0, jump: 0 };
     return {
       root, parts: P, look: L, st,
-      swing(kind = 'drive') { st.sw = st.swT = kind === 'serve' ? .5 : .32; st.kind = kind; },
+      swing(kind = 'drive') { st.sw = st.swT = kind === 'serve' ? .5 : kind === 'trick' ? .42 : .32; st.kind = kind; },
       dispose() { root.parent?.remove(root); },
       // s: { speed 0..1+, back (moving backward), idle, crouch, air, slide, ready }
       update(dt, s = {}) {
         const sp = s.speed || 0, t = st.run += dt * (sp > .05 ? 9 + sp * 5 : 2.2), k = Math.min(1, sp), sn = Math.sin(t), P_ = P;
         const ease = 1 - Math.exp(-dt * 16), set = (o, x, y = 0, z = 0) => { o.rotation.x += (x - o.rotation.x) * ease; o.rotation.y += (y - o.rotation.y) * ease; o.rotation.z += (z - o.rotation.z) * ease; };
         const ready = s.ready ? 1 : 0, bend = ready * .32 * (1 - k * .5); st.stun = Math.max(0, st.stun - dt); st.cheer = Math.max(0, st.cheer - dt);
-        if (s.slide) { set(P_.lL, -1.5); set(P_.lR, -1.35); set(P_.kL, .1); set(P_.kR, .3); P_.hips.position.y += (.2 - P_.hips.position.y) * ease; set(P_.torso, -.7); }
+        if (s.dive) { set(P_.lL, .25, 0, -.12); set(P_.lR, -.1, 0, .12); set(P_.kL, .5); set(P_.kR, .15); set(P_.torso, -.25); P_.hips.position.y += (.62 - P_.hips.position.y) * ease; }
+        else if (s.trick) { set(P_.lL, -.35, 0, -.42); set(P_.lR, -.35, 0, .42); set(P_.kL, .6); set(P_.kR, .6); set(P_.torso, .95); P_.hips.position.y += (.52 - P_.hips.position.y) * ease; }
+        else if (s.air && s.leap) { set(P_.lL, .55, 0, -.1); set(P_.lR, -.35, 0, .1); set(P_.kL, 1.5); set(P_.kR, .9); set(P_.torso, -.12); P_.hips.position.y += (.62 - P_.hips.position.y) * ease; }
+        else if (s.slide) { set(P_.lL, -1.5); set(P_.lR, -1.35); set(P_.kL, .1); set(P_.kR, .3); P_.hips.position.y += (.2 - P_.hips.position.y) * ease; set(P_.torso, -.7); }
         else if (s.air) { set(P_.lL, -1.1); set(P_.lR, .5); set(P_.kL, 1.2); set(P_.kR, 1); set(P_.torso, .15); P_.hips.position.y += (.62 - P_.hips.position.y) * ease; }
         else { set(P_.lL, sn * .95 * k - bend, 0, -ready * .12); set(P_.lR, -sn * .95 * k - bend, 0, ready * .12); set(P_.kL, Math.max(0, -Math.cos(t)) * 1.1 * k + bend * 2); set(P_.kR, Math.max(0, Math.cos(t)) * 1.1 * k + bend * 2); const y = .62 - bend * .16 + (k ? Math.abs(sn) * .05 * k : Math.sin(t) * .008); P_.hips.position.y += (y - P_.hips.position.y) * Math.min(1, ease * 2); set(P_.torso, k * .16 + bend * .5, sn * .1 * k); }
         if (st.cheer > 0) { const b = Math.abs(Math.sin(t * 2.2)); set(P_.aL, 0, 0, -2.7 - b * .2); set(P_.aR, 0, 0, 2.7 + b * .2); set(P_.eL, 0); set(P_.eR, 0); P_.rig.position.y = b * .18; }
@@ -214,17 +227,23 @@
           P_.rig.position.y *= .8;
           if (st.sw > 0) { // paddle arm: wind up then whip through
             st.sw -= dt; const q = 1 - Math.max(0, st.sw) / st.swT, a = P_.aL, e = P_.eL, c = q < .3 ? q / .3 : 1, f = q < .3 ? 0 : Math.min(1, (q - .3) / .4), u = 1 - Math.pow(1 - f, 2);
-            if (st.kind === 'smash') { a.rotation.set(-2.9 + u * 2.6, 0, -.3); e.rotation.set(-.9 * c + u * .8, 0, 0); P_.torso.rotation.x = -.15 + u * .5; }
+            if (st.kind === 'smash' || st.kind === 'slam') { a.rotation.set(-2.9 + u * 2.6, 0, -.3); e.rotation.set(-.9 * c + u * .8, 0, 0); P_.torso.rotation.x = -.15 + u * .5; }
             else if (st.kind === 'lob' || st.kind === 'serve') { a.rotation.set(.9 * c - u * 3, 0, -.25); e.rotation.set(-.2, 0, 0); P_.torso.rotation.y = -.3 + u * .5; }
+            else if (st.kind === 'trick') { a.rotation.set(-1.1 + u * 1.35, 0, .35); e.rotation.set(-.1, 0, 0); }
+            else if (st.kind === 'dive') { a.rotation.set(-2.7, 0, -.7 + u * 1.2); e.rotation.set(-.1, 0, 0); }
             else if (st.kind === 'dink') { a.rotation.set(.1 * c - u * .9, 0, -.2); e.rotation.set(-.3, 0, 0); }
             else { a.rotation.set(-.7, -.9 * c + u * 1.9, -1.1 * c + u * .5); e.rotation.set(-.35, 0, 0); P_.torso.rotation.y = -.7 * c + u * 1.3; }
-          } else if (s.wave) { set(P_.aR, 0, 0, 2.5 + Math.sin(t * 3) * .3); set(P_.eR, 0, 0, .3); set(P_.aL, -.5, 0, -.25); set(P_.eL, -.7); }
+          } else if (s.dive) { set(P_.aL, -2.8, 0, -.15); set(P_.eL, -.1); set(P_.aR, -2.3, 0, .5); set(P_.eR, -.2); }
+          else if (s.trick) { set(P_.aL, -1.1, 0, .2); set(P_.eL, -.1); set(P_.aR, -.4, 0, .9); set(P_.eR, -.5); }
+          else if (s.air && s.leap) { set(P_.aL, -2.9, 0, -.3); set(P_.eL, -.9); set(P_.aR, -1.9, 0, .5); set(P_.eR, -.2); }
+          else if (s.show) { set(P_.aL, -.6, 0, -1.05); set(P_.eL, -1.35); set(P_.aR, 0, 0, .2); set(P_.eR, -.3); }
+          else if (s.wave) { set(P_.aR, 0, 0, 2.5 + Math.sin(t * 3) * .3); set(P_.eR, 0, 0, .3); set(P_.aL, -.5, 0, -.25); set(P_.eL, -.7); }
           else { set(P_.aL, ready ? -.75 : -sn * .7 * k - .15, 0, -.22 - k * .1); set(P_.eL, ready ? -1 : -.5 - k * .6); set(P_.aR, ready ? -.6 : sn * .7 * k, 0, .22 + k * .1); set(P_.eR, ready ? -1 : -.25 - k * .9); }
         }
         if (st.fall > 0) { // feet go up, lands on the back, then gets up again
           st.fall = Math.max(0, st.fall - dt); const f = Math.min(1, (1.2 - st.fall) / .2, st.fall / .35), q = Math.sin(t * 5) * .25; P_.rig.rotation.x = -1.42 * f; P_.rig.position.y = .14 * f; P_.lL.rotation.x = -1.1 * f + q * f; P_.lR.rotation.x = -.8 * f - q * f; P_.aL.rotation.set(0, 0, -1.5 * f); P_.aR.rotation.set(0, 0, 1.5 * f);
-        } else P_.rig.rotation.x = 0;
-        if (st.stun > 0) { P_.head.rotation.z = Math.sin(t * 6) * .3; } else { P_.head.rotation.z *= .8; P_.head.rotation.x = -P_.torso.rotation.x * .7; P_.head.rotation.y += ((s.look || 0) - P_.head.rotation.y) * ease; }
+        } else { const g = st.dv = (st.dv || 0) + ((s.dive ? 1 : 0) - (st.dv || 0)) * Math.min(1, dt * (s.dive ? 16 : 9)); P_.rig.rotation.x = 1.38 * g; if (g > .01) { P_.rig.position.y = .2 * g; P_.rig.position.z = -.45 * g; } else P_.rig.position.z = 0; }
+        if (st.stun > 0) { P_.head.rotation.z = Math.sin(t * 6) * .3; } else { P_.head.rotation.z *= .8; P_.head.rotation.x = s.dive ? -.7 : -P_.torso.rotation.x * .7; P_.head.rotation.y += ((s.look || 0) - P_.head.rotation.y) * ease; }
         if (P_.tail) P_.tail.rotation.x = -.15 - k * .55 + Math.sin(t * 2) * .1 * k; if (P_.cape) P_.cape.rotation.x = .1 + k * .75 + Math.sin(t * 1.5) * .06;
         if (P_.wings) P_.wings.forEach((w, i) => w.rotation.y = (i ? -1 : 1) * (.35 + Math.sin(t * 1.4) * .35));
       },

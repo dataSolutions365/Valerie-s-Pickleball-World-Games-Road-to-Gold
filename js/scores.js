@@ -7,14 +7,14 @@
   G.SCORES = [['wins', 'Matches won'], ['played', 'Matches played'], ['stars', 'Stars earned'], ['rally', 'Longest rally'], ['aces', 'Aces'], ['target', 'Target practice'], ['golds', 'Course gold medals']];
   G.SCORE_WHEN = [['d', 'Today'], ['w', 'This week'], ['all', 'All time']];
   const isTime = k => k.startsWith('t:'), field = k => isTime(k) ? 'times.' + k.slice(2) : k, col = when => when === 'all' ? 'boards' : 'periods/' + G.periodId(when) + '/rows';
-  const who = () => ({ name: G.cleanName(S.name), team: G.cleanName(S.team.name, 'Team'), at: firebase.firestore.FieldValue.serverTimestamp() });
+  const who = () => ({ name: G.cleanName(S.name), team: G.cleanName(S.team.name, 'Team'), ...G.badgeRow(), at: firebase.firestore.FieldValue.serverTimestamp() });
   net.row = () => ({ stars: G.totalStars(), wins: S.stats.wins || 0, played: S.stats.played || 0, aces: S.stats.aces || 0, rally: S.stats.longRally || 0, target: S.bestTarget || 0, golds: G.courseGolds(), times: { ...S.times } });
   const some = r => Object.values(r).some(v => typeof v === 'number' ? v > 0 : Object.keys(v).length);
 
   // Sends only what changed since the last time.
   net.post = async () => {
     if (!net.ready || net.hold || !S.set.share || !S.named || G.free()) return;
-    const uid = net.user.uid, db = net.db, b = db.batch(), next = {}, id = S.name + '|' + S.team.name; let n = 0;
+    const uid = net.user.uid, db = net.db, b = db.batch(), next = {}, id = [S.name, S.team.name, ...Object.values(G.badgeRow())].join('|'); let n = 0;
     const put = (path, row) => { const k = JSON.stringify([id, row]); if (sent[path] === k) return; next[path] = k; b.set(db.doc(path), { ...who(), ...row }); n++; };
     const all = net.row(); if (some(all)) put('boards/' + uid, all);
     for (const w of ['d', 'w']) { const { id: pid, ...row } = G.period(w); if (some(row)) put('periods/' + pid + '/rows/' + uid, row); }
@@ -30,7 +30,7 @@
   net.board = async (when, k) => {
     await net.start(); await net.post().catch(() => { });
     const q = await slow(net.db.collection(col(when)).orderBy(field(k), isTime(k) ? 'asc' : 'desc').limit(30).get({ source: 'server' }));
-    const rows = q.docs.map(d => ({ me: d.id === net.user.uid, name: G.cleanName(d.data().name), team: G.cleanName(d.data().team, 'Team'), v: val(d.data(), k) })).filter(r => r.v > 0);
+    const rows = q.docs.map(d => ({ me: d.id === net.user.uid, name: G.cleanName(d.data().name), team: G.cleanName(d.data().team, 'Team'), ...G.badgeRead(d.data()), v: val(d.data(), k) })).filter(r => r.v > 0);
     rows.forEach((r, i) => { r.place = i && rows[i - 1].v === r.v ? rows[i - 1].place : i + 1; }); return rows;
   };
   // Counting on the server costs one read however long the board is.

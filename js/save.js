@@ -40,6 +40,7 @@
     if (TALLY[stat]) G.tally(TALLY[stat], n, mode === 'max');
     const s = S.stats; s[stat] = mode === 'max' ? Math.max(s[stat] || 0, n) : (s[stat] || 0) + n;
     for (const a of G.ACH) if (a.stat === stat && !S.ach[a.id] && s[stat] >= a.goal) { S.ach[a.id] = G.today(); S.coins += a.coins; G.toast?.(a.n, a.d + ' · ' + a.coins + ' coins', 'trophy'); G.sfx?.('unlock'); }
+    if (['played', 'wins', 'stars', 'cups'].includes(stat)) G.checkRank();
     checkDaily(); G.save();
   };
   G.daily = () => { const t = G.today(), D = S.daily; if (D.date !== t) { S.daily = { date: t, base: { ...S.stats }, done: [], match: false }; } return S.daily; };
@@ -79,8 +80,8 @@
   function announce(before) { G.WORLDS.forEach((w, i) => { if (!before[i] && G.worldOpen(w.id)) { G.toast?.((w.secret ? 'Secret world: ' : 'New world: ') + w.name, 'Now open in Career and Adventure', 'globe'); G.sfx?.('unlock'); } }); G.save(); }
 
   // ---- items ----
-  G.ruleMet = get => get[0] === 'world' ? G.beaten(get[1]) : get[0] === 'cup' ? !!S.cups[get[1]]?.gold : get[0] === 'stars' ? G.totalStars() >= get[1] : get[0] === 'level' ? G.levelInfo().level >= get[1] : get[0] === 'stat' ? (S.stats[get[1]] || 0) >= get[2] : false;
-  G.ruleText = get => get[0] === 'world' ? 'Beat the champion of ' + G.world(get[1]).name : get[0] === 'cup' ? 'Win the ' + G.CUPS.find(c => c.id === get[1]).n : get[0] === 'level' ? 'Reach level ' + get[1] : get[0] === 'stat' ? 'Serve ' + get[2] + ' ' + get[1] + ' (' + Math.min(get[2], S.stats[get[1]] || 0) + ' so far)' : 'Earn ' + get[1] + ' career stars';
+  G.ruleMet = get => get[0] === 'world' ? G.beaten(get[1]) : get[0] === 'cup' ? !!S.cups[get[1]]?.gold : get[0] === 'stars' ? G.totalStars() >= get[1] : get[0] === 'level' ? G.levelInfo().level >= get[1] : get[0] === 'rank' ? G.rank() >= get[1] : get[0] === 'stat' ? (S.stats[get[1]] || 0) >= get[2] : false;
+  G.ruleText = get => get[0] === 'world' ? 'Beat the champion of ' + G.world(get[1]).name : get[0] === 'cup' ? 'Win the ' + G.CUPS.find(c => c.id === get[1]).n : get[0] === 'level' ? 'Reach level ' + get[1] : get[0] === 'rank' ? 'Reach the rank of ' + G.RANKS[get[1]].n : get[0] === 'stat' ? 'Serve ' + get[2] + ' ' + get[1] + ' (' + Math.min(get[2], S.stats[get[1]] || 0) + ' so far)' : 'Earn ' + get[1] + ' career stars';
   G.owns = (slot, it) => G.free?.() ? true : it.get ? G.ruleMet(it.get) : !it.cost || !!S.owned[slot + ':' + it.id];
   G.myServes = () => G.SERVES.filter(s => G.owns('serve', s)).map(s => s.id);
   G.buy = (slot, it) => { if (it.get || S.coins < it.cost) return false; S.coins -= it.cost; S.owned[slot + ':' + it.id] = 1; G.save(); return true; };

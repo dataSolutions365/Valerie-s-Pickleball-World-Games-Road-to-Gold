@@ -10,9 +10,11 @@
     frame(a) { this.a = a; const w = G.stage.w, h = G.stage.h, c = this.camera, open = G.ui?.panelOpen; c.fov = a < .9 ? 44 : 34; // leave the side or the bottom free for the menu panel
       if (a < .9) c.setViewOffset(w, h, 0, h * (open ? .3 : .16), w, h); else c.setViewOffset(w, h, -w * (open ? .3 : .25), 0, w, h); }
     update(dt, t) {
-      this.t0 += dt; this.world.userData.tick(t, dt); const c = this.c, cam = this.camera; c.root.rotation.y = this.spin + Math.sin(t * .5) * .18; c.update(dt, { speed: 0, wave: this.t0 < 2.6 }); 
+      this.t0 += dt; this.world.userData.tick(t, dt); const c = this.c, cam = this.camera; c.root.rotation.y = this.spin + Math.sin(t * .5) * .18; c.update(dt, { speed: 0, wave: this.t0 < 2.6 && !this.showPad, show: this.showPad });
+      const h = c.parts.hold; if (this.showPad) { c.root.updateMatrixWorld(true); h.quaternion.copy(h.parent.getWorldQuaternion(new T.Quaternion()).invert()); h.scale.setScalar(1.4); } else if (h.scale.x > 1) { h.rotation.set(Math.PI * .8, 0, 0); h.scale.setScalar(1); }
+     
       if (this.mode === 'court') { const q = t * .16; cam.position.set(Math.sin(q) * 11, 8, Math.cos(q) * 13); cam.lookAt(0, 0, 0); c.root.visible = this.ball.visible = false; return; }
-      const by = Math.abs(Math.sin(t * 2.6)); this.ball.position.set(.95, .12 + by * 1.1, 4.7); this.ball.rotation.x = t * 3; if (this.t0 > 3 && Math.floor(t / 5) !== this.lastS) { this.lastS = Math.floor(t / 5); c.swing(G.pick(['drive', 'lob', 'smash'])); }
+      const by = Math.abs(Math.sin(t * 2.6)); this.ball.position.set(.95, .12 + by * 1.1, 4.7); this.ball.rotation.x = t * 3; if (!this.showPad && this.t0 > 3 && Math.floor(t / 5) !== this.lastS) { this.lastS = Math.floor(t / 5); c.swing(G.pick(['drive', 'lob', 'smash'])); }
       cam.position.set(Math.sin(t * .12) * .5, 1.65, 10.2); cam.lookAt(0, .98, 4.4);
     }
   };

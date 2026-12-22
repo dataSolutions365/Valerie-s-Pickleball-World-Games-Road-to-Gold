@@ -19,10 +19,10 @@
   G.newScene = world => { const s = new T.Scene(); s.add(world); s.fog = world.userData.fog; const c = new T.PerspectiveCamera(45, 1, .1, 420); return { scene: s, camera: c, world }; };
 
   // ---------- input ----------
-  // Two virtual pads. a = main action, b/c = alternates, p = power, moves in x (right) and z (toward camera).
+  // Two virtual pads. a = main action, b/c = alternates, p = power, j = jump, dive or trick shot, moves in x (right) and z (toward camera).
   const P = () => ({ x: 0, z: 0, kx: 0, kz: 0, sx: 0, sz: 0, gx: 0, gz: 0, on: {} }), pads = [P(), P()], keys = {};
   const inp = G.input = { pads, local2: false, listeners: new Set(), touch: matchMedia('(pointer:coarse)').matches };
-  const MAP1 = { KeyJ: 'a', Space: 'a', KeyK: 'b', KeyL: 'c', KeyE: 'p' }, MAP2A = { KeyF: 'a', Space: 'a', KeyG: 'b', KeyH: 'c', KeyT: 'p' }, MAP2B = { Comma: 'a', Period: 'b', Slash: 'c', KeyM: 'p', Enter: 'p' };
+  const MAP1 = { KeyJ: 'a', Space: 'a', KeyK: 'b', KeyL: 'c', KeyE: 'p', KeyI: 'j', KeyQ: 'j' }, MAP2A = { KeyF: 'a', Space: 'a', KeyG: 'b', KeyH: 'c', KeyT: 'p', KeyR: 'j' }, MAP2B = { Comma: 'a', Period: 'b', Slash: 'c', KeyM: 'p', KeyN: 'j', Enter: 'p' };
   inp.fire = (pad, btn, down) => { if (!!pads[pad].on[btn] === down) return; pads[pad].on[btn] = down; if (!stage.paused) for (const f of inp.listeners) f(pad, btn, down); };
   const merge = p => { p.x = G.clamp(p.kx + p.sx + p.gx, -1, 1); p.z = G.clamp(p.kz + p.sz + p.gz, -1, 1); };
   const dirs = () => { const k = c => keys[c] ? 1 : 0, two = inp.local2, a = pads[0], b = pads[1]; a.kx = k('KeyD') - k('KeyA') + (two ? 0 : k('ArrowRight') - k('ArrowLeft')); a.kz = k('KeyS') - k('KeyW') + (two ? 0 : k('ArrowDown') - k('ArrowUp')); b.kx = two ? k('ArrowRight') - k('ArrowLeft') : 0; b.kz = two ? k('ArrowDown') - k('ArrowUp') : 0; merge(a); merge(b); };
@@ -34,7 +34,7 @@
   addEventListener('keyup', e => { const c = e.code, m1 = inp.local2 ? MAP2A : MAP1; keys[c] = false; if (m1[c]) inp.fire(0, m1[c], false); if (inp.local2 && MAP2B[c]) inp.fire(1, MAP2B[c], false); dirs(); });
   inp.clear = () => { for (const k in keys) keys[k] = false; pads.forEach(p => { Object.assign(p, P()); }); const kn = $('knob'); if (kn) kn.style.transform = ''; }; addEventListener('blur', inp.clear);
   addEventListener('pointerdown', e => { G.audioStart(); if (e.pointerType === 'touch' && !inp.touch) { inp.touch = true; document.body.classList.add('touch'); } });
-  function pad() { let gs = []; try { gs = navigator.getGamepads?.() || []; } catch (e) { return; } let n = 0; for (const g of gs) { if (!g || n > 1) continue; const p = pads[n], dz = v => Math.abs(v) > .22 ? v : 0; p.gx = dz(g.axes[0] || 0); p.gz = dz(g.axes[1] || 0); merge(p); if (inp.active) [['a', 0], ['b', 2], ['c', 3], ['p', 1]].forEach(([b, i]) => { const d = !!g.buttons[i]?.pressed, k = 'g' + b; if (d !== !!p[k]) { p[k] = d; inp.fire(n, b, d); } }); n++; } }
+  function pad() { let gs = []; try { gs = navigator.getGamepads?.() || []; } catch (e) { return; } let n = 0; for (const g of gs) { if (!g || n > 1) continue; const p = pads[n], dz = v => Math.abs(v) > .22 ? v : 0; p.gx = dz(g.axes[0] || 0); p.gz = dz(g.axes[1] || 0); merge(p); if (inp.active) [['a', 0], ['b', 2], ['c', 3], ['p', 1], ['j', 5]].forEach(([b, i]) => { const d = !!g.buttons[i]?.pressed, k = 'g' + b; if (d !== !!p[k]) { p[k] = d; inp.fire(n, b, d); } }); n++; } }
   // floating stick on the left, buttons on the right
   inp.bindTouch = () => {
     const zone = $('stickzone'), base = $('stick'), knob = $('knob'); let id = null, ox = 0, oy = 0; const p = pads[0];

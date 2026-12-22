@@ -18,6 +18,8 @@ There are eleven main worlds (beach, meadow, jungle, autumn forest, snowy mounta
 
 Players earn coins, medals, trophies and achievements. They can pick a gender (girl, boy or neither) and change their character, outfit (with 26 full ones to suit the worlds), accessories and paddle, raise speed, strength, control and reach, unlock seven serve styles, build a team, and design their own courts.
 
+In a rally, the Jump button turns into Fire slam, Dive or Trick shot when that move is possible. Playing and winning earns ranks from Private to General. Players can design a paddle with patterns and insignia, wear veteran outfits and show a veteran badge. All insignia are original drawings, not real service emblems.
+
 Matches use one of two sets of rules, picked on the career, tournament, multiplayer and challenge screens or in Settings. Quick games are short, with power-ups and hazards. Official games go to 11, win by two, only the serving side scores, and power-ups and hazards are off. Daily matches, quests, custom courts and the online tournament keep their own rules.
 
 ## Controls
@@ -28,6 +30,7 @@ Matches use one of two sets of rules, picked on the career, tournament, multipla
 | Drive, serve, or jump | J or Space | Main button |
 | Dink, or talk | K | Second button |
 | Lob | L | Third button |
+| Jump, dive, trick shot or fire slam | I or Q | Jump button |
 | Use power-up | E | Power-up button |
 | Pause | Esc or P | Pause button |
 
@@ -63,6 +66,7 @@ This plays computer-only games through the real rules engine in every world and 
 | --- | --- |
 | `js/data.js` | Worlds, opponents, items, paddles, power-ups, cups, achievements |
 | `js/sim.js` | Pickleball rules, ball physics, computer players, hazards. No drawing code |
+| `js/ranks.js` | Ranks, veteran badge and the paddle designer's patterns and insignia |
 | `js/match.js`, `js/course.js`, `js/explore.js`, `js/scenes.js` | The 3D match, obstacle course, adventure, menu and ceremony views |
 | `js/art.js` | Characters, courts and worlds, all built in code |
 | `js/stage.js` | Drawing loop and keyboard, touch and gamepad input |
