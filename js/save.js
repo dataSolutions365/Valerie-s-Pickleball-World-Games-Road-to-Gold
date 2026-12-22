@@ -17,6 +17,8 @@
   G.save = () => { S.at = Date.now(); clearTimeout(timer); timer = setTimeout(G.saveNow, 400); };
   G.saveNow = () => { clearTimeout(timer); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } G.cloudSave?.(); };
   G.adopt = other => { const f = merge(fresh(), other); f.named = f.named || !['Valerie', 'Player'].includes(f.name); for (const k in S) delete S[k]; Object.assign(S, f); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
+  // The guest's save while someone is signed in: read it, or pass a save to store and null to clear.
+  G.guestSlot = (...a) => { const k = KEY + '-guest'; try { if (!a.length) return JSON.parse(localStorage.getItem(k)); a[0] ? localStorage.setItem(k, JSON.stringify(a[0])) : localStorage.removeItem(k); } catch (e) { } return null; };
   G.resetSave = () => { const f = fresh(); for (const k in S) delete S[k]; Object.assign(S, f); G.save(); };
   addEventListener('pagehide', () => G.saveNow());
 

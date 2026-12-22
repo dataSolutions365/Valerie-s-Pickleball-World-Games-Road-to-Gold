@@ -80,7 +80,7 @@
       <h3>Play on other devices</h3>${ac ? `<p>Signed in as ${esc(ac)}. Your progress saves online.</p><button class="btn plain" id="so">Sign out</button>` : `<p>Your progress is saved on this device. Make an account to carry it to another one.</p><div class="row"><button class="btn" id="su">Create account</button><button class="btn blue" id="si">Sign in</button></div>`}
       <h3>Data</h3><p>Online features store your player name, team name, scores and, with an account, your email and save. Matches with a friend connect your two devices directly.</p><div class="row"><button class="btn plain" id="rs">Start over</button><button class="btn plain" id="er">Delete my online data</button></div><button class="btn plain wide" data-go="how">How to play</button></div>`; },
       on(el) { const re = () => { const s = $('.panel', el).scrollTop; G.save(); ui.show('settings'); $('.panel').scrollTop = s; }; $('#vs', el).oninput = e => { S.set.sound = +e.target.value; G.volume(); G.save(); }; $('#vs', el).onchange = () => G.sfx('hit'); $('#vm', el).oninput = e => { S.set.music = +e.target.value; G.volume(); G.save(); }; $$('[data-set]', el).forEach(b => b.onclick = () => { const v = b.dataset.v, k = b.dataset.set; S.set[k] = v === 'true' ? true : v === 'false' ? false : v; if (k === 'quality') G.stage.quality(); re(); }); const w = (id, f) => { const b = $(id, el); if (b) b.onclick = f; }; w('#su', () => account(true)); w('#si', () => account(false)); w('#so', signOut);
-        w('#rs', () => ui.modal({ title: 'Start over?', text: 'This erases your player, coins, unlocks and progress' + (G.net.account() ? ' on this device and in your online save.' : ' on this device.') + ' It cannot be undone.', yes: 'Erase everything', red: true, over: true, no: () => ui.closeModal(), go: () => { G.resetSave(); ui.show('menu'); G.stage.cur.setLook(S.look); nameSoon(); } })); w('#er', () => ui.modal({ title: 'Delete online data?', text: 'This removes your leaderboard entry, online save and account. Progress on this device stays.', yes: 'Delete', red: true, over: true, no: () => ui.closeModal(), go: async b => { b.disabled = true; try { await G.net.erase(); ui.closeModal(); G.toast('Online data deleted', '', 'gear'); re(); } catch (e) { ui.modalError(G.net.why(e)); b.disabled = false; } } })); } },
+        w('#rs', () => ui.modal({ title: 'Start over?', text: 'This erases your player, coins, unlocks and progress' + (G.net.account() ? ' on this device and in your online save.' : ' on this device.') + ' It cannot be undone.', yes: 'Erase everything', red: true, over: true, no: () => ui.closeModal(), go: () => { G.resetSave(); ui.show('menu'); G.stage.cur.setLook(S.look); nameSoon(); } })); w('#er', () => ui.modal({ title: 'Delete online data?', text: G.net.account() ? 'This removes your account, its progress and your leaderboard entry. It cannot be undone. This device goes back to guest play.' : 'This removes your leaderboard entry. Progress on this device stays.', yes: 'Delete', red: true, over: true, no: () => ui.closeModal(), go: async b => { b.disabled = true; try { await G.net.erase(); G.stage.cur.setLook(S.look); ui.closeModal(); G.toast('Online data deleted', '', 'gear'); re(); } catch (e) { ui.modalError(G.net.why(e)); b.disabled = false; } } })); } },
   };
   const prizeOf = id => { const L = []; for (const k in G.ITEMS) for (const it of G.ITEMS[k]) if (it.get?.[0] === 'world' && it.get[1] === id) L.push(it.n); for (const p of G.PADDLES) if (p.get?.[0] === 'world' && p.get[1] === id) L.push(p.n + ' paddle'); for (const s of G.SERVES) if (s.get?.[0] === 'world' && s.get[1] === id) L.push(s.n); return L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L.at(-1) : L[0]; };
   const lockedMsg = id => { const w = G.world(id), p = G.world(w.after); G.toast(w.secret ? 'Secret world' : w.name + ' is locked', w.secret || 'Beat ' + p.name + ' or finish its 3 adventure quests', 'lock'); };
@@ -106,9 +106,9 @@
   }
   let synced = true; const nameSoon = () => { if (!S.named && synced && ui.at === 'menu' && !$('.modal') && !$('#title:not(.off)')) askName(); };
   function account(up) {
-    const back = ui.at === 'settings' ? 'settings' : 'menu', done = how => { ui.show(back); G.stage.cur.setLook(S.look); G.toast(up ? 'Account created' : 'Signed in', up ? 'Your progress now saves online' : how === 'cloud' ? 'Your saved progress is loaded' : 'Your progress saves online', 'user'); nameSoon(); };
+    const back = ui.at === 'settings' ? 'settings' : 'menu', done = () => { ui.show(back); G.stage.cur.setLook(S.look); G.toast(up ? 'Account created' : 'Signed in', up ? 'Your progress now saves online' : 'Your account progress is loaded', 'user'); nameSoon(); };
     ui.modal({
-      title: up ? 'Create account' : 'Sign in', text: up ? 'Your progress so far comes with you. Under 13? Ask a parent to use their email.' : 'Welcome back! Your saved progress loads when you sign in.',
+      title: up ? 'Create account' : 'Sign in', text: up ? 'Your progress so far comes with you. Under 13? Ask a parent to use their email.' : 'Your account progress loads when you sign in. Guest progress stays on this device.',
       html: '<div class="two">' + field('ae', 'Email', 'email', 'autocomplete="email"') + field('ap', up ? 'Password, 6 characters or more' : 'Password', 'password', `autocomplete="${up ? 'new' : 'current'}-password"`) + `</div><div class="row links2">${up ? '' : '<button id="fp">Forgot password</button>'}<button id="sw">${up ? 'I already have an account' : 'Create an account instead'}</button></div>`,
       yes: up ? 'Create account' : 'Sign in', over: true, no: () => { ui.closeModal(); nameSoon(); },
       wire: d => {
@@ -118,20 +118,11 @@
       go: async (b, d) => {
         const e = $('#ae', d).value.trim(), p = $('#ap', d).value, was = b.textContent; if (!e || !p) return ui.modalError('Type your email and a password.');
         const lock = v => { $$('button, input', d).forEach(x => x.disabled = v); b.textContent = v ? 'One moment…' : was; if (v) $('.err', d).hidden = true; }; lock(true);
-        try { if (up) { await G.net.signUp(e, p); done(); } else { const how = await G.net.signIn(e, p); how === 'ask' ? whichSave(done) : done(how); } } catch (x) { lock(false); ui.modalError(G.net.why(x)); }
+        try { await (up ? G.net.signUp(e, p) : G.net.signIn(e, p)); done(); } catch (x) { lock(false); ui.modalError(G.net.why(x)); }
       },
     });
   }
-  // Guest progress on this device and progress in the account: let the player choose.
-  function whichSave(done) {
-    const line = s => `Level ${G.levelInfo(s.xp || 0).level}, ${fmt(s.coins || 0)} coins`, o = G.net.other;
-    ui.modal({
-      title: 'Which progress do you want?', text: 'Your account already has a saved game. The one you do not pick is erased.', over: true, noLabel: 'Cancel sign in', no: async () => { ui.closeModal(); await G.net.cancel(); nameSoon(); },
-      html: `<div class="list"><button class="item" data-w="cloud"><i class="num">${ic('user')}</i><div><b>My account</b><span>${line(o)}</span></div></button><button class="item" data-w="here"><i class="num">${ic('star')}</i><div><b>This device</b><span>${line(S)}</span></div></button></div>`,
-      wire: d => $$('[data-w]', d).forEach(b => b.onclick = async () => { $$('button', d).forEach(x => x.disabled = true); try { done(await G.net.keep(b.dataset.w === 'cloud' ? o : null)); } catch (e) { $$('button', d).forEach(x => x.disabled = false); ui.modalError(G.net.why(e)); } }),
-    });
-  }
-  const signOut = () => ui.modal({ title: 'Sign out?', text: 'Your progress stays in your account. This device goes back to a new guest.', yes: 'Sign out', over: true, no: () => ui.closeModal(), go: async b => { b.disabled = true; try { await G.net.signOut(); ui.show('menu'); G.stage.cur.setLook(S.look); G.toast('Signed out', 'Sign in any time to pick up where you left off', 'user'); } catch (e) { b.disabled = false; ui.modalError(G.net.why(e)); } } });
+  const signOut = () => ui.modal({ title: 'Sign out?', text: 'Your progress stays in your account. This device goes back to guest play.', yes: 'Sign out', over: true, no: () => ui.closeModal(), go: async b => { b.disabled = true; try { await G.net.signOut(); ui.show('menu'); G.stage.cur.setLook(S.look); G.toast('Signed out', 'Sign in any time to pick up where you left off', 'user'); } catch (e) { b.disabled = false; ui.modalError(G.net.why(e)); } } });
   async function userMenu() {
     if (G.net.signedIn() && !G.net.ready) try { await G.net.start(); } catch (e) { return G.toast('You are offline', 'Your progress is saved on this device for now', 'user'); }
     const ac = G.net.account(), big = (id, c, t) => `<button class="btn wide ${c}" id="${id}">${t}</button>`;
@@ -171,7 +162,7 @@
     const go = $('#start'), known = G.net.signedIn(), enter = next => { $$('#title button').forEach(b => b.disabled = true); G.audioStart(); const t = $('#title'); t.classList.add('off'); setTimeout(() => t.remove(), 400); next?.(); };
     go.disabled = false; go.textContent = known ? 'Play' : 'Play as guest'; go.onclick = () => enter(nameSoon); synced = !known; $('#title').classList.toggle('choose', !known); $('#mkacc').hidden = $('#signin').hidden = known;
     $('#mkacc').onclick = () => enter(() => account(true)); $('#signin').onclick = () => enter(() => account(false)); (known ? go : $('#mkacc')).focus({ preventScroll: true });
-    const sync = async () => { await G.net.start(); if (!G.net.account() || G.net.hold) return; const how = await G.net.pull(), fresh = () => { ui.show('menu'); G.stage.cur.setLook(S.look); nameSoon(); }; if (ui.at !== 'menu' || $('.modal')) return; if (how === 'ask') whichSave(fresh); else if (how === 'cloud') fresh(); };
+    const sync = async () => { await G.net.start(); if (G.net.hold || (!known && !G.net.account())) return; if ((!G.net.account() || await G.net.pull()) && ui.at === 'menu' && !$('.modal')) { ui.show('menu'); G.stage.cur.setLook(S.look); } };
     if (S.online || known) setTimeout(() => sync().catch(() => { }).then(() => { synced = true; nameSoon(); }), 1500);
     if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });
   } catch (e) { console.error(e); $('#title')?.remove(); root.innerHTML = '<div id="loading"><h1>Road to Gold</h1><p>This device could not start 3D graphics. Update your browser, or turn on hardware acceleration, then reload.</p></div>'; }

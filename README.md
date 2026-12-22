@@ -65,7 +65,7 @@ This plays computer-only games through the real rules engine in every world and 
 
 ## Firebase
 
-The game uses the Firebase project `valerie-pickleball-world-games` for leaderboards, optional accounts with cloud saves (offered on the title screen and from the user icon on the main menu), and connecting online matches. Everything else works offline.
+The game uses the Firebase project `valerie-pickleball-world-games` for leaderboards, optional accounts with cloud saves (offered on the title screen and from the user icon on the main menu; guest progress stays on the device, signed-in progress stays with the account, and a new account takes the guest's progress with it), and connecting online matches. Everything else works offline.
 
 - **Sign-in methods needed:** Anonymous and Email/Password.
 - **Database:** Cloud Firestore, protected by `firestore.rules`. Players can only write their own save and their own leaderboard row.

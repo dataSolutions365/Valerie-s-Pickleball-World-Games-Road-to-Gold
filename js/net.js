@@ -10,7 +10,9 @@
     for (const f of ['app', 'auth', 'firestore']) await script('lib/firebase-' + f + '-compat.js');
     if (!firebase.apps.length) firebase.initializeApp(CFG); auth = firebase.auth(); db = firebase.firestore();
     await slow(new Promise(r => { const off = auth.onAuthStateChanged(u => { net.user = u; off(); r(); }); }));
-    if (!net.user) net.user = (await slow(auth.signInAnonymously())).user; net.ready = true; S.online = true; return net;
+    if (!net.user) net.user = (await slow(auth.signInAnonymously())).user; net.ready = true; S.online = true;
+    if (net.user.isAnonymous && owner()) { own(''); switchTo(G.guestSlot()); G.guestSlot(null); } // the sign-in ran out: back to the guest's save
+    return net;
   })().catch(e => { boot = null; throw e; });
   net.why = e => ({ 'auth/email-already-in-use': 'That email already has an account. Choose Sign in instead.', 'auth/invalid-email': 'That email address does not look right.', 'auth/weak-password': 'Use at least 6 characters for the password.', 'auth/wrong-password': 'Email or password is not right.', 'auth/user-not-found': 'Email or password is not right.', 'auth/invalid-credential': 'Email or password is not right.', 'auth/invalid-login-credentials': 'Email or password is not right.', 'auth/too-many-requests': 'Too many tries. Wait a few minutes.', 'auth/requires-recent-login': 'Sign in again first, then delete.', 'permission-denied': 'The game server refused that. Try again later.' })[e?.code] || 'Could not reach the game server. Check your connection and try again.';
 
@@ -21,22 +23,27 @@
   net.signedIn = () => net.ready ? !!net.account() : !!owner();
   const pack = () => ({ data: JSON.stringify(S), at: S.at || Date.now() }), slot = () => db.doc('saves/' + net.user.uid);
   const newer = (a, b) => (a.xp || 0) !== (b.xp || 0) ? (a.xp || 0) > (b.xp || 0) : (a.at || 0) > (b.at || 0);
-  net.signUp = async (email, pw) => { await net.start(); const c = firebase.auth.EmailAuthProvider.credential(email, pw); net.user = (await (net.user?.isAnonymous ? net.user.linkWithCredential(c) : auth.createUserWithEmailAndPassword(email, pw))).user; own(net.user.uid); await slow(slot().set(pack())).catch(() => G.cloudSave()); };
-  net.signIn = async (email, pw) => { await net.start(); net.hold = true; try { net.user = (await auth.signInWithEmailAndPassword(email, pw)).user; return await net.pull(); } catch (e) { if (net.account()) await net.cancel(); net.hold = false; throw e; } };
-  // Brings this device and the account together. Returns 'cloud' or 'local' for the save now in use, or 'ask' when a
-  // guest's progress and the account's progress both exist: the player picks, then net.keep() finishes the job.
+  // Guest progress belongs to the device, signed-in progress to the account. While someone is signed in the guest's
+  // save waits in its own slot. A new account takes the guest's progress with it, and the next guest starts fresh.
+  const switchTo = o => { G.adopt(o || {}); S.online = true; lastBoard = ''; G.saveNow(); };
+  net.signUp = async (email, pw) => { await net.start(); const c = firebase.auth.EmailAuthProvider.credential(email, pw); net.user = (await (net.user?.isAnonymous ? net.user.linkWithCredential(c) : auth.createUserWithEmailAndPassword(email, pw))).user; own(net.user.uid); G.guestSlot(null); await slow(slot().set(pack())).catch(() => G.cloudSave()); };
+  net.signIn = async (email, pw) => {
+    await net.start(); net.hold = true;
+    try {
+      // A guest's leaderboard row can only be removed by that guest, and is posted again when they return.
+      if (net.user.isAnonymous) { await slow(db.doc('boards/' + net.user.uid).delete()).catch(() => { }); lastBoard = ''; }
+      net.user = (await auth.signInWithEmailAndPassword(email, pw)).user; await net.pull();
+    } catch (e) { if (net.account()) await guest(); net.hold = false; G.cloudSave(); throw e; }
+  };
+  // Loads the account's save. Returns true if what is on screen changed.
   net.pull = async () => {
     const mine = owner() === net.user.uid; net.hold = true; const d = await slow(slot().get({ source: 'server' })).catch(e => { net.hold = !mine; throw e; }); let o = null; if (d.exists) try { o = JSON.parse(d.data().data); } catch (e) { }
-    if (o && !mine && S.xp > 0) { net.other = o; return 'ask'; }
-    return net.keep(o && (!mine || newer(o, S)) ? o : null);
+    const swap = !mine || (o && newer(o, S)); if (!mine && !owner()) G.guestSlot(S); if (swap) switchTo(o); own(net.user.uid); net.hold = false; if (!o || !swap) await slow(slot().set(pack())).catch(() => G.cloudSave()); return !!swap;
   };
-  net.keep = async o => { if (o) { G.adopt(o); S.online = true; } else await slow(slot().set(pack())); own(net.user.uid); net.other = null; net.hold = false; return o ? 'cloud' : 'local'; };
-  const guest = async () => { net.other = null; try { await auth.signOut(); net.user = (await slow(auth.signInAnonymously())).user; } catch (e) { net.user = null; net.ready = false; boot = null; } net.hold = false; };
-  net.cancel = guest;
+  const guest = async () => { try { await auth.signOut(); net.user = (await slow(auth.signInAnonymously())).user; } catch (e) { net.user = null; net.ready = false; boot = null; } net.hold = false; };
   net.reset = async email => { await net.start(); await auth.sendPasswordResetEmail(email); };
-  // The account keeps the progress; the device goes back to a fresh guest, so the next person cannot mix saves.
-  net.signOut = async () => { await net.start(); if (net.account()) await slow(slot().set(pack())); clearTimeout(ct); ct = 0; await guest(); own(''); lastBoard = ''; const set = S.set; G.resetSave(); S.set = set; G.save(); };
-  net.erase = async () => { await net.start(); const u = net.user; clearTimeout(ct); clearTimeout(bt); await db.doc('saves/' + u.uid).delete(); await db.doc('boards/' + u.uid).delete(); await u.delete(); own(''); net.user = null; net.ready = false; S.online = false; boot = null; try { await firebase.app().delete(); } catch (e) { } G.saveNow(); };
+  net.signOut = async () => { await net.start(); if (net.account()) await slow(slot().set(pack())); clearTimeout(ct); ct = 0; net.hold = true; own(''); switchTo(G.guestSlot()); G.guestSlot(null); await guest(); };
+  net.erase = async () => { await net.start(); const u = net.user, had = !!net.account(); clearTimeout(ct); clearTimeout(bt); await db.doc('saves/' + u.uid).delete(); await db.doc('boards/' + u.uid).delete(); await u.delete(); own(''); if (had) { switchTo(G.guestSlot()); G.guestSlot(null); } net.user = null; net.ready = false; S.online = false; boot = null; try { await firebase.app().delete(); } catch (e) { } G.saveNow(); };
   let ct = 0, bt = 0, lastBoard = '';
   G.cloudFlush = async () => { clearTimeout(ct); ct = 0; if (net.ready && !net.hold && net.account()) await db.doc('saves/' + net.user.uid).set(pack()).catch(() => { }); };
   G.cloudSave = () => { if (!net.ready) return; if (net.account() && !ct) ct = setTimeout(G.cloudFlush, 12000); if (!bt) bt = setTimeout(() => { bt = 0; net.post().catch(() => { }); }, 9000); };
@@ -46,7 +53,7 @@
   G.cleanName = (n, d = 'Player') => { n = String(n || '').replace(/[^\p{L}\p{N} .'’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14); return !n || BAD.test(n.replace(/[^a-z]/gi, '')) ? d : n; };
   net.BOARDS = [['stars', 'Career stars'], ['wins', 'Matches won'], ['rally', 'Longest rally'], ['target', 'Target practice'], ['golds', 'Course golds']];
   net.row = () => ({ name: G.cleanName(S.name), team: G.cleanName(S.team.name, 'Team'), stars: G.totalStars(), wins: S.stats.wins || 0, rally: S.stats.longRally || 0, target: S.bestTarget || 0, golds: G.courseGolds() });
-  net.post = async () => { if (!net.ready) return; const r = net.row(), k = JSON.stringify(r); if (k === lastBoard || !(r.stars + r.wins + r.rally + r.target + r.golds)) return; await db.doc('boards/' + net.user.uid).set({ ...r, at: firebase.firestore.FieldValue.serverTimestamp() }); lastBoard = k; };
+  net.post = async () => { if (!net.ready || net.hold) return; const r = net.row(), k = JSON.stringify(r); if (k === lastBoard || !(r.stars + r.wins + r.rally + r.target + r.golds)) return; await db.doc('boards/' + net.user.uid).set({ ...r, at: firebase.firestore.FieldValue.serverTimestamp() }); lastBoard = k; };
   net.board = async stat => { await net.start(); await net.post().catch(() => { }); const q = await slow(db.collection('boards').orderBy(stat, 'desc').limit(30).get({ source: 'server' })); return q.docs.map(d => ({ me: d.id === net.user.uid, ...d.data() })); };
 
   // ---------- online matches ----------
