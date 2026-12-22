@@ -69,7 +69,7 @@ This plays computer-only games through the real rules engine in every world and 
 The game uses the Firebase project `valerie-pickleball-world-games` for leaderboards, optional accounts with cloud saves (offered on the title screen and from the user icon on the main menu; guest progress stays on the device, signed-in progress stays with the account, and a new account takes the guest's progress with it), and connecting online matches. Everything else works offline.
 
 - **Sign-in methods needed:** Anonymous and Email/Password.
-- **Database:** Cloud Firestore, protected by `firestore.rules`. Players can only write their own save and their own leaderboard row.
+- **Database:** Cloud Firestore, protected by `firestore.rules`. Players can only write their own save, their own leaderboard rows (`boards` for all time, `periods` for today and this week) and their own latest-activity note.
 - **Publish the rules after changing them:** `npx firebase-tools deploy --only firestore:rules`
 
 The web config in `js/net.js` is meant to be public. The rules are what protect the data. Leaderboard scores are sent by the player's own browser, so a determined cheat could post a false score within the limits set in the rules.
@@ -78,7 +78,7 @@ Online matches connect the two players directly. Some strict networks, such as o
 
 ## Publishing
 
-GitHub Pages serves the `main` branch from the top folder. Every push to `main` updates the site. All paths are relative, so the same files work at the github.io address and later at a custom domain. The one exception is the `og:image` address in `index.html`, which must be changed when the game moves.
+The game is live at https://valerie-pickleball.datasolutions365.com. GitHub Pages serves the `main` branch from the top folder, and every push to `main` updates the site in about a minute. The `CNAME` file sets the address, so keep it. All paths are relative except the `og:image` address in `index.html`, which must be changed if the game moves.
 
 For an app store, the same files can be wrapped with a tool such as [Capacitor](https://capacitorjs.com). That has not been set up yet.
 

@@ -8,7 +8,7 @@
   const slow = (p, ms = 15000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
   net.start = () => boot = boot || (async () => {
     for (const f of ['app', 'auth', 'firestore']) await script('lib/firebase-' + f + '-compat.js');
-    if (!firebase.apps.length) firebase.initializeApp(CFG); auth = firebase.auth(); db = firebase.firestore();
+    if (!firebase.apps.length) firebase.initializeApp(CFG); auth = firebase.auth(); db = net.db = firebase.firestore();
     await slow(new Promise(r => { const off = auth.onAuthStateChanged(u => { net.user = u; off(); r(); }); }));
     if (!net.user) net.user = (await slow(auth.signInAnonymously())).user; net.ready = true; S.online = true;
     if (net.user.isAnonymous && owner()) { own(''); switchTo(G.guestSlot()); G.guestSlot(null); } // the sign-in ran out: back to the guest's save
@@ -25,13 +25,13 @@
   const newer = (a, b) => (a.xp || 0) !== (b.xp || 0) ? (a.xp || 0) > (b.xp || 0) : (a.at || 0) > (b.at || 0);
   // Guest progress belongs to the device, signed-in progress to the account. While someone is signed in the guest's
   // save waits in its own slot. A new account takes the guest's progress with it, and the next guest starts fresh.
-  const switchTo = o => { G.adopt(o || {}); S.online = true; lastBoard = ''; G.saveNow(); };
+  const switchTo = o => { G.adopt(o || {}); S.online = true; net.forgetSent(); G.saveNow(); };
   net.signUp = async (email, pw) => { await net.start(); const c = firebase.auth.EmailAuthProvider.credential(email, pw); net.user = (await (net.user?.isAnonymous ? net.user.linkWithCredential(c) : auth.createUserWithEmailAndPassword(email, pw))).user; own(net.user.uid); G.guestSlot(null); await slow(slot().set(pack())).catch(() => G.cloudSave()); };
   net.signIn = async (email, pw) => {
     await net.start(); net.hold = true;
     try {
       // A guest's leaderboard row can only be removed by that guest, and is posted again when they return.
-      if (net.user.isAnonymous) { await slow(db.doc('boards/' + net.user.uid).delete()).catch(() => { }); lastBoard = ''; }
+      if (net.user.isAnonymous) { await net.unpost().catch(() => { }); }
       net.user = (await auth.signInWithEmailAndPassword(email, pw)).user; await net.pull();
     } catch (e) { if (net.account()) await guest(); net.hold = false; G.cloudSave(); throw e; }
   };
@@ -43,18 +43,14 @@
   const guest = async () => { try { await auth.signOut(); net.user = (await slow(auth.signInAnonymously())).user; } catch (e) { net.user = null; net.ready = false; boot = null; } net.hold = false; };
   net.reset = async email => { await net.start(); await auth.sendPasswordResetEmail(email); };
   net.signOut = async () => { await net.start(); if (net.account()) await slow(slot().set(pack())); clearTimeout(ct); ct = 0; net.hold = true; own(''); switchTo(G.guestSlot()); G.guestSlot(null); await guest(); };
-  net.erase = async () => { await net.start(); const u = net.user, had = !!net.account(); clearTimeout(ct); clearTimeout(bt); await db.doc('saves/' + u.uid).delete(); await db.doc('boards/' + u.uid).delete(); await u.delete(); own(''); if (had) { switchTo(G.guestSlot()); G.guestSlot(null); } net.user = null; net.ready = false; S.online = false; boot = null; try { await firebase.app().delete(); } catch (e) { } G.saveNow(); };
-  let ct = 0, bt = 0, lastBoard = '';
+  net.erase = async () => { await net.start(); const u = net.user, had = !!net.account(); clearTimeout(ct); clearTimeout(bt); await db.doc('saves/' + u.uid).delete(); await net.unpost(); await u.delete(); own(''); if (had) { switchTo(G.guestSlot()); G.guestSlot(null); } net.user = null; net.ready = false; S.online = false; boot = null; try { await firebase.app().delete(); } catch (e) { } G.saveNow(); };
+  let ct = 0, bt = 0;
   G.cloudFlush = async () => { clearTimeout(ct); ct = 0; if (net.ready && !net.hold && net.account()) await db.doc('saves/' + net.user.uid).set(pack()).catch(() => { }); };
-  G.cloudSave = () => { if (!net.ready) return; if (net.account() && !ct) ct = setTimeout(G.cloudFlush, 12000); if (!bt) bt = setTimeout(() => { bt = 0; net.post().catch(() => { }); }, 9000); };
+  G.cloudSave = () => { if (!net.ready) return; if (net.account() && !ct) ct = setTimeout(G.cloudFlush, 12000); if (!bt) bt = setTimeout(() => { bt = 0; net.post().catch(() => { }); }, 3000); };
 
   // ---------- leaderboards ----------
   const BAD = /(fuck|shit|bitch|cunt|dick|cock|pussy|nigg|fag|slut|whore|rape|nazi|porn|sex|penis|vagina|asshole)/i;
   G.cleanName = (n, d = 'Player') => { n = String(n || '').replace(/[^\p{L}\p{N} .'’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14); return !n || BAD.test(n.replace(/[^a-z]/gi, '')) ? d : n; };
-  net.BOARDS = [['stars', 'Career stars'], ['wins', 'Matches won'], ['rally', 'Longest rally'], ['target', 'Target practice'], ['golds', 'Course golds']];
-  net.row = () => ({ name: G.cleanName(S.name), team: G.cleanName(S.team.name, 'Team'), stars: G.totalStars(), wins: S.stats.wins || 0, rally: S.stats.longRally || 0, target: S.bestTarget || 0, golds: G.courseGolds() });
-  net.post = async () => { if (!net.ready || net.hold) return; const r = net.row(), k = JSON.stringify(r); if (k === lastBoard || !(r.stars + r.wins + r.rally + r.target + r.golds)) return; await db.doc('boards/' + net.user.uid).set({ ...r, at: firebase.firestore.FieldValue.serverTimestamp() }); lastBoard = k; };
-  net.board = async stat => { await net.start(); await net.post().catch(() => { }); const q = await slow(db.collection('boards').orderBy(stat, 'desc').limit(30).get({ source: 'server' })); return q.docs.map(d => ({ me: d.id === net.user.uid, ...d.data() })); };
 
   // ---------- online matches ----------
   const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] }, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

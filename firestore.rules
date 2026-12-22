@@ -3,6 +3,22 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function me(uid) { return request.auth != null && request.auth.uid == uid; }
     function count(v, max) { return v is int && v >= 0 && v <= max; }
+    function word(v) { return v is string && v.size() > 0 && v.size() <= 14; }
+    function got(d, k, max) { return !(k in d) || count(d[k], max); }
+    function lap(t, w) { return !(w in t) || (t[w] is number && t[w] >= 5 && t[w] <= 1000); }
+    function laps(t) {
+      return t is map && t.keys().hasOnly(['beach', 'meadow', 'jungle', 'forest', 'snow', 'desert', 'ruins', 'volcano', 'city', 'space', 'arena', 'candy', 'atlantis', 'golden'])
+        && lap(t, 'beach') && lap(t, 'meadow') && lap(t, 'jungle') && lap(t, 'forest') && lap(t, 'snow')
+        && lap(t, 'desert') && lap(t, 'ruins') && lap(t, 'volcano') && lap(t, 'city') && lap(t, 'space')
+        && lap(t, 'arena') && lap(t, 'candy') && lap(t, 'atlantis') && lap(t, 'golden');
+    }
+    // Days turn over at midnight US Central (UTC-6), weeks on Monday. An hour of slack allows for clocks that are off.
+    function day(slack) { return int((request.time.toMillis() - 21600000 + slack) / 86400000); }
+    function week(slack) { return int((day(slack) - 4) / 7); }
+    function current(id) {
+      return id == 'd' + string(day(0)) || id == 'd' + string(day(-3600000)) || id == 'd' + string(day(3600000))
+        || id == 'w' + string(week(0)) || id == 'w' + string(week(-3600000)) || id == 'w' + string(week(3600000));
+    }
 
     // Cloud save: private to its owner.
     match /saves/{uid} {
@@ -17,14 +33,40 @@ service cloud.firestore {
     match /boards/{uid} {
       allow read: if request.auth != null;
       allow delete: if me(uid);
-      allow create, update: if me(uid)
-        && request.resource.data.keys().hasOnly(['name', 'team', 'stars', 'wins', 'rally', 'target', 'golds', 'at'])
-        && request.resource.data.keys().hasAll(['name', 'team', 'stars', 'wins', 'rally', 'target', 'golds', 'at'])
-        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 14
-        && request.resource.data.team is string && request.resource.data.team.size() > 0 && request.resource.data.team.size() <= 14
-        && count(request.resource.data.stars, 210) && count(request.resource.data.wins, 100000)
-        && count(request.resource.data.rally, 2000) && count(request.resource.data.target, 500)
-        && count(request.resource.data.golds, 14) && request.resource.data.at == request.time;
+      allow create, update: if me(uid) && allTime(request.resource.data);
+      function allTime(d) {
+        return d.keys().hasOnly(['name', 'team', 'stars', 'wins', 'played', 'aces', 'rally', 'target', 'golds', 'times', 'at'])
+          && word(d.name) && word(d.team) && d.at == request.time
+          && got(d, 'stars', 210) && got(d, 'wins', 100000) && got(d, 'played', 200000) && got(d, 'aces', 500000)
+          && got(d, 'rally', 2000) && got(d, 'target', 500) && got(d, 'golds', 14)
+          && (!('times' in d) || laps(d.times));
+      }
+    }
+
+    // Today's and this week's leaderboards, such as periods/d20809/rows/{uid}. Only the current day and week take scores.
+    match /periods/{id}/rows/{uid} {
+      allow read: if request.auth != null;
+      allow delete: if me(uid);
+      allow create, update: if me(uid) && current(id) && recent(request.resource.data);
+      function recent(d) {
+        return d.keys().hasOnly(['name', 'team', 'stars', 'wins', 'played', 'aces', 'rally', 'target', 'golds', 'times', 'at'])
+          && word(d.name) && word(d.team) && d.at == request.time
+          && got(d, 'stars', 210) && got(d, 'wins', 2000) && got(d, 'played', 2000) && got(d, 'aces', 10000)
+          && got(d, 'rally', 2000) && got(d, 'target', 500) && got(d, 'golds', 2000)
+          && (!('times' in d) || laps(d.times));
+      }
+    }
+
+    // Who has been playing: one note per player with the last thing they did, from a fixed list.
+    match /activity/{uid} {
+      allow read: if request.auth != null;
+      allow delete: if me(uid);
+      allow create, update: if me(uid) && note(request.resource.data);
+      function note(d) {
+        return d.keys().hasOnly(['name', 'at', 'what', 'w', 'n']) && word(d.name) && d.at == request.time
+          && d.what in ['win', 'play', 'champ', 'course', 'target', 'cup', 'online']
+          && d.w is string && d.w.size() <= 14 && d.n is number && d.n >= 0 && d.n <= 1000;
+      }
     }
 
     // Online match lobby: open one by its code (no listing), one guest answers once.

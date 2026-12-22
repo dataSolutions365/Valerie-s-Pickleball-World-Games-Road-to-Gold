@@ -4,9 +4,9 @@
   const KEY = 'valerie-pickleball-v1';
   const fresh = () => ({
     v: 1, at: 0, name: 'Player', named: false, styled: false, look: G.defaultLook(), coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
-    career: {}, adv: {}, cups: {}, bestCourse: {}, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' },
+    career: {}, adv: {}, cups: {}, bestCourse: {}, times: {}, per: { old: [] }, act: null, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' },
     serve: 'classic', team: { name: 'Golden Dinks', col: '#ffc531', emblem: 'star', partner: 'Mateo Cruz' }, courts: [], bestTarget: 0, bestDink: 0,
-    set: { sound: 70, music: 40, assist: true, scoring: 'rally', diff: 'normal', quality: 'auto', side: 'right', shake: true },
+    set: { sound: 70, music: 40, assist: true, scoring: 'rally', diff: 'normal', quality: 'auto', side: 'right', shake: true, share: true },
   });
   const merge = (a, b) => { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) merge(a[k], b[k]); else if (b[k] !== undefined) a[k] = b[k]; } return a; };
   let S = fresh();
@@ -29,7 +29,15 @@
   G.addCoins = n => { n = Math.round(n); S.coins += n; if (n > 0) G.bump('coinsTotal', n); };
 
   // ---- stats drive achievements and daily challenges ----
+  // Tallies for today and this week. Days turn over at midnight US Central (UTC-6) for everyone, weeks on Monday.
+  G.periodId = w => { const d = Math.floor((Date.now() - 216e5) / 864e5); return w === 'd' ? 'd' + d : 'w' + Math.floor((d - 4) / 7); };
+  G.period = w => { const id = G.periodId(w), p = S.per[w]; if (p?.id === id) return p; if (p) S.per.old = [...S.per.old, p.id].slice(-10); return S.per[w] = { id, wins: 0, played: 0, stars: 0, rally: 0, aces: 0, target: 0, golds: 0, times: {} }; };
+  G.tally = (k, n, max) => { for (const w of ['d', 'w']) { const p = G.period(w); p[k] = max ? Math.max(p[k], n) : p[k] + n; } };
+  G.courseTime = (wid, t) => { const best = o => { if (!o[wid] || t < o[wid]) { o[wid] = t; return true; } }; best(G.period('d').times); best(G.period('w').times); return !!best(S.times); };
+  G.did = (what, w = '', n = 0) => { S.act = { what, w, n, t: Date.now() }; };
+  const TALLY = { stars: 'stars', wins: 'wins', played: 'played', aces: 'aces', longRally: 'rally', courseGolds: 'golds' };
   G.bump = (stat, n = 1, mode = 'add') => {
+    if (TALLY[stat]) G.tally(TALLY[stat], n, mode === 'max');
     const s = S.stats; s[stat] = mode === 'max' ? Math.max(s[stat] || 0, n) : (s[stat] || 0) + n;
     for (const a of G.ACH) if (a.stat === stat && !S.ach[a.id] && s[stat] >= a.goal) { S.ach[a.id] = G.today(); S.coins += a.coins; G.toast?.(a.n, a.d + ' · ' + a.coins + ' coins', 'trophy'); G.sfx?.('unlock'); }
     checkDaily(); G.save();

@@ -115,3 +115,5 @@ body:not(.touch) #stickzone,body:not(.touch) #btnA,body:not(.touch) #btnB,body:n
 @media(max-height:480px) and (min-aspect-ratio:9/10){.two{grid-template-columns:1fr 1fr}.modal .panel:has(.two){width:min(100%,600px)}}
 #dd{flex:none;margin-top:10px}
 .logo small{white-space:nowrap}
+.go{display:flex;gap:10px}.go .play{flex:1;min-width:0}.hi{flex:none;width:104px;flex-direction:column;gap:4px;padding:8px;font-size:15px;line-height:1.1}.hi svg{width:28px;height:28px;fill:var(--gold)}
+.rank{display:flex;gap:12px;align-items:center;justify-content:center;padding:10px 14px;border-radius:16px;background:var(--soft);text-align:left}.rank svg{width:28px;height:28px;flex:none;fill:var(--blue)}.rank b,.rank span{display:block}.rank span{font-size:14.5px;color:var(--mute)}.rank.best{background:var(--gold)}.rank.best svg{fill:var(--ink)}.rank.best b{font:400 21px/1.1 "Lilita One",sans-serif}.rank.best span{color:var(--ink)}
