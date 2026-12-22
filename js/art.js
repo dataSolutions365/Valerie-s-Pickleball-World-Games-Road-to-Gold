@@ -253,6 +253,25 @@
   };
   const DAY = w => !w.night && w.id !== 'volcano' && w.id !== 'atlantis';
 
+  // ---------- detailed models ----------
+  // Reads models/<id>.glb: one mesh with a colour picture, sizes as made by the art tools. Returns a group at once,
+  // `h` metres tall and standing on the ground, that fills in when the file arrives. Without it the game just goes on.
+  const files = {};
+  const readModel = async id => {
+    const res = await fetch('models/' + id + '.glb'); if (!res.ok) throw new Error(id); const buf = await res.arrayBuffer(), dv = new DataView(buf), jl = dv.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), at = 28 + jl;
+    const pr = j.meshes[0].primitives[0], K = { 5120: Int8Array, 5123: Uint16Array }, geom = new T.BufferGeometry(), node = j.nodes[0];
+    const read = (i, n) => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], A = K[a.componentType], st = (v.byteStride || n * A.BYTES_PER_ELEMENT) / A.BYTES_PER_ELEMENT, src = new A(buf, at + v.byteOffset, v.byteLength / A.BYTES_PER_ELEMENT); return st === n ? new T.BufferAttribute(src, n, !!a.normalized) : new T.InterleavedBufferAttribute(new T.InterleavedBuffer(src, st), n, 0, !!a.normalized); };
+    geom.setAttribute('position', read(pr.attributes.POSITION, 3)); geom.setAttribute('normal', read(pr.attributes.NORMAL, 3)); geom.setAttribute('uv', read(pr.attributes.TEXCOORD_0, 2)); geom.setIndex(read(pr.indices, 1));
+    const iv = j.bufferViews[j.images[0].bufferView], url = URL.createObjectURL(new Blob([new Uint8Array(buf, at + iv.byteOffset, iv.byteLength)], { type: j.images[0].mimeType })), map = await new T.TextureLoader().loadAsync(url); URL.revokeObjectURL(url); map.flipY = false; map.anisotropy = 4;
+    return { geom, map, node, size: new T.Vector3().fromArray(j.accessors[pr.attributes.POSITION].max).multiplyScalar(node.scale[0]) };
+  };
+  G.model = (id, h, glow = 0, tint = '#ffffff') => {
+    const g = new T.Group(); (files[id] = files[id] || readModel(id).catch(e => { delete files[id]; throw e; })).then(({ geom, map, node, size }) => { const m = mesh(geom, new T.MeshLambertMaterial({ map, color: tint, emissive: glow ? '#ffffff' : 0, emissiveMap: glow ? map : null, emissiveIntensity: glow })), k = h / size.y; m.scale.setScalar(node.scale[0] * k); m.position.set(node.translation[0] * k, 0, node.translation[2] * k); g.add(m); g.onReady?.(); }).catch(() => { });
+    return g;
+  };
+  // Landmarks beside the court: [model, height, x, z, turn, room around it, glow]
+  const LANDMARKS = { volcano: ['statue', 3.5, 7.5, -12.6, -.35, 2.4, .5], space: ['rover', 2.6, -6, -14.5, .7, 2, .15] };
+
   // opts: {court, weather, crowd, clear(x,z) keep area free, radius, custom}
   G.buildWorld = (w, o = {}) => {
     const g = new T.Group(), ticks = [], r = G.rng(G.hash(w.id) + (o.seed || 0)), R = o.radius || 70, col = [], ST = o.strip || 0; // strip: length of a running track along -z
@@ -266,6 +285,7 @@
     // ground, gently rolling away from play
     const gg = new T.PlaneGeometry(320, 320 + ST, 64, ST ? 100 : 64), gp = gg.attributes.position; gg.rotateX(-Math.PI / 2); if (ST) gg.translate(0, 0, -ST / 2); const clear = o.clear || ((x, z) => Math.abs(x) < 7.5 && Math.abs(z) < 12.5), amp = { meadow: 1.9, forest: 1.5, ruins: .8, beach: .5, desert: 2.6, snow: 2, jungle: 1.1, volcano: 1.6, space: 1.2, golden: 1.4, candy: 2, atlantis: 1.6, city: 0, arena: 0 }[w.id];
     const hgt = g.userData.height = (x, z) => { const d = ST ? Math.max(0, Math.abs(x) - 9) / 14 : Math.max(0, Math.hypot(x, z) - (o.flat || 16)) / 26; return Math.min(1.6, d) * amp * (.5 + .5 * Math.sin(x * .13 + 1.7) * Math.cos(z * .11) + .35 * Math.sin(x * .29 + z * .21)); };
+    const lm = LANDMARKS[w.id]; if (lm && !ST) { const [id, h, x, z, turn, room, glow] = lm, m = G.model(id, h, glow); m.position.set(x, hgt(x, z) - .05, z); m.rotation.y = turn; g.add(m); col.push({ x, z, r: room, hide: room }); }
     for (let i = 0; i < gp.count; i++) { const x = gp.getX(i), z = gp.getZ(i); let y = hgt(x, z) - .05; if (w.id === 'beach') y -= Math.max(0, ST ? -15 - x : -26 - z) * .12; if (ST && Math.abs(x) < 8) y = -.12; gp.setY(i, y); } gg.computeVertexNormals();
     const ground = mesh(gg, new T.MeshLambertMaterial({ color: w.ground, flatShading: amp > 0 }), 0, 0, 0, false); ground.receiveShadow = true; g.add(ground);
     // props
