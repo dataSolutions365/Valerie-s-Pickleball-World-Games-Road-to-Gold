@@ -46,3 +46,7 @@ test('a special decides some rallies but never breaks a match', () => {
 test('ice trips a running player once, and lava slows them', () => {
   for (const [kind, ev] of [['frost', 'slip'], ['lava', 'burn']]) { const m = make('arena', .3, .3, false, 'rally'), p = m.players[0]; p.ctl = 'me'; p.assist = false; m.step(1 / 120); m.server = m.players[1]; m.state = 'rally'; m.ball.live = false; Object.assign(p, { x: -2, z: 4 }); m.patch(kind, 0, 4, 1, 8); p.in.x = 1; let n = 0, fell = false; for (let i = 0; i < 300; i++) { for (const h of m.patches) { h.age += 1 / 120; } m.walk(p, 1 / 120); n += m.events.filter(e => e.e === ev).length; fell = fell || p.stun > 0; m.events.length = 0; } assert.equal(n, 1, kind); assert.equal(fell, kind === 'frost'); assert(p.x > 0, kind + ' ' + p.x); }
 });
+test('picking a gender keeps every style the player chose', () => {
+  const l = G.defaultLook(); G.setGender(l, 'boy'); assert.deepEqual([l.gender, l.hair, l.bottom], ['boy', 'short', 'shorts']); G.setGender(l, 'girl'); assert.deepEqual([l.hair, l.bottom], ['pony', 'skirt']);
+  l.hair = 'afro'; l.bottom = 'joggers'; for (const g of ['none', 'boy', 'girl']) { G.setGender(l, g); assert.deepEqual([l.gender, l.hair, l.bottom], [g, 'afro', 'joggers']); }
+});

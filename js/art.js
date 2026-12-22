@@ -30,7 +30,7 @@
   // Chibi athlete: big head, bendy limbs, everything built from capsules.
   G.buildChar = look => {
     const L = Object.assign(G.defaultLook(), look), root = new T.Group(), rig = grp(root), skin = M(L.skin), dark = M('#1b1718');
-    const topM = L.top === 'gold' ? M('#ffc531', { glow: .25 }) : M(L.top === 'tux' ? '#1d2440' : L.topCol), botM = M(L.botCol), shoeM = M(L.shoeCol), P = { rig };
+    const topM = L.top === 'gold' ? M('#ffc531', { glow: .25 }) : M(L.top === 'tux' ? '#1d2440' : L.topCol), botM = M(L.botCol), shoeM = M(L.shoeCol), P = { rig }, girl = L.gender === 'girl', boy = L.gender === 'boy', wide = boy ? 1.14 : girl ? .95 : 1;
     rig.scale.setScalar(L.size || 1);
     const hips = P.hips = grp(rig, 0, .62, 0);
     // legs
@@ -39,14 +39,15 @@
       const th = grp(hips, .1 * s, 0, 0), kn = grp(th, 0, -.27, 0), fat = L.bottom === 'joggers' || L.top === 'space' ? .088 : .07;
       add(th, mesh(cap(fat, .18), legCol, 0, -.13, 0)); add(kn, mesh(cap(fat - .01, .16), legCol, 0, -.12, 0), mesh(sph(.09, 12), shoeM, 0, -.265, .045), mesh(box(.15, .035, .25), M('#ffffff'), 0, -.33, .035), mesh(cyl(.066, .066, .05, 10), M('#ffffff'), 0, -.19, 0));
       kn.children[1].scale.set(.85, .75, 1.35);
-      if (L.bottom === 'shorts') add(th, mesh(cyl(.1, .125, .2, 12), botM, 0, -.08, 0));
+      if (L.bottom === 'shorts') add(th, mesh(cyl(.105, .122, .26, 14), botM, 0, -.12, 0));
       P[s < 0 ? 'lL' : 'lR'] = th; P[s < 0 ? 'kL' : 'kR'] = kn;
     }
+    if (L.bottom === 'shorts') add(hips, mesh(cyl(.18, .205, .16, 18), botM, 0, -.03, 0)).scale.z = .82;
     if (L.bottom === 'skirt') add(hips, mesh(cyl(.17, .3, .22, 18), botM, 0, -.03, 0));
     if (L.bottom === 'tutu') for (let i = 0; i < 3; i++) add(hips, mesh(cyl(.17, .4 - i * .05, .05, 24), i % 2 ? M(shade(L.botCol, .85)) : botM, 0, .02 - i * .045, 0));
-    add(hips, mesh(sph(.185, 14), botM, 0, .02, 0)).scale.set(1, .7, .85);
+    add(hips, mesh(sph(.185, 14), botM, 0, .02, 0)).scale.set(girl ? 1.1 : 1, .7, .85);
     // torso
-    const tor0 = P.torso = grp(hips, 0, .04, 0), body = add(tor0, mesh(cap(.185, .2), topM, 0, .21, 0)); body.scale.set(1.02, 1, .82);
+    const tor0 = P.torso = grp(hips, 0, .04, 0), body = add(tor0, mesh(cap(.185, .2), topM, 0, .21, 0)); body.scale.set(boy ? 1.14 : girl ? .94 : 1.02, 1, boy ? .88 : .82); if (boy) add(tor0, mesh(cap(.1, .2), topM, 0, .33, 0)).rotation.z = Math.PI / 2;
     const second = M(shade(L.topCol, .68)), white = M('#ffffff');
     if (L.top === 'jersey') for (const y of [.12, .24]) add(tor0, mesh(cyl(.194, .194, .05, 18), white, 0, y, 0)).scale.z = .82;
     if (L.top === 'polo') add(tor0, mesh(tor(.09, .028), white, 0, .43, 0)).rotation.x = Math.PI / 2;
@@ -57,7 +58,7 @@
     // arms
     const sleeve = { tank: 0, tee: 1, polo: 1, jersey: 1, gold: 1, hoodie: 2, tux: 2, space: 2 }[L.top] ?? 1;
     for (const s of [-1, 1]) {
-      const sh = grp(tor0, .2 * s, .36, 0), el = grp(sh, 0, -.2, 0);
+      const sh = grp(tor0, .2 * wide * s, .36, 0), el = grp(sh, 0, -.2, 0);
       add(sh, mesh(cap(.052, .14), sleeve > 1 ? topM : skin, 0, -.09, 0)); if (sleeve) add(sh, mesh(cyl(.066, .078, .13, 12), topM, 0, -.04, 0), mesh(sph(.068, 12), topM));
       add(el, mesh(cap(.046, .12), sleeve > 1 ? topM : skin, 0, -.08, 0), mesh(sph(.062, 12), skin, 0, -.19, 0));
       if (L.extra === 'bands') add(el, mesh(cyl(.058, .058, .05, 12), M(L.extraCol), 0, -.13, 0));
@@ -71,7 +72,8 @@
     for (const s of [-1, 1]) {
       const eye = add(H, mesh(sph(.036, 12), dark, .095 * s, .015, .233, false)); eye.scale.set(.85, 1.35, .5);
       add(H, mesh(sph(.012, 8), M('#ffffff', { basic: 1 }), .095 * s + .012, .035, .253, false), mesh(sph(.055, 10), skin, .262 * s, -.01, 0));
-      const br = add(H, mesh(box(.075, .016, .02), M(L.hair === 'bald' ? '#4a2c1a' : shade(L.hairCol, .7)), .095 * s, .1, .232, false)); br.rotation.z = (L.face === 'fierce' ? .38 : -.1) * s;
+      if (girl && L.face !== 'lashes') for (const k of [0, 1]) add(H, mesh(box(.032, .01, .012), dark, (.124 + k * .008) * s, .056 - k * .02, .236, false)).rotation.z = (.65 - k * .3) * s;
+      const br = add(H, mesh(box(boy ? .088 : .075, boy ? .027 : .016, .02), M(L.hair === 'bald' ? '#4a2c1a' : shade(L.hairCol, .7)), .095 * s, .1, .232, false)); br.rotation.z = (L.face === 'fierce' ? .38 : -.1) * s;
       add(H, mesh(sph(.04, 10), M('#ff7f73', { p: { transparent: true, opacity: .35 } }), .155 * s, -.065, .195, false)).scale.z = .3;
       if (L.face === 'freckles') for (let i = 0; i < 3; i++) add(H, mesh(sph(.007, 6), M(shade(L.skin, .6)), (.12 + i * .022) * s, -.04 - (i % 2) * .02, .222 - i * .006, false));
       if (L.face === 'lashes') { const la = add(H, mesh(box(.04, .012, .012), dark, .132 * s, .06, .235, false)); la.rotation.z = .5 * s; }

@@ -96,6 +96,7 @@ G.COLS = ['#ff5a4f', '#ff8a3c', '#ffc531', '#d8f03a', '#3fb95a', '#17a398', '#2a
 
 // cost = coins; get = [how, value] unlock rule shown to the player
 G.ITEMS = {
+  gender: [['girl', 'Girl'], ['boy', 'Boy'], ['none', 'Neither']].map(([id, n]) => ({ id, n, cost: 0 })),
   hair: [['bob', 'Bob'], ['short', 'Short'], ['pony', 'Ponytail'], ['buns', 'Twin buns'], ['afro', 'Afro'], ['long', 'Long'], ['spiky', 'Spiky'], ['braids', 'Braids'], ['bald', 'Bald']].map(([id, n]) => ({ id, n, cost: 0 })),
   face: [['smile', 'Smile'], ['freckles', 'Freckles'], ['fierce', 'Fierce'], ['lashes', 'Lashes']].map(([id, n]) => ({ id, n, cost: 0 })),
   top: [
@@ -142,7 +143,12 @@ G.SERVES = [
 ];
 G.serveStyle = id => G.SERVES.find(s => s.id === id) || G.SERVES[0];
 
-G.defaultLook = () => ({ skin: '#e3a878', hair: 'pony', hairCol: '#4a2c1a', face: 'smile', top: 'tee', topCol: '#ff5a4f', bottom: 'skirt', botCol: '#ffffff', shoeCol: '#d8f03a', hat: 'none', hatCol: '#ffffff', glasses: 'none', extra: 'none', extraCol: '#ffc531', paddle: 'classic', size: 1 });
+G.defaultLook = () => ({ gender: '', skin: '#e3a878', hair: 'pony', hairCol: '#4a2c1a', face: 'smile', top: 'tee', topCol: '#ff5a4f', bottom: 'skirt', botCol: '#ffffff', shoeCol: '#d8f03a', hat: 'none', hatCol: '#ffffff', glasses: 'none', extra: 'none', extraCol: '#ffc531', paddle: 'classic', size: 1 });
+
+// Picking a gender changes the body shape. It also swaps hair and bottoms, but only while they are still the starter ones,
+// so nothing the player chose is lost. Every style stays open to everyone.
+G.STARTER = { girl: { hair: 'pony', bottom: 'skirt' }, boy: { hair: 'short', bottom: 'shorts' }, none: { hair: 'bob', bottom: 'shorts' } };
+G.setGender = (look, g) => { const was = G.STARTER[look.gender] || G.STARTER.girl; for (const k in was) if (look[k] === was[k]) look[k] = G.STARTER[g][k]; look.gender = g; };
 
 // Opponents get a repeatable look from their name and world.
 G.foeLook = (name, wid) => {
