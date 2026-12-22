@@ -134,8 +134,10 @@
 
   // ---------- start ----------
   try {
-    if (G.input.touch) document.body.classList.add('touch'); G.stage.init(document.getElementById('c')); G.input.bindTouch(); ui.show('menu'); document.fonts?.ready.then(() => { });
+    if (G.input.touch) document.body.classList.add('touch'); G.stage.init(document.getElementById('c')); G.input.bindTouch(); ui.show('menu');
+    const go = $('#start'); go.disabled = false; go.textContent = 'Play'; go.focus({ preventScroll: true });
+    go.onclick = () => { go.disabled = true; G.audioStart(); const t = $('#title'); t.classList.add('off'); setTimeout(() => t.remove(), 400); };
     if (S.online) setTimeout(() => G.net.start().then(async () => { if (G.net.account() && await G.net.pull() === 'cloud' && ui.at === 'menu') ui.show('menu'); }).catch(() => { }), 1500);
     if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });
-  } catch (e) { console.error(e); root.innerHTML = '<div id="loading"><h1>Road to Gold</h1><p>This device could not start 3D graphics. Update your browser, or turn on hardware acceleration, then reload.</p></div>'; }
+  } catch (e) { console.error(e); $('#title')?.remove(); root.innerHTML = '<div id="loading"><h1>Road to Gold</h1><p>This device could not start 3D graphics. Update your browser, or turn on hardware acceleration, then reload.</p></div>'; }
 })();

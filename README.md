@@ -60,6 +60,7 @@ This plays computer-only games through the real rules engine in every world and 
 | `js/stage.js` | Drawing loop and keyboard, touch and gamepad input |
 | `js/save.js`, `js/net.js` | Saved progress, and everything that uses Firebase |
 | `js/play.js`, `js/ui.js` | Game flow, rewards and screens |
+| `art/` | Title picture and the picture shown when the link is shared |
 | `lib/`, `fonts/` | three.js, Firebase and fonts, stored here so nothing loads from other sites |
 
 ## Firebase
@@ -76,7 +77,7 @@ Online matches connect the two players directly. Some strict networks, such as o
 
 ## Publishing
 
-GitHub Pages serves the `main` branch from the top folder. Every push to `main` updates the site. All paths are relative, so the same files work at the github.io address and later at a custom domain.
+GitHub Pages serves the `main` branch from the top folder. Every push to `main` updates the site. All paths are relative, so the same files work at the github.io address and later at a custom domain. The one exception is the `og:image` address in `index.html`, which must be changed when the game moves.
 
 For an app store, the same files can be wrapped with a tool such as [Capacitor](https://capacitorjs.com). That has not been set up yet.
 
