@@ -5,7 +5,7 @@
   const fresh = () => ({
     v: 1, at: 0, name: 'Valerie', look: G.defaultLook(), coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
     career: {}, adv: {}, cups: {}, bestCourse: {}, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' },
-    team: { name: 'Golden Dinks', col: '#ffc531', emblem: 'star', partner: 'Mateo Cruz' }, courts: [], bestTarget: 0, bestDink: 0,
+    serve: 'classic', team: { name: 'Golden Dinks', col: '#ffc531', emblem: 'star', partner: 'Mateo Cruz' }, courts: [], bestTarget: 0, bestDink: 0,
     set: { sound: 70, music: 40, assist: true, scoring: 'rally', diff: 'normal', quality: 'auto', side: 'right', shake: true },
   });
   const merge = (a, b) => { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) merge(a[k], b[k]); else if (b[k] !== undefined) a[k] = b[k]; } return a; };
@@ -22,7 +22,7 @@
   // ---- levels ----
   G.levelInfo = (xp = S.xp) => { let l = 1, need = 100; while (xp >= need && l < 50) { xp -= need; l++; need = 100 + (l - 1) * 45; } return { level: l, into: Math.floor(xp), need }; };
   G.skillPoints = () => G.levelInfo().level - 1 - Object.values(S.skills).reduce((a, b) => a + b, 0);
-  G.addXP = n => { const a = G.levelInfo().level; S.xp += Math.round(n); const b = G.levelInfo().level; if (b > a) { G.toast?.('Level ' + b, 'You earned a skill point', 'star'); G.sfx?.('level'); } };
+  G.addXP = n => { const a = G.levelInfo().level; S.xp += Math.round(n); const b = G.levelInfo().level; if (b > a) { G.toast?.('Level ' + b, 'Skill point earned. Spend it on speed, strength and more', 'star'); G.sfx?.('level'); } };
   G.addCoins = n => { n = Math.round(n); S.coins += n; if (n > 0) G.bump('coinsTotal', n); };
 
   // ---- stats drive achievements and daily challenges ----
@@ -67,9 +67,10 @@
   function announce(before) { G.WORLDS.forEach((w, i) => { if (!before[i] && G.worldOpen(w.id)) { G.toast?.((w.secret ? 'Secret world: ' : 'New world: ') + w.name, 'Now open in Career and Adventure', 'globe'); G.sfx?.('unlock'); } }); G.save(); }
 
   // ---- items ----
-  G.ruleMet = get => get[0] === 'world' ? G.beaten(get[1]) : get[0] === 'cup' ? !!S.cups[get[1]]?.gold : get[0] === 'stars' ? G.totalStars() >= get[1] : false;
-  G.ruleText = get => get[0] === 'world' ? 'Beat the champion of ' + G.world(get[1]).name : get[0] === 'cup' ? 'Win the ' + G.CUPS.find(c => c.id === get[1]).n : 'Earn ' + get[1] + ' career stars';
+  G.ruleMet = get => get[0] === 'world' ? G.beaten(get[1]) : get[0] === 'cup' ? !!S.cups[get[1]]?.gold : get[0] === 'stars' ? G.totalStars() >= get[1] : get[0] === 'level' ? G.levelInfo().level >= get[1] : get[0] === 'stat' ? (S.stats[get[1]] || 0) >= get[2] : false;
+  G.ruleText = get => get[0] === 'world' ? 'Beat the champion of ' + G.world(get[1]).name : get[0] === 'cup' ? 'Win the ' + G.CUPS.find(c => c.id === get[1]).n : get[0] === 'level' ? 'Reach level ' + get[1] : get[0] === 'stat' ? 'Serve ' + get[2] + ' ' + get[1] + ' (' + Math.min(get[2], S.stats[get[1]] || 0) + ' so far)' : 'Earn ' + get[1] + ' career stars';
   G.owns = (slot, it) => it.get ? G.ruleMet(it.get) : !it.cost || !!S.owned[slot + ':' + it.id];
+  G.myServes = () => G.SERVES.filter(s => G.owns('serve', s)).map(s => s.id);
   G.buy = (slot, it) => { if (it.get || S.coins < it.cost) return false; S.coins -= it.cost; S.owned[slot + ':' + it.id] = 1; G.save(); return true; };
   G.partners = () => G.PARTNERS.filter((p, i) => i < 3 || G.beaten(p.after));
   G.difficulty = () => ({ easy: -.14, normal: 0, hard: .16 })[S.set.diff] || 0;

@@ -21,3 +21,9 @@ test('volleying from the kitchen, or before two bounces, is a fault', () => {
   const m = make('arena', 1, 1, false, 'rally', { firstServe: 1 }); m.players[0].ctl = 'me'; const p = m.players[0], b = m.ball; Object.assign(b, { live: true, last: 1, bounces: 0, hits: 4, z: 1.5, x: 0 }); p.z = 1.6; assert.equal(m.legal(p), 'kitchen'); p.z = 3; assert.equal(m.legal(p), 'ok'); b.hits = 2; assert.equal(m.legal(p), 'two'); b.bounces = 1; assert.equal(m.legal(p), 'ok');
 });
 test('stages, dailies and courses are well formed', () => { for (let i = 0; i < 400; i++) { const d = G.dailyFor('2027-' + i); assert.equal(new Set(d.list).size, 3); assert(G.world(d.world).foes.includes(d.foe)); } for (const w of G.WORLDS) assert.equal(w.foes.length, 5); });
+test('every serve style lands in the box in every world, and most can be returned', () => {
+  for (const w of G.OPEN_WORLDS) for (const st of G.SERVES) for (const pw of [.6, .7, .8]) for (const side of [0, 1]) {
+    const m = make(w.id, 1, 1, false, 'rally', { firstServe: 0, wx: ['clear', '', 0] }), p = m.players[0]; m.step(1 / 120); Object.assign(p, { style: st.id, side }); p.x = side ? -1.5 : 1.5; m.serve(p, pw, 0, 0); assert(m.landing && m.serveIn(m.landing.x, m.landing.z), [w.id, st.id, pw, side, JSON.stringify(m.landing)].join(' '));
+  }
+  let aces = 0, n = 0; for (const st of G.SERVES) for (let i = 0; i < 40; i++) { const m = make('arena', .5, .5, false, 'rally', { firstServe: 0 }), p = m.players[0]; m.step(1 / 120); p.style = st.id; m.serve(p, .7, 0, .1); n++; while (m.state === 'rally' && m.ball.hits < 2) m.step(1 / 120); if (m.ball.hits < 2) aces++; } assert(aces / n < .5, 'aces ' + aces + '/' + n);
+});

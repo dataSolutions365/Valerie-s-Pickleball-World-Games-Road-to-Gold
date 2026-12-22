@@ -127,7 +127,20 @@ G.PADDLES = [
 ];
 G.paddle = id => G.PADDLES.find(p => p.id === id) || G.PADDLES[0];
 G.STATS = ['Power', 'Control', 'Spin', 'Reach'];
-G.SKILLS = [['speed', 'Speed', 'Run down more balls'], ['power', 'Power', 'Hit harder drives'], ['control', 'Control', 'Miss less when rushed'], ['reach', 'Reach', 'Get to wide shots']];
+G.SKILLS = [['speed', 'Speed', 'Run down more balls'], ['power', 'Strength', 'Hit harder drives and faster serves'], ['control', 'Control', 'Miss less when rushed'], ['reach', 'Reach', 'Get to wide shots']];
+
+// Serve styles. time: flight time (lower is faster), meter: how fast the serve meter runs, curve: sideways
+// bend in the air, kick: [sideways push, bounce height, forward speed] after it lands, short: lands nearer the net.
+G.SERVES = [
+  { id: 'classic', n: 'Classic serve', d: 'Steady and easy to place.', cost: 0, time: 1, meter: 1, show: [2, 1, 1] },
+  { id: 'moon', n: 'Moon serve', d: 'Floats high, then bounces up over their paddle.', cost: 0, time: 1.55, meter: .9, kick: [0, 1.25, 1], show: [1, 1, 1] },
+  { id: 'power', n: 'Power serve', d: 'Fast and flat. The meter runs quicker, so time it well.', get: ['level', 3], time: .74, meter: 1.45, show: [5, 1, 4] },
+  { id: 'slice', n: 'Slice serve', d: 'Bends in the air and skids wide off the bounce.', get: ['world', 'beach'], time: .95, meter: 1.15, curve: 5, kick: [2, .85, 1], show: [3, 5, 3] },
+  { id: 'drop', n: 'Drop serve', d: 'Lands short and barely bounces. Easy to leave in the kitchen.', cost: 500, time: .95, meter: 1.2, short: 1.3, kick: [0, .6, .6], show: [2, 1, 4] },
+  { id: 'topspin', n: 'Topspin serve', d: 'Dips over the net and jumps forward.', get: ['stat', 'aces', 10], time: .9, meter: 1.2, kick: [0, 1.15, 1.45], show: [4, 2, 3] },
+  { id: 'comet', n: 'Comet serve', d: 'Blazing speed with a wicked curve. For champions only.', get: ['world', 'arena'], time: .7, meter: 1.6, curve: 6, kick: [1.6, 1, 1.2], fire: 1, show: [5, 4, 5] },
+];
+G.serveStyle = id => G.SERVES.find(s => s.id === id) || G.SERVES[0];
 
 G.defaultLook = () => ({ skin: '#e3a878', hair: 'pony', hairCol: '#4a2c1a', face: 'smile', top: 'tee', topCol: '#ff5a4f', bottom: 'skirt', botCol: '#ffffff', shoeCol: '#d8f03a', hat: 'none', hatCol: '#ffffff', glasses: 'none', extra: 'none', extraCol: '#ffc531', paddle: 'classic', size: 1 });
 

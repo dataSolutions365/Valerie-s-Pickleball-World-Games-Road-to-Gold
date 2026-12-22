@@ -8,7 +8,7 @@
   const slow = (p, ms = 15000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
   net.start = () => boot = boot || (async () => {
     for (const f of ['app', 'auth', 'firestore']) await script('lib/firebase-' + f + '-compat.js');
-    firebase.initializeApp(CFG); auth = firebase.auth(); db = firebase.firestore();
+    if (!firebase.apps.length) firebase.initializeApp(CFG); auth = firebase.auth(); db = firebase.firestore();
     await slow(new Promise(r => { const off = auth.onAuthStateChanged(u => { net.user = u; off(); r(); }); }));
     if (!net.user) net.user = (await slow(auth.signInAnonymously())).user; net.ready = true; S.online = true; return net;
   })().catch(e => { boot = null; throw e; });
@@ -16,17 +16,29 @@
 
   // ---------- accounts and cloud saves ----------
   net.account = () => net.user && !net.user.isAnonymous ? net.user.email : '';
-  const pack = () => ({ data: JSON.stringify(S), at: S.at || Date.now() });
-  const score = s => (s?.xp || 0);
-  net.signUp = async (email, pw) => { await net.start(); const c = firebase.auth.EmailAuthProvider.credential(email, pw); net.user = (await (net.user?.isAnonymous ? net.user.linkWithCredential(c) : auth.createUserWithEmailAndPassword(email, pw))).user; await db.doc('saves/' + net.user.uid).set(pack()); };
-  // Signing in returns 'cloud' or 'local' for whichever save had more progress.
-  net.signIn = async (email, pw) => { await net.start(); net.user = (await auth.signInWithEmailAndPassword(email, pw)).user; return net.pull(); };
-  net.pull = async () => { const d = await db.doc('saves/' + net.user.uid).get(); if (d.exists) { let o = null; try { o = JSON.parse(d.data().data); } catch (e) { } if (o && score(o) > score(S)) { G.adopt(o); S.online = true; return 'cloud'; } } await db.doc('saves/' + net.user.uid).set(pack()); return 'local'; };
+  // Which account the save on this device belongs to. Known before Firebase has loaded.
+  const OWN = 'valerie-pickleball-account', owner = () => { try { return localStorage.getItem(OWN) || ''; } catch (e) { return ''; } }, own = id => { try { id ? localStorage.setItem(OWN, id) : localStorage.removeItem(OWN); } catch (e) { } };
+  net.signedIn = () => net.ready ? !!net.account() : !!owner();
+  const pack = () => ({ data: JSON.stringify(S), at: S.at || Date.now() }), slot = () => db.doc('saves/' + net.user.uid);
+  const newer = (a, b) => (a.xp || 0) !== (b.xp || 0) ? (a.xp || 0) > (b.xp || 0) : (a.at || 0) > (b.at || 0);
+  net.signUp = async (email, pw) => { await net.start(); const c = firebase.auth.EmailAuthProvider.credential(email, pw); net.user = (await (net.user?.isAnonymous ? net.user.linkWithCredential(c) : auth.createUserWithEmailAndPassword(email, pw))).user; own(net.user.uid); await slow(slot().set(pack())).catch(() => G.cloudSave()); };
+  net.signIn = async (email, pw) => { await net.start(); net.hold = true; try { net.user = (await auth.signInWithEmailAndPassword(email, pw)).user; return await net.pull(); } catch (e) { if (net.account()) await net.cancel(); net.hold = false; throw e; } };
+  // Brings this device and the account together. Returns 'cloud' or 'local' for the save now in use, or 'ask' when a
+  // guest's progress and the account's progress both exist: the player picks, then net.keep() finishes the job.
+  net.pull = async () => {
+    const mine = owner() === net.user.uid; net.hold = true; const d = await slow(slot().get({ source: 'server' })).catch(e => { net.hold = !mine; throw e; }); let o = null; if (d.exists) try { o = JSON.parse(d.data().data); } catch (e) { }
+    if (o && !mine && S.xp > 0) { net.other = o; return 'ask'; }
+    return net.keep(o && (!mine || newer(o, S)) ? o : null);
+  };
+  net.keep = async o => { if (o) { G.adopt(o); S.online = true; } else await slow(slot().set(pack())); own(net.user.uid); net.other = null; net.hold = false; return o ? 'cloud' : 'local'; };
+  const guest = async () => { net.other = null; try { await auth.signOut(); net.user = (await slow(auth.signInAnonymously())).user; } catch (e) { net.user = null; net.ready = false; boot = null; } net.hold = false; };
+  net.cancel = guest;
   net.reset = async email => { await net.start(); await auth.sendPasswordResetEmail(email); };
-  net.signOut = async () => { await G.cloudFlush(); await auth.signOut(); net.user = (await auth.signInAnonymously()).user; };
-  net.erase = async () => { await net.start(); const u = net.user; clearTimeout(ct); clearTimeout(bt); await db.doc('saves/' + u.uid).delete(); await db.doc('boards/' + u.uid).delete(); await u.delete(); net.user = null; net.ready = false; S.online = false; boot = null; try { await firebase.app().delete(); } catch (e) { } G.saveNow(); };
+  // The account keeps the progress; the device goes back to a fresh guest, so the next person cannot mix saves.
+  net.signOut = async () => { await net.start(); if (net.account()) await slow(slot().set(pack())); clearTimeout(ct); ct = 0; await guest(); own(''); lastBoard = ''; const set = S.set; G.resetSave(); S.set = set; G.save(); };
+  net.erase = async () => { await net.start(); const u = net.user; clearTimeout(ct); clearTimeout(bt); await db.doc('saves/' + u.uid).delete(); await db.doc('boards/' + u.uid).delete(); await u.delete(); own(''); net.user = null; net.ready = false; S.online = false; boot = null; try { await firebase.app().delete(); } catch (e) { } G.saveNow(); };
   let ct = 0, bt = 0, lastBoard = '';
-  G.cloudFlush = async () => { clearTimeout(ct); ct = 0; if (net.ready && net.account()) await db.doc('saves/' + net.user.uid).set(pack()).catch(() => { }); };
+  G.cloudFlush = async () => { clearTimeout(ct); ct = 0; if (net.ready && !net.hold && net.account()) await db.doc('saves/' + net.user.uid).set(pack()).catch(() => { }); };
   G.cloudSave = () => { if (!net.ready) return; if (net.account() && !ct) ct = setTimeout(G.cloudFlush, 12000); if (!bt) bt = setTimeout(() => { bt = 0; net.post().catch(() => { }); }, 9000); };
 
   // ---------- leaderboards ----------
@@ -43,10 +55,10 @@
   // Never trust the other side: keep only known item ids, hex colours and small numbers.
   const HEX = /^#[0-9a-f]{6}$/i; const cleanLook = l => { const o = G.defaultLook(); l = l && typeof l === 'object' ? l : {}; for (const k in o) { const v = l[k]; if (k === 'size') continue; if (HEX.test(o[k])) { if (HEX.test(v)) o[k] = v; } else if (k === 'paddle') { if (G.PADDLES.some(p => p.id === v)) o[k] = v; } else if (G.ITEMS[k]?.some(i => i.id === v)) o[k] = v; } return o; };
   const cleanSkills = s => { const o = {}; for (const [k] of G.SKILLS) o[k] = G.clamp(Math.floor(+s?.[k]) || 0, 0, 10); return o; };
-  const hello = () => ({ t: 'hi', name: G.cleanName(S.name), look: S.look, skills: S.skills, assist: !!S.set.assist });
+  const hello = () => ({ t: 'hi', name: G.cleanName(S.name), look: S.look, skills: S.skills, serves: G.myServes(), serve: S.serve, assist: !!S.set.assist });
   class Link {
     constructor(pc) { this.pc = pc; this.q = []; this.open = false; pc.addEventListener('connectionstatechange', () => { if (['failed', 'closed'].includes(pc.connectionState)) this.drop(); if (pc.connectionState === 'disconnected') setTimeout(() => pc.connectionState === 'disconnected' && this.drop(), 5000); }); addEventListener('pagehide', () => this.send({ t: 'bye' })); }
-    bind(ch) { const fast = ch.label === 'fast'; this[fast ? 'fast' : 'sure'] = ch; ch.onopen = () => { if (this.fast?.readyState === 'open' && this.sure?.readyState === 'open' && !this.open) { this.open = true; this.sure.send(JSON.stringify(hello())); } }; ch.onmessage = e => { if (typeof e.data !== 'string' || e.data.length > 16000) return; let d; try { d = JSON.parse(e.data); } catch (x) { return; } if (d?.t === 'hi') { this.peer = { name: G.cleanName(d.name), look: cleanLook(d.look), skills: cleanSkills(d.skills), assist: !!d.assist }; this.onReady?.(this); return; } if (d?.t === 'bye') return this.drop(); this.onMsg?.(d); }; ch.onclose = () => this.drop(); }
+    bind(ch) { const fast = ch.label === 'fast'; this[fast ? 'fast' : 'sure'] = ch; ch.onopen = () => { if (this.fast?.readyState === 'open' && this.sure?.readyState === 'open' && !this.open) { this.open = true; this.sure.send(JSON.stringify(hello())); } }; ch.onmessage = e => { if (typeof e.data !== 'string' || e.data.length > 16000) return; let d; try { d = JSON.parse(e.data); } catch (x) { return; } if (d?.t === 'hi') { this.peer = { name: G.cleanName(d.name), look: cleanLook(d.look), skills: cleanSkills(d.skills), serves: G.SERVES.map(s => s.id).filter(id => Array.isArray(d.serves) && d.serves.includes(id)), serve: String(d.serve), assist: !!d.assist }; this.onReady?.(this); return; } if (d?.t === 'bye') return this.drop(); this.onMsg?.(d); }; ch.onclose = () => this.drop(); }
     send(d, fast) { const c = fast ? this.fast : this.sure; if (c?.readyState === 'open') try { c.send(JSON.stringify(d)); } catch (e) { } }
     drop() { if (this.dead) return; this.dead = true; try { this.pc.close(); } catch (e) { } this.onDrop?.(); }
     close() { this.onDrop = null; this.send({ t: 'bye' }); setTimeout(() => this.drop(), 150); }
@@ -68,13 +80,13 @@
     send(d) { if (d.use) this.m.use(this.m.players[0]); }
     push(dt) {
       const m = this.m; if (m.events.length) this.link.send({ ev: m.events.map(e => { const o = {}; for (const k in e) o[k] = k === 'p' ? e.p.i : typeof e[k] === 'number' ? r2(e[k]) : e[k]; return o; }) });
-      this.acc += dt; if (this.acc < .05) return; this.acc = 0; const b = m.ball; this.link.send({ n: this.n = (this.n || 0) + 1, t: r2(m.t), b: [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ax].map(r2).concat(b.live ? 1 : 0, b.last, b.bounces, b.fire), P: m.players.map(p => [r2(p.x), r2(p.z), r2(p.vx), r2(p.vz), p.item, p.fx.big ? 1 : 0, p.fx.shoes ? 1 : 0, p.slow ? 1 : 0, p.fx.fire ? 1 : 0, p.side]), s: m.score, sv: m.serving, si: m.server.i, st: m.state, mt: m.meter ? r2(m.meter.v) : null, H: m.haz.map(h => [r2(h.x), r2(h.z), r2(h.y || 0), r2(h.ph || 0), h.state || 0, r2(h.vx || 0), r2(h.vz || 0)]), O: m.orbs.map(o => [o.id, o.kind, r2(o.x), r2(o.z), r2(o.life)]), L: m.landing ? [r2(m.landing.x), r2(m.landing.z)] : null, ov: m.over ? m.winner : null }, true);
+      this.acc += dt; if (this.acc < .05) return; this.acc = 0; const b = m.ball; this.link.send({ n: this.n = (this.n || 0) + 1, t: r2(m.t), b: [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ax].map(r2).concat(b.live ? 1 : 0, b.last, b.bounces, b.fire), P: m.players.map(p => [r2(p.x), r2(p.z), r2(p.vx), r2(p.vz), p.item, p.fx.big ? 1 : 0, p.fx.shoes ? 1 : 0, p.slow ? 1 : 0, p.fx.fire ? 1 : 0, p.side]), s: m.score, sv: m.serving, si: m.server.i, st: m.state, mt: m.meter ? r2(m.meter.v) : null, sy: m.server.style, H: m.haz.map(h => [r2(h.x), r2(h.z), r2(h.y || 0), r2(h.ph || 0), h.state || 0, r2(h.vx || 0), r2(h.vz || 0)]), O: m.orbs.map(o => [o.id, o.kind, r2(o.x), r2(o.z), r2(o.life)]), L: m.landing ? [r2(m.landing.x), r2(m.landing.z)] : null, ov: m.over ? m.winner : null }, true);
     }
   };
   // Guest side: same shape as a Match, filled from snapshots.
   net.RemoteMatch = class {
     constructor(cfg, link) { const m = new G.Match(cfg); Object.assign(this, m); this.events = []; this.link = link; this.haz = cfg.haz; link.onMsg = d => { if (Array.isArray(d.ev)) for (const e of d.ev.slice(0, 40)) { if (!e || typeof e.e !== 'string') continue; if (e.p !== undefined) { e.p = this.players[e.p]; if (!e.p) continue; } if (e.kind && ['grab', 'power'].includes(e.e) && !G.POWERS[e.kind]) continue; this.events.push(e); } else if (d.n > (this.last || 0)) { this.last = d.n; this.apply(d); } }; }
-    apply(d) { try { const b = this.ball, B = d.b; [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ax, b.live, b.last, b.bounces, b.fire] = B; b.served = true; d.P.forEach((q, i) => { const p = this.players[i]; p.tx = q[0]; p.tz = q[1]; p.vx = q[2]; p.vz = q[3]; p.item = G.POWERS[q[4]] ? q[4] : null; p.fx = { big: q[5], shoes: q[6], fire: q[8] }; p.slow = q[7]; p.side = q[9]; }); this.t = d.t; this.score = [+d.s[0], +d.s[1]]; this.serving = d.sv ? 1 : 0; this.server = this.players[d.si] || this.players[0]; this.state = d.st; this.meter = d.mt === null ? null : { v: d.mt }; d.H.forEach((h, i) => { const o = this.haz[i]; if (o) [o.x, o.z, o.y, o.ph, o.state, o.vx, o.vz] = h; }); this.orbs = d.O.filter(o => G.POWERS[o[1]]).slice(0, 6).map(([id, kind, x, z, life]) => ({ id, kind, x, z, life })); this.landing = d.L ? { x: d.L[0], z: d.L[1] } : null; if (d.ov !== null && !this.over) { this.over = true; this.winner = d.ov; } } catch (e) { } }
+    apply(d) { try { const b = this.ball, B = d.b; [b.x, b.y, b.z, b.vx, b.vy, b.vz, b.ax, b.live, b.last, b.bounces, b.fire] = B; b.served = true; d.P.forEach((q, i) => { const p = this.players[i]; p.tx = q[0]; p.tz = q[1]; p.vx = q[2]; p.vz = q[3]; p.item = G.POWERS[q[4]] ? q[4] : null; p.fx = { big: q[5], shoes: q[6], fire: q[8] }; p.slow = q[7]; p.side = q[9]; }); this.t = d.t; this.score = [+d.s[0], +d.s[1]]; this.serving = d.sv ? 1 : 0; this.server = this.players[d.si] || this.players[0]; this.state = d.st; this.server.style = G.serveStyle(d.sy).id; this.meter = d.mt === null ? null : { v: d.mt }; d.H.forEach((h, i) => { const o = this.haz[i]; if (o) [o.x, o.z, o.y, o.ph, o.state, o.vx, o.vz] = h; }); this.orbs = d.O.filter(o => G.POWERS[o[1]]).slice(0, 6).map(([id, kind, x, z, life]) => ({ id, kind, x, z, life })); this.landing = d.L ? { x: d.L[0], z: d.L[1] } : null; if (d.ov !== null && !this.over) { this.over = true; this.winner = d.ov; } } catch (e) { } }
     update(dt) { this.t += dt; const b = this.ball, M = G.Match.prototype; if (this.state === 'rally') { M.move.call(this, b, dt, this.windNow(), this.env); if (b.y < G.COURT.R && b.vy < 0) M.rebound.call(this, b, this.env); } for (const p of this.players) { if (p.tx === undefined) continue; p.tx += p.vx * dt; p.tz += p.vz * dt; const k = 1 - Math.exp(-dt * 14); p.x += (p.tx - p.x) * k; p.z += (p.tz - p.z) * k; } }
     windNow() { return G.Match.prototype.windNow.call(this); } callScore() { return G.Match.prototype.callScore.call(this); } inCourt(x, z) { return G.Match.prototype.inCourt.call(this, x, z); }
   };

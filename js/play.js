@@ -8,8 +8,8 @@
   // o: { world, foes, doubles, coop, versus, to, wx, haz, powers, mod, custom, title, onEnd(win, match), quit() }
   play.match = o => {
     const me = G.myPlayer(); let pl;
-    if (o.versus) { me.name = S.name; pl = [me, { ...G.foe(o.foes[0], o.fw || o.world.id, .5), ctl: 'p2', name: 'Player 2' }]; }
-    else if (o.doubles) { const pa = G.partner(); if (o.coop) { pa.ctl = 'p2'; pa.name = 'Player 2'; } me.look.topCol = S.team.col; pl = [me, pa, ...o.foes.map(n => G.foe(n, o.fw || o.world.id, o.skill))]; if (pl.length < 4) pl.push(G.foe('Partner ' + o.foes[0], o.fw || o.world.id, o.skill)); }
+    if (o.versus) { me.name = S.name; pl = [me, { ...G.foe(o.foes[0], o.fw || o.world.id, .5), ctl: 'p2', name: 'Player 2', serves: me.serves }]; }
+    else if (o.doubles) { const pa = G.partner(); if (o.coop) { pa.ctl = 'p2'; pa.name = 'Player 2'; pa.serves = me.serves; } me.look.topCol = S.team.col; pl = [me, pa, ...o.foes.map(n => G.foe(n, o.fw || o.world.id, o.skill))]; if (pl.length < 4) pl.push(G.foe('Partner ' + o.foes[0], o.fw || o.world.id, o.skill)); }
     else pl = [me, G.foe(o.foes[0], o.fw || o.world.id, o.skill)];
     G.input.local2 = !!(o.versus || o.coop);
     const m = new G.Match({ world: o.world, players: pl, to: o.to || 7, scoring: S.set.scoring, wx: o.wx, hazards: o.haz, powers: o.powers ?? o.haz, mod: o.mod }); m.players.forEach(p => { if (p.ctl !== 'ai') p.assist = S.set.assist; });
@@ -82,7 +82,7 @@
   // ---------- online head to head ----------
   play.online = link => {
     const w = G.world('arena'), meP = { ...G.myPlayer(), look: G.net.cleanLook(S.look), name: G.cleanName(S.name) }, fr = link.peer, host = link.host, home = () => { link.close(); link.cancel?.(); ui().show('multi'); };
-    const me = { ...meP, team: host ? 0 : 1 }, them = { team: host ? 1 : 0, ctl: 'net', name: fr.name, look: fr.look, skills: fr.skills }, cfg = { world: w, players: host ? [me, them] : [them, me], to: 7, scoring: 'rally', wx: w.wx[0], hazards: false, powers: true, haz: [] }; let m, sync, ended = false;
+    const me = { ...meP, team: host ? 0 : 1 }, them = { team: host ? 1 : 0, ctl: 'net', name: fr.name, look: fr.look, skills: fr.skills, serves: fr.serves, serve: fr.serve }, cfg = { world: w, players: host ? [me, them] : [them, me], to: 7, scoring: 'rally', wx: w.wx[0], hazards: false, powers: true, haz: [] }; let m, sync, ended = false;
     if (host) { m = new G.Match(cfg); m.players[0].assist = S.set.assist; m.players[1].assist = fr.assist; sync = new G.net.HostSync(link, m); } else { m = new G.net.RemoteMatch(cfg, link); sync = new G.net.GuestSync(link); }
     link.onDrop = () => { if (ended) return; ended = true; leave(); ui().result({ title: 'Connection lost', score: m.score.join(' – '), sub: fr.name + ' left the game.', home: () => ui().show('multi') }); };
     play.retry = null; play.quit = home; const t = host ? 0 : 1; enter(new G.MatchView({ match: m, world: w, wx: w.wx[0], viewTeam: t, online: sync, title: 'Online match', onEnd: () => { ended = true; leave(); const win = m.winner === t; G.bump('played'); if (win) G.bump('wins'); G.addCoins(win ? 100 : 40); G.addXP(win ? 90 : 40); link.close(); ui().result({ title: win ? 'You win!' : fr.name + ' wins', score: (t ? m.score.slice().reverse() : m.score).join(' – '), coins: win ? 100 : 40, xp: win ? 90 : 40, home: () => ui().show('multi') }); } })); G.music(w);

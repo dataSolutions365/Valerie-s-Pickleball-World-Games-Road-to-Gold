@@ -3,10 +3,10 @@
   const T = THREE, C = G.COURT, $ = id => document.getElementById(id), mesh = G.mesh, M = G.mat;
 
   // Build the two teams for a match. foes and partner are { name, look, skill }.
-  G.myPlayer = (ctl = 'me', team = 0) => ({ team, ctl, name: G.S.name, look: { ...G.S.look }, skills: { ...G.S.skills } });
+  G.myPlayer = (ctl = 'me', team = 0) => ({ team, ctl, name: G.S.name, look: { ...G.S.look }, skills: { ...G.S.skills }, serves: G.myServes(), serve: G.S.serve });
   // Hazards that fall from above, with the colours of their splash.
   const DROPS = { coconut: ['#6b4326', '#d9b98a'], acorn: ['#8a5528', '#f0a030'], stone: ['#8c8468', '#cfc7a4'] };
-  G.foe = (name, wid, skill, team = 1) => ({ team, ctl: 'ai', name, look: G.foeLook(name, wid), skill: G.clamp(skill + G.difficulty(), 0, 1) });
+  G.foe = (name, wid, skill, team = 1) => ({ team, ctl: 'ai', name, look: G.foeLook(name, wid), skill: G.clamp(skill + G.difficulty(), 0, 1), serves: G.SERVES.slice(0, 2 + Math.floor(G.clamp(skill, 0, 1) * 5.5)).map(s => s.id) }); // better opponents know more serves
   G.partner = () => { const p = G.PARTNERS.find(x => x.n === G.S.team.partner) || G.PARTNERS[0], l = G.foeLook(p.n, p.w); return { team: 0, ctl: 'ai', name: p.n, look: { ...l, topCol: G.S.team.col }, skill: G.clamp(p.skill, 0, 1) }; };
 
   G.MatchView = class {
@@ -39,7 +39,7 @@
     hud() {
       const o = this.o, m = this.m; if (o.demo) return; $('hud').hidden = false; $('hud').className = o.drill ? 'drill' : '';
       const nm = t => { const tm = m.players.filter(p => p.team === t); return tm.length > 1 ? (t === (this.vs < 0 ? 1 : 0) && !o.online ? G.S.team.name : tm.map(p => p.name.split(' ')[0]).join(' & ')) : tm[0].name; };
-      const a = this.vs < 0 ? 1 : 0; $('nA').textContent = nm(a); $('nB').textContent = nm(1 - a); $('hudTitle').textContent = o.title || ''; $('banner').textContent = ''; $('banner').className = ''; this.refresh(); $('meter').hidden = true; $('btnP').hidden = true;
+      const a = this.vs < 0 ? 1 : 0; $('nA').textContent = nm(a); $('nB').textContent = nm(1 - a); $('hudTitle').textContent = o.title || ''; $('banner').textContent = ''; $('banner').className = ''; this.refresh(); $('meter').hidden = $('style').hidden = true; $('btnP').hidden = true;
       $('wind').hidden = !m.env.wind; $('controls').className = 'match'; $('lblA').textContent = 'Drive'; $('lblB').textContent = 'Dink'; $('lblC').textContent = 'Lob';
       const k = G.input.local2 ? 'Player 1: WASD, F drive, G dink, H lob, T power. Player 2: arrows, comma drive, period dink, slash lob, M power.' : 'WASD or arrows move and aim · Space drive · K dink · L lob · E power-up · Esc pause'; $('keys').textContent = k;
     }
@@ -50,10 +50,11 @@
     react(e) {
       const m = this.m, mine = e.p && e.p.team === (this.vs < 0 ? 1 : 0), c = e.p && this.chars[e.p.i], sfx = this.o.demo ? () => { } : G.sfx, cr = this.world.userData.crowd?.userData;
       switch (e.e) {
-        case 'hit': c.swing(e.kind); sfx(e.kind === 'smash' ? 'smash' : e.kind === 'dink' ? 'soft' : 'hit'); this.burst.go(e.x, e.y, e.z, e.q > .82 ? ['#ffffff', '#e9ff3a', '#ffc531'] : '#ffffff', e.q > .82 ? 14 : 5, 2.2, 1.2, 4, .35); if (e.kind === 'smash') this.shake = .25; if (e.p === this.me && e.kind !== 'serve' && !this.o.demo) this.tag(e.q > .82 ? 'Perfect' : e.q > .6 ? 'Good' : e.q > .35 ? 'Off balance' : 'Mistimed', e.q); break;
+        case 'style': if (e.p === this.me) { G.S.serve = G.serveStyle(e.style).id; G.save(); } sfx('soft'); break;
+        case 'hit': c.swing(e.kind); if (e.kind === 'serve' && e.style && e.style !== 'classic' && !this.o.demo && e.p !== this.me) this.tag(G.serveStyle(e.style).n, .5); sfx(e.kind === 'smash' ? 'smash' : e.kind === 'dink' ? 'soft' : 'hit'); this.burst.go(e.x, e.y, e.z, e.q > .82 ? ['#ffffff', '#e9ff3a', '#ffc531'] : '#ffffff', e.q > .82 ? 14 : 5, 2.2, 1.2, 4, .35); if (e.kind === 'smash') this.shake = .25; if (e.p === this.me && e.kind !== 'serve' && !this.o.demo) this.tag(e.q > .82 ? 'Perfect' : e.q > .6 ? 'Good' : e.q > .35 ? 'Off balance' : 'Mistimed', e.q); break;
         case 'bounce': sfx('bounce'); this.burst.go(e.x, .05, e.z, '#ffffff', 5, 1, .8, 5, .3); if (this.o.drill && !e.own) this.drillBounce(e); break;
         case 'net': sfx('net'); this.netWob = .5; break; case 'whiff': sfx('whiff'); c.swing('drive'); break;
-        case 'ready': this.refresh2 = true; if (!this.o.demo && !this.o.drill && m.server.ctl === 'me') this.say('Your serve', G.input.touch ? 'Hold Drive, let go in the green' : 'Hold Space, let go in the green', 'soft'); break;
+        case 'ready': this.refresh2 = true; if (!this.o.demo && !this.o.drill && m.server.ctl === 'me') this.say('Your serve', G.input.touch ? 'Hold Drive, let go in the green' : 'Hold ' + (G.input.local2 ? 'F' : 'Space') + ', let go in the green', 'soft'); break;
         case 'point': { if (this.o.drill) { if (e.team === 1) this.dr.streak = 0; break; } this.refresh(); const my = this.vs < 0 ? 1 : 0; if (e.team < 0) { this.say(e.why, '', 'soft'); break; } const w0 = e.team === my, two = !!this.p2 && this.p2.team !== this.me.team; if (!this.o.demo) { this.say(e.why.split(' · ')[0], (e.scored ? (two ? (w0 ? this.me : this.p2).name + ' scores' : w0 ? 'Your point' : 'Their point') : e.why.split(' · ')[1] === 'second server' ? 'Second server' : 'Side out') + (e.shots > 9 ? ' · ' + e.shots + '-shot rally' : ''), w0 || two ? 'good' : 'bad'); sfx(w0 || two ? 'point' : 'lose'); if (e.shots > 9) sfx('cheer'); } cr?.cheer(e.shots > 9 ? 1 : .5); m.players.forEach((p, i) => { if (p.team === e.team && e.scored) this.chars[i].st.cheer = 1; }); break; }
         case 'let': sfx('orb'); break; case 'ace': sfx('cheer'); break;
         case 'bump': sfx('stun'); c.st.stun = .8; this.burst.go(c.root.position.x, 1.4, c.root.position.z, '#ffc531', 10, 1.6, 1.5, 4, .6); break;
@@ -119,6 +120,8 @@
     hudStep(dt) {
       const m = this.m, me = this.me, mt = m.meter; if (this.o.drill) this.refresh(); else if (this.refresh2) { this.refresh2 = false; this.refresh(); }
       const show = !!mt && (m.server.ctl === 'me' || m.server.ctl === 'p2'); $('meter').hidden = !show; if (show) $('needle').style.left = mt.v * 100 + '%';
+      const sv = m.state === 'serve' && ['me', 'p2'].includes(m.server.ctl) ? m.server : null, el = $('style'); el.hidden = !sv || !!mt; if (sv) { const key = sv.style + sv.ctl + G.input.touch; if (el.dataset.k !== key) { el.dataset.k = key; el.firstChild.textContent = G.serveStyle(sv.style).n; el.lastChild.textContent = G.input.touch ? 'Tap Serve style to change' : 'Press ' + (sv.ctl === 'p2' ? 'slash' : G.input.local2 ? 'H' : 'L') + ' to change'; } }
+      const lc = sv && sv === me && !mt ? 'Serve style' : 'Lob'; if (this.lc !== lc) { this.lc = lc; $('lblC').textContent = lc; }
       const b = $('btnP'); if (me) { b.hidden = !me.item; if (me.item && b.dataset.k !== me.item) { b.dataset.k = me.item; b.style.background = G.POWERS[me.item].c; $('pIcon').setAttribute('d', G.POWER_PATHS[me.item]); $('lblP').textContent = G.POWERS[me.item].n; } if (!me.item) b.dataset.k = ''; }
       if (m.env.wind) { const w = m.windNow() * this.vs; $('windArrow').style.transform = `rotate(${w < 0 ? 180 : 0}deg) scaleX(${G.clamp(Math.abs(w) * .6, .3, 1.5)})`; $('windTxt').textContent = Math.abs(w).toFixed(1) + ' wind'; }
     }

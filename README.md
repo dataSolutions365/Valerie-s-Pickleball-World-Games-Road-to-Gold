@@ -16,7 +16,7 @@ A 3D pickleball game that runs in the browser on phones and computers. It mixes 
 
 There are eleven main worlds (beach, meadow, jungle, autumn forest, snowy mountains, desert, temple ruins, volcano, future city, outer space and the championship arena) and three secret worlds to unlock. Each has its own weather, hazards, opponents and course.
 
-Players earn coins, medals, trophies and achievements. They can change their character, outfit, accessories and paddle, train skills, build a team, and design their own courts.
+Players earn coins, medals, trophies and achievements. They can change their character, outfit, accessories and paddle, raise speed, strength, control and reach, unlock seven serve styles, build a team, and design their own courts.
 
 ## Controls
 
@@ -29,7 +29,7 @@ Players earn coins, medals, trophies and achievements. They can change their cha
 | Use power-up | E | Power-up button |
 | Pause | Esc or P | Pause button |
 
-To serve, hold the drive button and let go while the marker is in the green. With two players on one keyboard, player one uses W A S D with F, G, H and T, and player two uses the arrow keys with comma, period, slash and M. Gamepads are supported too, but have not been tested yet.
+Before you serve, press Lob to switch between the serve styles you have unlocked. To serve, hold the drive button and let go while the marker is in the green. With two players on one keyboard, player one uses W A S D with F, G, H and T, and player two uses the arrow keys with comma, period, slash and M. Gamepads are supported too, but have not been tested yet.
 
 ## Run it on your computer
 
@@ -65,7 +65,7 @@ This plays computer-only games through the real rules engine in every world and 
 
 ## Firebase
 
-The game uses the Firebase project `valerie-pickleball-world-games` for leaderboards, optional accounts with cloud saves, and connecting online matches. Everything else works offline.
+The game uses the Firebase project `valerie-pickleball-world-games` for leaderboards, optional accounts with cloud saves (offered on the title screen and from the user icon on the main menu), and connecting online matches. Everything else works offline.
 
 - **Sign-in methods needed:** Anonymous and Email/Password.
 - **Database:** Cloud Firestore, protected by `firestore.rules`. Players can only write their own save and their own leaderboard row.
