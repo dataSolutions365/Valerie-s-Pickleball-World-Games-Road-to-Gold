@@ -129,7 +129,7 @@
     if (L.extra === 'jetpack') for (const s of [-1, 1]) add(tor0, mesh(cap(.075, .22), M('#d5dbe8'), .09 * s, .24, -.22), mesh(cone(.06, .1, 10), M('#ff8a3c', { glow: .8 }), .09 * s, .02, -.22));
     if (L.extra === 'medal' || L.medal) G.hangMedal(tor0, L.medal || '#ffc531');
 
-    const st = { run: Math.random() * 6, sw: 0, swT: 0, kind: 'drive', cheer: 0, stun: 0, lean: 0, jump: 0 };
+    const st = { run: Math.random() * 6, sw: 0, swT: 0, kind: 'drive', cheer: 0, stun: 0, fall: 0, lean: 0, jump: 0 };
     return {
       root, parts: P, look: L, st,
       swing(kind = 'drive') { st.sw = st.swT = kind === 'serve' ? .5 : .32; st.kind = kind; },
@@ -154,6 +154,9 @@
           } else if (s.wave) { set(P_.aR, 0, 0, 2.5 + Math.sin(t * 3) * .3); set(P_.eR, 0, 0, .3); set(P_.aL, -.5, 0, -.25); set(P_.eL, -.7); }
           else { set(P_.aL, ready ? -.75 : -sn * .7 * k - .15, 0, -.22 - k * .1); set(P_.eL, ready ? -1 : -.5 - k * .6); set(P_.aR, ready ? -.6 : sn * .7 * k, 0, .22 + k * .1); set(P_.eR, ready ? -1 : -.25 - k * .9); }
         }
+        if (st.fall > 0) { // feet go up, lands on the back, then gets up again
+          st.fall = Math.max(0, st.fall - dt); const f = Math.min(1, (1.2 - st.fall) / .2, st.fall / .35), q = Math.sin(t * 5) * .25; P_.rig.rotation.x = -1.42 * f; P_.rig.position.y = .14 * f; P_.lL.rotation.x = -1.1 * f + q * f; P_.lR.rotation.x = -.8 * f - q * f; P_.aL.rotation.set(0, 0, -1.5 * f); P_.aR.rotation.set(0, 0, 1.5 * f);
+        } else P_.rig.rotation.x = 0;
         if (st.stun > 0) { P_.head.rotation.z = Math.sin(t * 6) * .3; } else { P_.head.rotation.z *= .8; P_.head.rotation.x = -P_.torso.rotation.x * .7; P_.head.rotation.y += ((s.look || 0) - P_.head.rotation.y) * ease; }
         if (P_.tail) P_.tail.rotation.x = -.15 - k * .55 + Math.sin(t * 2) * .1 * k; if (P_.cape) P_.cape.rotation.x = .1 + k * .75 + Math.sin(t * 1.5) * .06;
         if (P_.wings) P_.wings.forEach((w, i) => w.rotation.y = (i ? -1 : 1) * (.35 + Math.sin(t * 1.4) * .35));
@@ -361,6 +364,9 @@
   G.POWER_PATHS = {
     fire: 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-2 1-4 2-5 0 2 1 3 2 3 0-4 0-7 2-10z', big: 'M8 2h8a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-2v5h-4v-5H8a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z', shoes: 'M3 8h5l3 4 8 2c2 .6 3 2 3 4H3zM2 3h7v2H2z',
     ice: 'M11 2h2v7l6-4 1 2-6 4v2l6 4-1 2-6-4v7h-2v-7l-6 4-1-2 6-4v-2L4 7l1-2 6 4z', curve: 'M4 5c10-2 16 4 13 12l3 1-6 4-3-7 3 1c2-6-2-9-10-8z', shield: 'M12 2l8 3v6c0 5-3 9-8 11-5-2-8-6-8-11V5z', slow: 'M6 2h12v4l-4 6 4 6v4H6v-4l4-6-4-6z',
+    wave: 'M2 15C3 7 9 3 15 5c4 1 6 4 6 7-2-2-5-3-7-1 1 3 4 4 8 4v5H2z', twirl: 'M11 11L8 2l7 3zM13 11l9-3-3 7zM13 13l3 9-7-3zM11 13l-9 3 3-7z', vines: 'M11 22c0-6-1-8-4-10-3 0-5-2-5-6 4 0 6 1 7 4 1-5 4-8 11-8 0 7-3 9-7 10v10z', leaf: 'M20 3C9 2 3 8 5 16L2 21l2 1 3-4c8 2 14-4 13-15z',
+    frost: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM11 6v3.500L8 7.800 7 9.500 10 11.300v1.400L7 14.500l1 1.700 3-1.700V18h2v-3.500l3 1.700 1-1.700-3-1.800v-1.400l3-1.800-1-1.700-3 1.700V6z', mirage: 'M6 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM12 5a5.500 7 0 0 1 3 13 8 8 0 0 0 0-12zM18 8a4 4 0 1 1 0 8 6 6 0 0 0 0-8z', stone: 'M8 3h8l5 6-2 9-6 3H8l-5-5V9z', lava: 'M12 2c2 5 7 8 7 13a7 7 0 0 1-14 0c0-3 1-5 3-7 0 3 1 4 2 4 1-3 0-6 2-10zM3 21h18v2H3z',
+    warp: 'M3 6h8v4H3zM3 14h8v4H3zM13 5l8 7-8 7z', hang: 'M12 2l6 7h-4v6h4l-6 7-6-7h4V9H6z', crowd: 'M3 9h4l8-6v18l-8-6H3zM17 8l4-3 1 2-4 2zM17 13h5v2h-5zM17 17l1-1 4 3-1 2z', gum: 'M12 2a7 7 0 0 1 2 13.700L16 22H8l2-6.300A7 7 0 0 1 12 2z', whirl: 'M12 2a10 10 0 1 1-9 6l3 1a7 7 0 1 0 6-4 6 6 0 1 0 6 6 5 5 0 1 1-6-4 3 3 0 1 0 3 4c1 4-6 5-7 0-1-5 4-9 9-6-2-2-4-3-5-3z', gold: 'M12 1l3 6.500 7 .8-5 5L18.200 21 12 17.500 5.800 21 7 13.300l-5-5 7-.8z',
   };
   G.orbModel = kind => { const g = new T.Group(), s = new T.Sprite(new T.SpriteMaterial({ map: G.iconTex(kind) })); s.scale.setScalar(.62); const ring = mesh(tor(.4, .02), M(G.POWERS[kind].c, { glow: 1 })); ring.rotation.x = 1.571; ring.position.y = -.45; g.add(s, ring); return g; };
   G.coinModel = () => { const g = new T.Group(), c = mesh(cyl(.22, .22, .05, 18), M('#ffc531', { glow: .35 })); c.rotation.x = 1.571; const i = mesh(cyl(.14, .14, .06, 5), M('#fff2b8', { glow: .3 })); i.rotation.x = 1.571; g.add(c, i); return g; };

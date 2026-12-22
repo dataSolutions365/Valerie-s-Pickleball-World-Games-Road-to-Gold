@@ -22,7 +22,7 @@
       const blob = (r, c, op) => { const q = mesh(new T.PlaneGeometry(r, r), new T.MeshBasicMaterial({ map: G.blobTex(), color: c, transparent: true, opacity: op, depthWrite: false }), 0, .025, 0, false); q.rotation.x = -Math.PI / 2; s.add(q); return q; };
       this.shadow = blob(.5, '#000000', .6); this.trail = Array.from({ length: 9 }, (_, i) => { const q = mesh(new T.SphereGeometry(.08 * (1 - i / 11), 8, 6), new T.MeshBasicMaterial({ color: '#f4ff9a', transparent: true, opacity: .4 * (1 - i / 9), depthWrite: false }), 0, -5, 0, false); s.add(q); return q; }); this.tp = [];
       this.land = mesh(new T.RingGeometry(.22, .3, 24), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .85, depthWrite: false }), 0, .03, 0, false); this.land.rotation.x = -Math.PI / 2; s.add(this.land);
-      this.burst = new G.Burst(s); this.hz = new Map(); this.orbs = new Map(); this.cam = { x: 0, z: 0, k: 0 }; this.endT = 0; this.targets = [];
+      this.burst = new G.Burst(s); this.hz = new Map(); this.orbs = new Map(); this.cam = { x: 0, z: 0, k: 0 }; this.endT = 0; this.targets = []; this.ground = new Map(); this.decoys = [-1, 1].map(() => { const q = mesh(this.ball.geometry, this.ball.material, 0, -5, 0); s.add(q); return q; });
       if (o.drill) this.setupDrill(); this.hud(); this.camSnap = true;
       this.onKey = (pad, btn, down) => this.key(pad, btn, down); if (!o.demo) G.input.listeners.add(this.onKey);
     }
@@ -58,6 +58,11 @@
         case 'point': { if (this.o.drill) { if (e.team === 1) this.dr.streak = 0; break; } this.refresh(); const my = this.vs < 0 ? 1 : 0; if (e.team < 0) { this.say(e.why, '', 'soft'); break; } const w0 = e.team === my, two = !!this.p2 && this.p2.team !== this.me.team; if (!this.o.demo) { this.say(e.why.split(' · ')[0], (e.scored ? (two ? (w0 ? this.me : this.p2).name + ' scores' : w0 ? 'Your point' : 'Their point') : e.why.split(' · ')[1] === 'second server' ? 'Second server' : 'Side out') + (e.shots > 9 ? ' · ' + e.shots + '-shot rally' : ''), w0 || two ? 'good' : 'bad'); sfx(w0 || two ? 'point' : 'lose'); if (e.shots > 9) sfx('cheer'); } cr?.cheer(e.shots > 9 ? 1 : .5); m.players.forEach((p, i) => { if (p.team === e.team && e.scored) this.chars[i].st.cheer = 1; }); break; }
         case 'let': sfx('orb'); break; case 'ace': sfx('cheer'); break;
         case 'bump': sfx('stun'); c.st.stun = .8; this.burst.go(c.root.position.x, 1.4, c.root.position.z, '#ffc531', 10, 1.6, 1.5, 4, .6); break;
+        case 'slip': sfx('stun'); c.st.fall = 1.2; c.st.stun = 1.2; this.burst.go(c.root.position.x, .2, c.root.position.z, ['#ffffff', '#bfe4ff'], 22, 2, 1.8, 6, .7); if (!this.o.demo) this.say(e.p === this.me ? 'You slipped!' : e.p.name + ' slipped!', '', mine ? 'bad' : 'good'); break;
+        case 'burn': sfx('stun'); c.st.stun = .6; this.burst.go(c.root.position.x, .3, c.root.position.z, ['#ff5a1f', '#ffc531'], 20, 1.2, 3, 5, .7); if (!this.o.demo) this.tag('Hot feet!', .5); break;
+        case 'wave': sfx('boom'); for (let i = 0; i < 9; i++) this.burst.go((i - 4) * .8, .4, e.z * 2, ['#25a9c9', '#ffffff', '#8fe0f0'], 12, 1.4, 3, 6, .9); this.shake = .15; break;
+        case 'warp': sfx('power'); for (const x of [e.x, e.x + e.d]) this.burst.go(x, e.y, e.z, ['#e23fd0', '#3ff0e0'], 18, 2, 2, 2, .5); break;
+        case 'patch': sfx('orb'); break; case 'gold': sfx('win'); this.burst.go(c.root.position.x, 1.6, c.root.position.z, ['#ffc531', '#ffffff'], 40, 3, 4, 6, 1.1); break;
         case 'erupt': sfx('boom'); this.burst.go(e.x, .1, e.z, DROPS[e.model] ? DROPS[e.model] : ['#ff5a1f', '#ffc531', '#ff8a3c'], 34, 1.6, 6, 9, .9); this.shake = .18; break; case 'warn': sfx('warn'); break;
         case 'deflect': sfx('boom'); this.say('Deflected!', '', 'soft'); this.burst.go(e.x, e.y, e.z, ['#ffffff', '#9a7bff'], 18, 3, 2, 5, .5); break;
         case 'orb': sfx('orb'); break; case 'grab': sfx('orb'); this.burst.go(c.root.position.x, 1, c.root.position.z, G.POWERS[e.kind].c, 18, 2, 2.4, 5, .6); break;
@@ -82,10 +87,10 @@
       const b = m.ball, far = this.o.drill;
       m.players.forEach((p, i) => {
         const c = this.chars[i], s = p.team === 0 ? 1 : -1, sp = Math.hypot(p.vx, p.vz) / 4.4, run = sp > .55 && !p.armed, face = s > 0 ? Math.PI : 0; let yaw = face; if (run) { const mv = Math.atan2(p.vx, p.vz); let d = ((mv - face + 9.4248) % 6.2832) - 3.1416; yaw = face + G.clamp(d, -1.05, 1.05); }
-        const r = c.root; r.position.set(p.x, 0, p.z); r.rotation.y += (yaw - r.rotation.y) * Math.min(1, dt * 12); c.update(dt, { speed: sp, ready: m.state !== 'over' && !m.over && sp < .5, look: G.clamp(-(b.x - p.x) * s * .12, -.6, .6) }); c.parts.paddle.scale.setScalar(p.fx.big ? 1.9 : 1); if (p.fx.shoes && sp > .3) this.burst.go(p.x, .1, p.z, '#3fb95a', 1, .4, .6, 2, .4); if (p.fx.fire) this.burst.go(p.x - s * -.4, 1, p.z, '#ff6a2a', 1, .3, 1, -1, .4); if (p.slow) this.burst.go(p.x, 1, p.z, '#bfe4ff', 1, .5, .3, 3, .5);
+        const r = c.root; r.position.set(p.x, 0, p.z); r.rotation.y += (yaw - r.rotation.y) * Math.min(1, dt * 12); c.update(dt, { speed: sp, ready: m.state !== 'over' && !m.over && sp < .5, look: G.clamp(-(b.x - p.x) * s * .12, -.6, .6) }); c.parts.paddle.scale.setScalar(p.fx.big ? 1.9 : 1); if (p.fx.shoes && sp > .3) this.burst.go(p.x, .1, p.z, '#3fb95a', 1, .4, .6, 2, .4); if (p.fx.fire) this.burst.go(p.x - s * -.4, 1, p.z, '#ff6a2a', 1, .3, 1, -1, .4); if (p.fx.next || p.fx.gold || p.fx.crowd) this.burst.go(p.x - s * -.4, 1, p.z, G.POWERS[p.fx.next || (p.fx.gold ? 'gold' : 'crowd')]?.c || '#ffffff', 1, .3, 1, -1, .4); if (p.slow) this.burst.go(p.x, 1, p.z, '#bfe4ff', 1, .5, .3, 3, .5);
       });
       this.ball.position.set(b.x, Math.max(C.R, b.y), b.z); this.ball.rotation.x += b.vz * dt * 3; this.ball.rotation.z -= b.vx * dt * 3; this.shadow.position.set(b.x, .03, b.z); this.shadow.scale.setScalar(1 + Math.max(0, b.y) * .22); this.shadow.material.opacity = .65 / (1 + Math.max(0, b.y) * .4);
-      this.tp.unshift([b.x, b.y, b.z]); this.tp.length = Math.min(this.tp.length, 20); this.trail.forEach((q, i) => { const p = this.tp[(i + 1) * 2 - 1]; if (p && m.state === 'rally') q.position.set(...p); else q.position.y = -5; q.material.color.set(b.fire ? '#ff6a2a' : '#f4ff9a'); }); if (b.fire && b.live) this.burst.go(b.x, b.y, b.z, ['#ff5a1f', '#ffc531'], 2, .6, .6, 1, .4);
+      this.tp.unshift([b.x, b.y, b.z]); this.tp.length = Math.min(this.tp.length, 20); this.trail.forEach((q, i) => { const p = this.tp[(i + 1) * 2 - 1]; if (p && m.state === 'rally') q.position.set(...p); else q.position.y = -5; q.material.color.set(b.fire ? '#ff6a2a' : G.POWERS[b.sp]?.c || '#f4ff9a'); }); this.special(b, dt); if (b.fire && b.live) this.burst.go(b.x, b.y, b.z, ['#ff5a1f', '#ffc531'], 2, .6, .6, 1, .4);
       const L = m.landing, mineSide = L && b.live && Math.sign(L.z) === vs && b.last !== (vs < 0 ? 1 : 0); this.land.visible = !!mineSide && !b.bounces && !this.o.demo; if (this.land.visible) { this.land.position.set(L.x, .035, L.z); this.land.scale.setScalar(1 + .2 * Math.sin(t * 10)); this.land.material.color.set(m.inCourt(L.x, L.z) ? '#e9ff3a' : '#ff5a4f'); }
       if (this.me) { this.meRing.position.set(this.me.x, .028, this.me.z); }
       this.drawHazards(t, dt); this.burst.tick(dt); this.world.userData.tick(t, dt);
@@ -94,8 +99,28 @@
       if (this.o.drill && !this.done) { this.dr.t -= dt; if (this.dr.t <= 0) { this.done = true; this.o.onEnd?.(this); } }
       if (m.over && !this.done) { if (this.o.demo) { this.done = true; this.o.onEnd?.(m); } else { this.endT -= dt; if (this.endT <= 0 && this.endT > -90) { this.done = true; this.o.onEnd?.(m); } } }
     }
+    // World specials in flight: hidden by leaves, joined by two mirages, or trailing their own sparks.
+    special(b, dt) {
+      const fly = b.live && !b.bounces && b.sp, over = fly && Math.sign(b.z) !== (b.last === 0 ? 1 : -1), hide = over && b.sp === 'leaf'; this.ball.visible = !hide; this.trail.forEach(q => q.visible = !hide);
+      const near = over && b.sp === 'mirage' ? Math.min(1.3, Math.abs(b.z) * .55) : 0; this.decoys.forEach((q, i) => { q.visible = near > 0; if (near) q.position.set(b.x + (i ? near : -near), this.ball.position.y, b.z); });
+      if (fly && (!hide || Math.random() < .5)) this.burst.go(b.x + (hide ? Math.random() - .5 : 0), b.y, b.z + (hide ? Math.random() - .5 : 0), hide ? ['#e0742a', '#c9452a', '#f0b030'] : [G.POWERS[b.sp]?.c || '#ffffff', '#ffffff'], hide ? 3 : 1, .8, .5, 1.5, .5);
+    }
+    drawGround(t) {
+      const m = this.m, live = new Set();
+      for (const h of m.patches || []) {
+        live.add(h.id); let o = this.ground.get(h.id);
+        if (!o) {
+          const c = { frost: ['#d9f3ff', '#ffffff'], lava: ['#ff4a14', '#ffc531'], vines: ['#256b35', '#5fbf57'], whirl: ['#0f8f9c', '#bff6ff'] }[h.kind]; o = new T.Group(); const flat = (g, col, y, op) => { const q = mesh(g, new T.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false }), 0, y, 0, false); q.rotation.x = -Math.PI / 2; o.add(q); return q; };
+          flat(new T.CircleGeometry(h.r, 28), c[0], .02, .78); flat(new T.RingGeometry(h.r - .07, h.r, 32), c[1], .024, .9);
+          if (h.kind === 'whirl') for (let i = 0; i < 6; i++) flat(new T.RingGeometry(h.r * (.2 + i * .13), h.r * (.24 + i * .13), 20, 1, i * 1.1, 3.6), c[1], .026, .6); else for (let i = 0; i < 9; i++) { const a = i * 2.4, d = h.r * (.25 + (i % 3) * .28), q = h.kind === 'frost' ? mesh(new T.ConeGeometry(.05, .16 + (i % 3) * .07, 5), M('#eafaff', { flat: 1 }), Math.cos(a) * d * 1.1, .08, Math.sin(a) * d * 1.1) : h.kind === 'lava' ? mesh(new T.SphereGeometry(.09, 8, 6), M(c[1], { basic: 1 }), Math.cos(a) * d, .03, Math.sin(a) * d, false) : mesh(new T.TorusGeometry(.17, .035, 6, 10, 3.6), M(i % 2 ? c[0] : c[1]), Math.cos(a) * d, .04, Math.sin(a) * d); q.rotation.y = a; o.add(q); }
+          this.scene.add(o); this.ground.set(h.id, o); o.scale.setScalar(.01);
+        }
+        o.position.set(h.x, 0, h.z); const k = Math.min(1, h.life / .6); o.scale.setScalar(o.scale.x + (Math.max(.01, k) - o.scale.x) * .2); if (h.kind === 'whirl') o.rotation.y = -t * 3; if (h.kind === 'lava' && Math.random() < .15) this.burst.go(h.x + Math.random() - .5, .1, h.z + Math.random() - .5, '#ff8a3c', 1, .3, 1.4, 1, .6);
+      }
+      for (const [id, o] of this.ground) if (!live.has(id)) { this.scene.remove(o); G.dispose(o); this.ground.delete(id); }
+    }
     drawHazards(t, dt) {
-      const m = this.m, s = this.scene;
+      const m = this.m, s = this.scene; this.drawGround(t);
       m.haz.forEach((h, i) => {
         let o = this.hz.get(i); if (!o) {
           if (h.t === 'roam' || h.t === 'air') o = G.hazardModel(h.model, h.r);

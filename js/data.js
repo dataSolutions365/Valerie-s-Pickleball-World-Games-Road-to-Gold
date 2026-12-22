@@ -163,7 +163,23 @@ G.POWERS = {
   curve: { n: 'Banana spin', c: '#d8f03a', d: 'Your next 3 shots curve' },
   shield: { n: 'Second chance', c: '#d6409f', d: 'Your next lost rally is replayed' },
   slow: { n: 'Time bubble', c: '#9a7bff', d: 'Balls come to you in slow motion' },
+  // One special for each world (w). It only turns up there, and more often than the others.
+  wave: { w: 'beach', n: 'Big wave', c: '#25a9c9', d: 'A wave sweeps your opponents back' },
+  twirl: { w: 'meadow', n: 'Windmill spin', c: '#6fbf4a', d: 'Your next shot weaves through the air' },
+  vines: { w: 'jungle', n: 'Creeping vines', c: '#2f8f4e', d: 'Vines tangle your opponents’ side' },
+  leaf: { w: 'forest', n: 'Leaf storm', c: '#e0742a', d: 'Leaves hide your next shot' },
+  frost: { w: 'snow', n: 'Frozen ball', c: '#58b7f0', d: 'Your next shot skids low and leaves ice' },
+  mirage: { w: 'desert', n: 'Mirage', c: '#e0a848', d: 'Your next shot looks like three balls' },
+  stone: { w: 'ruins', n: 'Stone ball', c: '#8a8f7c', d: 'Your next shot barely bounces' },
+  lava: { w: 'volcano', n: 'Lava ball', c: '#e8371f', d: 'Your next shot leaves a burning patch' },
+  warp: { w: 'city', n: 'Warp ball', c: '#e23fd0', d: 'Your next shot jumps sideways at the net' },
+  hang: { w: 'space', n: 'Gravity flip', c: '#6a5cff', d: 'Your next shot hangs in the air' },
+  crowd: { w: 'arena', n: 'Crowd roar', c: '#1457d9', d: 'The crowd lifts you: 3 perfect shots' },
+  gum: { w: 'candy', n: 'Bubblegum ball', c: '#ff5f9e', d: 'Your next shot bounces sky high' },
+  whirl: { w: 'atlantis', n: 'Whirlpool', c: '#0f8f9c', d: 'A whirlpool drags your opponents in' },
+  gold: { w: 'golden', n: 'Golden touch', c: '#d79a00', d: 'Your next point counts double' },
 };
+G.worldPower = id => Object.keys(G.POWERS).find(k => G.POWERS[k].w === id);
 
 // ---------- tournaments ----------
 G.CUPS = [

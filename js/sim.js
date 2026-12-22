@@ -22,7 +22,7 @@
       this.doubles = this.players.length > 2;
       this.ball = { x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, ax: 0, live: false, last: 0, bounces: 0, hits: 0, served: false, fire: 0, trail: 0 };
       this.serving = cfg.firstServe ?? (Math.random() < .5 ? 0 : 1); this.serverNo = 2; this.server = null; this.state = 'pre'; this.wait = cfg.practice ? .4 : 1.2; this.meter = null; this.landing = null;
-      this.haz = []; this.orbs = []; this.orbT = 5; if (cfg.hazards) this.makeHazards(m.hazRate || 1);
+      this.haz = []; this.patches = []; this.rate = 1; this.orbs = []; this.orbT = 5; if (cfg.hazards) this.makeHazards(m.hazRate || 1);
       this.setupPoint();
     }
     team(T) { return this.players.filter(p => p.team === T); }
@@ -62,7 +62,7 @@
     }
     hit(p, kind, ax, az, q) {
       const b = this.ball, s = this.sgn(p.team), foe = this.team(1 - p.team), first = b.hits === 0; let tx, tz, T, o = { comp: p.ctl === 'ai' ? .92 : .6, clear: .14 + (1 - q) * .12 };
-      if (kind === 'drive' && b.y > 1.45 && Math.abs(b.z) < 5) kind = 'smash';
+      if (kind === 'drive' && b.y > 1.45 && Math.abs(b.z) < 5) kind = 'smash'; const sure = p.fx.crowd > 0; if (sure) { p.fx.crowd--; q = 1; this.flub = null; }
       const spread = (1 - q) * (1.05 - p.control) * 1.7;
       if (ax === null) { const fx = foe.reduce((n, f) => n + f.x, 0) / foe.length; ax = -clamp(fx, -1, 1) * .35 / 1; }
       tx = clamp(ax, -1, 1) * (kind === 'dink' ? 2.3 : 2.5);
@@ -72,13 +72,15 @@
       else if (kind === 'smash') { tz = -s * (4.6 + az * 1.1); T = dist(tz) / (14.5 + p.power * .6); o.clear = .05; }
       else { tz = -s * (5 + az * 1.05); T = dist(tz) / (8.6 + p.power * .62 + q * 1.1); }
       if (p.fx.fire) { T *= .62; p.fx.fire = 0; b.fire = 1; this.emit('fire', { p }); } else b.fire = 0;
+      if (!b.bounces && (b.sp === 'frost' || b.sp === 'lava')) this.patch(b.sp, p.x, p.z, .95, 8); // volleyed: it lands at the hitter's feet instead
+      const sp = b.sp = p.fx.next || 0; p.fx.next = 0; if (sp === 'lava') T *= .82; if (sp === 'stone' || sp === 'gum') T *= 1.08;
       if (p.fx.curve) { o.curve = (Math.random() < .5 ? -1 : 1) * 7; p.fx.curve--; } else if (kind === 'drive') o.curve = clamp(-p.vx * .25, -1, 1) * p.spin * .28;
       tx += rand(spread); tz += rand(spread * 1.1);
-      if (p.ctl === 'ai' && Math.random() < .008 + (1 - p.skill) * .1 + Math.max(0, b.hits - 6) * .006 * (1.2 - p.skill)) { if (Math.random() < .5) { o.sag = .6; o.clear = 0; } else if (Math.random() < .5) tz = -s * (HL + .25 + Math.random()); else tx = Math.sign(tx || 1) * (HW + .25 + Math.random() * .7); } // unforced error, likelier as rallies wear on
+      if (p.ctl === 'ai' && !sure && Math.random() < .008 + (1 - p.skill) * .1 + Math.max(0, b.hits - 6) * .006 * (1.2 - p.skill)) { if (Math.random() < .5) { o.sag = .6; o.clear = 0; } else if (Math.random() < .5) tz = -s * (HL + .25 + Math.random()); else tx = Math.sign(tx || 1) * (HW + .25 + Math.random() * .7); } // unforced error, likelier as rallies wear on
       if (q < .22 && Math.random() < .5) o.sag = .8; // badly mistimed: may find the net
       if (this.flub) { if (this.flub === 'net') { o.sag = .6; o.clear = 0; } else tz = -s * (HL + .3 + Math.random()); this.flub = null; }
-      this.launch(tx, tz, T, o);
-      Object.assign(b, { last: p.team, by: p, bounces: 0, hits: b.hits + 1, live: true, kick: null, kind });
+      T = this.launch(tx, tz, T, o); b.wob = sp === 'twirl' ? { t: 0, T, a: Math.random() < .5 ? -.85 : .85 } : null; b.hang = 0;
+      Object.assign(b, { last: p.team, by: p, bounces: 0, hits: b.hits + 1, live: true, kick: null, dull: false, netted: false, kind });
       this.shots++; p.armed = 0; this.predict(); this.emit('hit', { p, kind, q, x: b.x, y: b.y, z: b.z }); this.think();
       if (p.ctl !== 'ai' && !first) { const st = this.stats, k = { dink: 'dinks', lob: 'lobs', smash: 'smashes' }[kind]; if (k) st[k]++; if (q > .82) st.perfects++; }
     }
@@ -86,16 +88,18 @@
       const s = this.sgn(p.team), b = this.ball, dx = p.side === 0 ? -s : s; Object.assign(b, { x: p.x + s * .3, y: .75, z: p.z - s * .3 });
       const v = G.serveStyle(p.style), tx = dx * (HW / 2 + aim * .95 * 1) + rand(spread), tz = -s * (.9 + pw * 6.3 - (v.short || 0)) + rand(spread * .6);
       this.launch(clamp(tx, -HW + (pw < 1 ? .1 : 0), HW - .1), tz, 1.05 * v.time * (1 - p.str * .012) * Math.sqrt(Math.sqrt(9.8 / this.env.g)), { comp: p.ctl === 'ai' ? 1 : .8, clear: v.time < 1 ? .1 : .28, curve: dx * (v.curve || 0) });
-      Object.assign(b, { kick: v.kick ? { x: dx * v.kick[0], y: v.kick[1], z: v.kick[2] } : null, fire: v.fire || 0, live: true, served: true, last: p.team, by: p, bounces: 0, hits: 1, box: dx, kind: 'serve' }); this.state = 'rally'; this.shots = 1; this.meter = null; this.predict(); this.emit('hit', { p, kind: 'serve', style: p.style, q: pw > .5 && pw < .86 ? 1 : .5, x: b.x, y: b.y, z: b.z }); this.think();
+      Object.assign(b, { sp: 0, wob: null, hang: 0, netted: false, kick: v.kick ? { x: dx * v.kick[0], y: v.kick[1], z: v.kick[2] } : null, fire: v.fire || 0, live: true, served: true, last: p.team, by: p, bounces: 0, hits: 1, box: dx, kind: 'serve' }); this.state = 'rally'; this.shots = 1; this.meter = null; this.predict(); this.emit('hit', { p, kind: 'serve', style: p.style, q: pw > .5 && pw < .86 ? 1 : .5, x: b.x, y: b.y, z: b.z }); this.think();
     }
     // Copy of the flight, used for the landing ring and for AI planning.
     predict() {
-      const b = { ...this.ball }, w = this.windNow(), e = this.env, path = []; let land = null;
+      const b = { ...this.ball, wob: this.ball.wob && { ...this.ball.wob } }, w = this.windNow(), e = this.env, path = []; let land = null;
       for (let t = 0, n = 0; t < 4 && b.bounces < 2; t += 1 / 60, n++) { this.move(b, 1 / 60, w, e); if (b.y <= R && b.vy < 0) { b.bounces++; if (!land) land = { x: b.x, z: b.z, t }; this.rebound(b, e); } if (n % 2 === 0) path.push({ t, x: b.x, y: b.y, z: b.z, b: b.bounces }); }
       this.path = path; this.pathT = this.t; this.landing = land;
     }
-    move(b, dt, w, e) { b.vy -= e.g * dt; b.vx += ((b.bounces ? 0 : b.ax) + w) * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; }
-    rebound(b, e) { b.y = R; b.vy = -b.vy * e.bounce; b.vx *= .72; b.vz *= .72; if (b.kick) { b.vx += b.kick.x; b.vy *= b.kick.y; b.vz *= b.kick.z; b.kick = null; } }
+    move(b, dt, w, e) { b.vy -= e.g * dt; b.vx += ((b.bounces ? 0 : b.ax) + w) * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.wob && !b.bounces) { const o = b.wob, w0 = Math.sin(6.2832 * o.t / o.T); o.t += dt; b.x += o.a * (Math.sin(6.2832 * Math.min(1, o.t / o.T)) - w0); } }
+    rebound(b, e) { b.y = R; b.vy = -b.vy * e.bounce; b.vx *= .72; b.vz *= .72; if (b.sp && !b.dull) { // special balls bounce their own way, once
+        const k = { frost: [.35, 1.25], stone: [.4, .3], gum: [1.7, 1.35], lava: [.9, 1] }[b.sp]; if (k) { b.vy *= k[0]; b.vx *= k[1]; b.vz *= k[1]; } b.dull = true;
+      } if (b.kick) { b.vx += b.kick.x; b.vy *= b.kick.y; b.vz *= b.kick.z; b.kick = null; } }
     inCourt(x, z, m = .05) { return Math.abs(x) <= HW + m && Math.abs(z) <= HL + m; }
 
     // Is it legal for this player to strike right now?
@@ -112,7 +116,7 @@
       if (best) {
         const p = best.p, out = L && (b.hits === 1 ? !this.serveIn(L.x, L.z) : !this.inCourt(L.x, L.z, .08)); p.plan = best.pl; p.react = this.t + (p.ctl === 'ai' ? .34 - p.skill * .28 : .06);
         if (out && Math.random() < .35 + p.skill * .65) best.pl.leave = true;
-        best.pl.miss = Math.random() < (1 - p.skill) * .05 + Math.max(0, b.hits - 8) * .002 + (b.fire ? .22 : 0) + (b.kind === 'smash' ? .16 * (1 - p.skill * .5) : 0);
+        best.pl.miss = !(p.fx.crowd > 0) && Math.random() < (1 - p.skill) * .05 + Math.max(0, b.hits - 8) * .002 + (b.fire ? .22 : 0) + ({ leaf: .28, mirage: .28, twirl: .14, warp: .12, hang: .24, gum: .3, lava: .2 }[b.sp] || 0) + (b.kind === 'smash' ? .16 * (1 - p.skill * .5) : 0);
       }
       const up = b.hits >= 3; // after the third shot, good teams move to the kitchen line
       for (const p of this.players) { const s = this.sgn(p.team), adv = p.ctl !== 'ai' || p.skill > .22 || this.doubles; let z = HL - .2, x = this.doubles ? p.side === 0 ? s * 1.45 : -s * 1.45 : b.last === p.team ? clamp((L ? L.x : 0) * .25, -.8, .8) : 0; if (up && adv && (this.doubles || b.kind === 'dink' || Math.abs(b.z) < 3.6)) z = K + .4; if (b.hits === 1 && p.team !== b.last && this.doubles && p.side !== this.server.side) z = K + .4; p.home = { x, z: s * z }; }
@@ -138,7 +142,23 @@
     use(p) {
       const k = p.item; if (!k || this.over) return; p.item = null; const foes = this.team(1 - p.team);
       if (k === 'fire') p.fx.fire = 1; if (k === 'curve') p.fx.curve = 3; if (k === 'big') p.fx.big = 10; if (k === 'shoes') p.fx.shoes = 10; if (k === 'shield') p.fx.shield = 1; if (k === 'slow') p.fx.slow = 7; if (k === 'ice') foes.forEach(f => f.slow = 5);
+      // World specials. Some charge the next shot, the rest act at once.
+      const far = -this.sgn(p.team); if (['twirl', 'leaf', 'frost', 'mirage', 'stone', 'lava', 'warp', 'hang', 'gum'].includes(k)) p.fx.next = k; if (k === 'crowd') p.fx.crowd = 3; if (k === 'gold') p.fx.gold = 1;
+      if (k === 'wave') { foes.forEach(f => f.push = .65); this.emit('wave', { z: far }); } if (k === 'whirl') this.patch('whirl', 0, far * 3.9, 2.3, 7); if (k === 'vines') for (let i = 0; i < 3; i++) { const f = foes[i % foes.length]; this.patch('vines', i < foes.length ? f.x + rand(.6) : rand(2.4), i < foes.length ? f.z + rand(.6) : far * (2.4 + Math.random() * 3.6), .9, 8); }
       if (p.ctl !== 'ai') this.stats.powers++; this.emit('power', { p, kind: k });
+    }
+
+    patch(kind, x, z, r, life) { this.patches.push({ id: this.patchN = (this.patchN || 0) + 1, kind, x: clamp(x, -HW, HW), z: Math.sign(z) * clamp(Math.abs(z), .6, HL), r, life, age: 0 }); if (this.patches.length > 6) this.patches.shift(); this.emit('patch', { x, z }); }
+    // Ground left behind by specials: ice trips, lava burns, vines hold, a whirlpool pulls.
+    ground(p, dt) {
+      let k = 1; p.icy = false;
+      for (const h of this.patches) {
+        const dx = h.x - p.x, dz = h.z - p.z, d = Math.hypot(dx, dz); if (d > h.r || h.age < .5) continue;
+        if (h.kind === 'vines') k = Math.min(k, .35); if (h.kind === 'whirl' && d > .15) { const f = 2.1 * dt / d; p.x += dx * f; p.z += dz * f; k = Math.min(k, .75); }
+        if (h.kind === 'frost') { p.icy = true; if (!p.safe && !p.stun && Math.hypot(p.vx, p.vz) > .9) { p.stun = 1.2; p.safe = 3; this.emit('slip', { p }); } }
+        if (h.kind === 'lava' && !p.safe) { p.slow = 2.2; p.safe = 3; this.emit('burn', { p }); }
+      }
+      return k;
     }
 
     // ---------- hazards ----------
@@ -173,7 +193,7 @@
     }
     orbStep(dt) {
       if (!this.cfg.powers) return; this.orbT -= dt * (this.cfg.mod?.powerRate || 1);
-      if (this.orbT < 0 && this.orbs.length < 3) { this.orbT = 7 + Math.random() * 5; const s = Math.random() < .5 ? 1 : -1, k = G.pick(Object.keys(G.POWERS)); this.orbs.push({ id: this.orbN = (this.orbN || 0) + 1, kind: k, x: rand(2.5), z: s * (2.4 + Math.random() * 3.4), life: 14 }); this.emit('orb', {}); }
+      if (this.orbT < 0 && this.orbs.length < 3) { this.orbT = 7 + Math.random() * 5; const s = Math.random() < .5 ? 1 : -1, mine = G.worldPower(this.w.id), k = mine && Math.random() < .45 ? mine : G.pick(Object.keys(G.POWERS).filter(q => !G.POWERS[q].w)); this.orbs.push({ id: this.orbN = (this.orbN || 0) + 1, kind: k, x: rand(2.5), z: s * (2.4 + Math.random() * 3.4), life: 14 }); this.emit('orb', {}); }
       this.orbs = this.orbs.filter(o => { o.life -= dt; for (const p of this.players) if (!p.item && Math.hypot(p.x - o.x, p.z - o.z) < .7) { p.item = o.kind; p.itemT = this.t + 1.5 + Math.random() * 4; this.emit('grab', { p, kind: o.kind }); return false; } return o.life > 0; });
     }
 
@@ -182,7 +202,7 @@
     step(dt) {
       this.t += dt; if (this.over) { this.coast(dt); return; }
       if (this.state === 'pre') this.state = 'serve';
-      if (!this.cfg.practice || this.cfg.hazards) this.hazards(dt); this.orbStep(dt);
+      if (!this.cfg.practice || this.cfg.hazards) this.hazards(dt); this.orbStep(dt); if (this.patches.length) this.patches = this.patches.filter(h => { h.age += dt; return (h.life -= dt) > 0; });
       if (this.state === 'serve') this.serveStep(dt);
       for (const p of this.players) this.walk(p, dt);
       if (this.state === 'rally') this.rally(dt); else if (this.state === 'dead') { this.coast(dt); this.wait -= dt; if (this.wait <= 0) this.next(); }
@@ -206,8 +226,11 @@
       if (auto) {
         let g = p.home; if (p.plan && !p.plan.leave && this.t >= (p.react || 0) && this.state === 'rally') g = p.plan; else if (ai && !serving && p.team === b.last && this.cfg.powers && !p.item && p.skill > .3) { const o = this.orbs.find(o => Math.sign(o.z) === s && Math.hypot(o.x - p.x, o.z - p.z) < 2.6); if (o) g = o; }
         const dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz); if (d > .05) { const k = Math.min(1, d * 4); tx = dx / d * k; tz = dz / d * k; }
+        if (this.patches.length && (!ai || p.skill > .55)) for (const h of this.patches) { // careful feet go around ice and lava when they can
+          if (h.kind !== 'frost' && h.kind !== 'lava' || Math.hypot(g.x - h.x, g.z - h.z) < h.r + .1) continue; const hx = h.x - p.x, hz = h.z - p.z, hd = Math.hypot(hx, hz); if (hd < h.r + .7 && hd > .01 && hx * tx + hz * tz > 0) { const c = Math.sign(tx * hz - tz * hx) || 1; tx += hz / hd * -c * -1.2; tz += hx / hd * -c * 1.2; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; }
+        }
       } else { tx = mx; tz = mz; }
-      let sp = p.spd * this.env.speed * (p.fx.shoes ? 1.5 : 1) * (p.slow ? .5 : 1) * (p.stun ? 0 : 1) * (serving || this.state === 'dead' ? .85 : 1), grip = this.env.grip;
+      let sp = p.spd * this.env.speed * (p.fx.shoes ? 1.5 : 1) * (p.slow ? .5 : 1) * (p.stun ? 0 : 1) * (serving || this.state === 'dead' ? .85 : 1), grip = this.env.grip; sp *= this.ground(p, dt); if (p.icy) grip = Math.min(grip, .9); if (p.push > 0) { p.push -= dt; p.z += s * 4.6 * dt; }
       for (const h of this.haz) { if (h.t === 'slick' && Math.hypot(p.x - h.x, p.z - h.z) < h.r) grip = Math.min(grip, 1.1); if (h.t === 'pad' && Math.hypot(p.x - h.x, p.z - h.z) < h.r) sp *= 1.6; }
       const f = 1 - Math.exp(-grip * dt * 1.4); p.vx += (tx * sp - p.vx) * f; p.vz += (tz * sp - p.vz) * f; p.x = clamp(p.x + p.vx * dt, -HW - 2.1, HW + 2.1); p.z += p.vz * dt; p.z = s * clamp(s * p.z, .35, HL + 2.7);
       if (p.assist && this.state === 'rally' && !b.bounces && b.live && b.last !== p.team && Math.abs(p.z) < K + .1) p.z = s * Math.max(Math.abs(p.z), Math.min(K + .1, Math.abs(p.z) + dt * 3)); // ease out of the kitchen before a volley
@@ -215,10 +238,12 @@
       p.armed = Math.max(0, p.armed - dt);
     }
     rally(dt) {
-      const b = this.ball, z0 = b.z, y0 = b.y, recv = this.team(1 - b.last), slow = recv.some(p => p.fx.slow) && Math.sign(b.vz) === this.sgn(1 - b.last); if (slow) dt *= .55;
+      const b = this.ball, z0 = b.z, y0 = b.y, recv = this.team(1 - b.last), slow = recv.some(p => p.fx.slow) && Math.sign(b.vz) === this.sgn(1 - b.last); if (b.hang > 0) b.hang -= dt; this.rate = (slow ? .55 : 1) * (b.hang > 0 ? .3 : b.sp === 'hang' && b.hang < 0 && !b.bounces ? 1.8 : 1); dt *= this.rate;
       this.move(b, dt, this.windNow(), this.env);
       if (z0 * b.z < 0 || (z0 !== 0 && b.z === 0)) { // crossing the net
         const y = (y0 + b.y) / 2; if (Math.abs(b.x) < HW + .3 && y < NET + R * .6) { if (y > NET - .05) { b.vz *= .55; b.vy = Math.max(b.vy, 1); this.emit('net', { cord: 1 }); this.predict(); this.think(); } else { b.z = z0; b.vz *= -.12; b.vx *= .3; b.netted = true; this.emit('net', {}); } }
+        if (!b.netted && b.sp === 'hang') b.hang = .8;
+        if (!b.netted && b.sp === 'warp' && this.landing) { const L = this.landing.x, d = Math.abs(L) < .4 ? (Math.random() < .5 ? -1 : 1) * 1.6 : -Math.sign(L) * (1.2 + Math.abs(L) * .5); b.sp = 0; this.emit('warp', { x: b.x, y: b.y, z: b.z, d }); b.x += d; this.predict(); this.think(); }
       }
       if (b.y <= R && b.vy < 0) {
         const own = Math.sign(b.z) === this.sgn(b.last); this.emit('bounce', { x: b.x, z: b.z, own, last: b.last, first: b.bounces === 0 });
@@ -226,7 +251,7 @@
           if (own) return this.fault(b.last, b.netted ? 'Into the net' : 'Short'); 
           if (b.hits === 1 && !this.serveIn(b.x, b.z)) return this.fault(b.last, Math.abs(b.z) <= K + .03 && Math.abs(b.x) < HW ? 'Serve in the kitchen' : 'Serve out');
           if (b.hits > 1 && !this.inCourt(b.x, b.z)) return this.fault(b.last, 'Out');
-          b.bounces = 1; this.rebound(b, this.env); this.landing = null;
+          b.bounces = 1; if (b.sp === 'frost') this.patch('frost', b.x, b.z, 1, 10); if (b.sp === 'lava') this.patch('lava', b.x, b.z, .95, 8); this.rebound(b, this.env); this.landing = null;
         } else { if (b.hits === 1) { this.emit('ace', { p: b.by }); if (b.by.ctl !== 'ai') this.stats.aces++; } return this.fault(1 - b.last, b.hits === 1 ? 'Ace!' : 'Double bounce', true); }
       }
       if (Math.abs(b.x) > 14 || Math.abs(b.z) > 20) return this.fault(b.bounces ? 1 - b.last : b.last, b.bounces ? 'Winner!' : 'Out', !!b.bounces);
@@ -257,6 +282,7 @@
       else if (W === was) { this.score[W]++; scored = true; if (this.doubles) this.swap(W); }
       else if (this.doubles && this.serverNo === 1) { this.serverNo = 2; this.lastServer = this.team(was).find(p => p !== this.server); out += ' · second server'; }
       else { this.serving = W; this.serverNo = 1; this.lastServer = null; out += ' · side out'; }
+      const lucky = scored && this.team(W).find(p => p.fx.gold); if (lucky) { lucky.fx.gold = 0; this.score[W]++; out += ' · double'; this.emit('gold', { p: lucky }); }
       if (scored && this.players.some(p => p.team === W && p.ctl === 'me')) this.stats.points++;
       this.emit('point', { team: W, why: out, scored, winner, shots: this.shots });
       const [a, c] = this.score, hi = Math.max(a, c); if (scored && hi >= this.to && Math.abs(a - c) >= 2 || hi >= this.to + 8) { this.over = true; this.winner = a > c ? 0 : 1; this.emit('over', { team: this.winner }); }

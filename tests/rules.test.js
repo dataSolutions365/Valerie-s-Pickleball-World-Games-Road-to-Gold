@@ -27,3 +27,13 @@ test('every serve style lands in the box in every world, and most can be returne
   }
   let aces = 0, n = 0; for (const st of G.SERVES) for (let i = 0; i < 40; i++) { const m = make('arena', .5, .5, false, 'rally', { firstServe: 0 }), p = m.players[0]; m.step(1 / 120); p.style = st.id; m.serve(p, .7, 0, .1); n++; while (m.state === 'rally' && m.ball.hits < 2) m.step(1 / 120); if (m.ball.hits < 2) aces++; } assert(aces / n < .5, 'aces ' + aces + '/' + n);
 });
+test('every world has its own special power-up, and only that one turns up there', () => {
+  const kinds = new Set(); for (const w of G.WORLDS) { const k = G.worldPower(w.id); assert(k, w.id); kinds.add(k); const seen = new Set(); for (let i = 0; i < 60; i++) { const m = make(w.id, .5, .5, false, 'rally', { powers: true }); m.orbT = -1; m.orbStep(.01); seen.add(m.orbs[0].kind); } assert(seen.has(k), w.id); for (const s of seen) assert(!G.POWERS[s].w || s === k, w.id + ' ' + s); }
+  assert.equal(kinds.size, G.WORLDS.length);
+});
+test('a special decides some rallies but never breaks a match', () => {
+  for (const w of G.WORLDS) { const k = G.worldPower(w.id); let won = 0, n = 0; for (let i = 0; i < 14; i++) { const m = make(w.id, .6, .6, i % 2 === 1, 'rally', { hazards: true, powers: true }); let next = 2; while (!m.over && m.t < 4000) { m.step(1 / 120); if (m.t > next) { next = m.t + 6; m.team(0)[0].item = k; m.team(0)[0].itemT = 0; } for (const v of [m.ball.x, m.ball.y, m.ball.z, ...m.players.map(p => p.x + p.z)]) assert(Number.isFinite(v), k); m.events.length = 0; } assert(m.over, k); won += m.winner === 0; n++; } if (process.env.SHOW) console.log(w.id, k, won + '/' + n); assert(won >= 1, k + ' ' + won); }
+});
+test('ice trips a running player once, and lava slows them', () => {
+  for (const [kind, ev] of [['frost', 'slip'], ['lava', 'burn']]) { const m = make('arena', .3, .3, false, 'rally'), p = m.players[0]; p.ctl = 'me'; p.assist = false; m.step(1 / 120); m.server = m.players[1]; m.state = 'rally'; m.ball.live = false; Object.assign(p, { x: -2, z: 4 }); m.patch(kind, 0, 4, 1, 8); p.in.x = 1; let n = 0, fell = false; for (let i = 0; i < 300; i++) { for (const h of m.patches) { h.age += 1 / 120; } m.walk(p, 1 / 120); n += m.events.filter(e => e.e === ev).length; fell = fell || p.stun > 0; m.events.length = 0; } assert.equal(n, 1, kind); assert.equal(fell, kind === 'frost'); assert(p.x > 0, kind + ' ' + p.x); }
+});
