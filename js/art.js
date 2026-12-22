@@ -67,6 +67,9 @@
   const WEAR = G.WEAR = {
     tracksuit: () => ({ shoe: '#ffffff', top: M('#d62839'), bot: M('#d62839'), sleeve: 2, legs: 'joggers', trim(P, D) { collar(D, white()); zip(D); sideStripes(P, white()); patch(D, white(), .07, .02, .085, .27); cuffs(P, white()); } }),
     courtdress: () => ({ shoe: '#1457d9', top: M('#ffffff'), bot: M('#ffffff'), sleeve: 0, legs: '', trim(P, D) { const n = M('#1457d9'); skirt(P, soft('#ffffff'), .315, .29, 16, .07); collar(D, n); for (const s of [-1, 1]) patch(D, n, .05, .32, .28 * s, .16); belt(P, n); } }),
+    courtkit: () => ({ shoe: '#1457d9', top: M('#ffffff'), bot: M('#1457d9'), sleeve: 1, legs: 'shorts', trim(P, D) { const n = M('#1457d9'); collar(D, n); patch(D, n, .03, .11, 0, .35); for (const s of [-1, 1]) patch(D, n, .045, .32, .28 * s, .16); both(P, (s, a, e, l) => add(l, mesh(box(.012, .2, .035), white(), .117 * s, -.13, 0))); belt(P, white()); } }),
+    varsity: () => ({ shoe: '#ffffff', top: M('#c4242f'), arm: M('#f4f1e6'), bot: fabric('denim', '#3a5bd9'), sleeve: 2, legs: 'joggers', trim(P, D) { const w = M('#f4f1e6'); patch(D, w, .05, .36, 0, .17); for (const s of [-1, 1]) { patch(D, steel(), .012, .33, .034 * s, .16, .199); for (const y of [.1, .19, .28]) add(D, mesh(sph(.011, 8), w, .06 * s, y, .162)); } const v = patch(D, w, .06, .075, .1, .27, .2); v.rotation.y = 0; band(D, w, .025, .025, .2); band(D, w, .012, .06, .2); ring(D, w, .137, .02, .432); cuffs(P, M('#c4242f')); } }),
+    suit: () => ({ shoe: '#1d1a1f', top: M('#26304d'), bot: M('#26304d'), sleeve: 2, legs: 'joggers', trim(P, D) { const w = white(), l = M('#1b2338'); patch(D, w, .1, .17, 0, .29); patch(D, M('#c4242f'), .026, .16, 0, .285, .199); for (const s of [-1, 1]) { const q = patch(D, l, .034, .19, .056 * s, .28, .2); q.rotation.z = -.14 * s; } for (const y of [.09, .15]) add(D, mesh(sph(.012, 8), l, 0, y, .162)); patch(D, w, .04, .016, .11, .27, .2); ring(D, w, .128, .018, .432); both(P, (s, a, e) => add(e, mesh(cyl(.05, .05, .025, 14), w, 0, -.155, 0))); belt(P, l); } }),
     hawaiian: () => ({ shoe: '#c98f4e', top: fabric('flowers', '#2fa3d6'), bot: fabric('leaves', '#17a398'), sleeve: 1, legs: 'shorts', trim(P, D) { collar(D, M('#2389b5')); buttons(D, white()); } }),
     island: () => ({ shoe: '#ffd23f', top: fabric('flowers', '#e8456b'), bot: M('#e8456b'), sleeve: 0, legs: '', trim(P, D) { skirt(P, fabric('flowers', '#e8456b'), .3, .28, 7); belt(P, M('#ffd23f')); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; add(D, mesh(sph(.032, 8), M(['#ffffff', '#ffc531', '#ff9ec4'][i % 3]), Math.sin(a) * .125, .4 - Math.cos(a) * .035, Math.cos(a) * .115)); } } }),
     gingham: () => ({ shoe: '#e8456b', top: fabric('gingham', '#4fb6ff'), bot: M('#4fb6ff'), sleeve: 1, legs: '', trim(P, D) { skirt(P, fabric('gingham', '#4fb6ff'), .31, .29, 9); belt(P, white()); collar(D, white()); } }),
@@ -98,27 +101,87 @@
 
   // ================= characters =================
   // Chibi athlete: big head, bendy limbs, everything built from capsules.
+  // Body size and muscles: how wide (x), how deep in front and behind, at each height above the hips, and how thick the limbs are.
+  const bell = (y, m, s) => Math.exp(-(((y - m) / s) ** 2));
+  const shapeOf = L => {
+    const boy = L.gender === 'boy', girl = L.gender === 'girl', m = +L.mus || 0, i = { slim: -1, big: 1, xl: 2 }[L.bod] || 0, b = i < 0 ? .89 : 1 + i * .165;
+    const sh = (boy ? .13 : girl ? -.02 : .04) + m * (girl ? .035 : .06), waist = (boy ? .02 : girl ? .07 : .02) + (i < 1 ? m * .012 : 0), belly = Math.max(0, i) * .065;
+    return {
+      x: y => b * (1 + sh * bell(y, .4, .17) - waist * bell(y, .13, .1) + belly * bell(y, .14, .15)), neck: 1 + m * .06 + Math.max(0, i) * .08,
+      front: y => b * (1 + m * .035 * bell(y, .33, .11) + (boy ? .05 : 0) + belly * 2.1 * bell(y, .14, .15)), back: y => b * (1 + m * .02 * bell(y, .36, .12) + belly * .5 * bell(y, .12, .15)),
+      arm: (i < 0 ? .9 : 1 + i * .16) * (boy ? 1.06 : girl ? .95 : 1) + m * .09, leg: (i < 0 ? .91 : 1 + i * .12) * (boy ? 1.04 : 1) + m * .05, bulge: m, key: [L.gender, m, i].join(),
+    };
+  };
+  // Bends everything worn on the body to the chosen shape, so clothes always fit. Tall pieces get extra points first, or they would cut through the curves.
+  const cut = g => {
+    let s = g.index ? g.toNonIndexed() : g.clone(); const names = ['position', 'normal', 'uv'].filter(n => s.attributes[n]);
+    for (let pass = 0; pass < 3; pass++) {
+      const P = s.attributes.position, out = names.map(() => []), size = names.map(n => s.attributes[n].itemSize); let did = false;
+      const at = (i, j) => names.map((n, k) => { const a = s.attributes[n].array, z = size[k], v = []; for (let c = 0; c < z; c++) v.push(j === undefined ? a[i * z + c] : (a[i * z + c] + a[j * z + c]) / 2); return v; }), put = (...vs) => vs.forEach(v => v.forEach((q, k) => out[k].push(...q)));
+      for (let t = 0; t < P.count; t += 3) {
+        const long = [0, 1, 2].map(e => Math.abs(P.getY(t + e) - P.getY(t + (e + 1) % 3)) > .055), n = long.filter(Boolean).length, a = at(t), b = at(t + 1), c = at(t + 2); if (!n) { put(a, b, c); continue; } did = true;
+        const ab = long[0] && at(t, t + 1), bc = long[1] && at(t + 1, t + 2), ca = long[2] && at(t + 2, t);
+        if (n === 3) put(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca); else if (n === 1) ab ? put(a, ab, c, ab, b, c) : bc ? put(a, b, bc, a, bc, c) : put(a, b, ca, b, c, ca);
+        else if (!ab) put(c, ca, bc, ca, a, bc, a, b, bc); else if (!bc) put(a, ab, ca, ab, b, ca, b, c, ca); else put(b, bc, ab, bc, c, ab, c, a, ab);
+      }
+      if (!did) break; const q = new T.BufferGeometry(); names.forEach((n, k) => q.setAttribute(n, new T.Float32BufferAttribute(out[k], size[k]))); s = q;
+    } return s;
+  };
+  const bodyFit = (hips, skip, f) => {
+    const v = new T.Vector3(), n = new T.Vector3(), N = new T.Matrix3(), todo = []; hips.updateMatrixWorld(true); const inv = hips.matrixWorld.clone().invert();
+    const walk = o => { if (skip.includes(o)) return; if (o.isMesh) todo.push(o); o.children.forEach(walk); }; walk(hips);
+    for (const o of todo) {
+      const m = inv.clone().multiply(o.matrixWorld), k = 'fit' + f.key + o.geometry.uuid + m.elements.map(e => e.toFixed(3)).join();
+      const g = GG(k, () => { const q = o.geometry.clone().applyMatrix4(m), c = cut(q), p = c.attributes.position, w = c.attributes.normal; if (m.determinant() < 0) for (let i = 0; i < p.count; i += 3) for (const a of Object.values(c.attributes)) for (let j = 0; j < a.itemSize; j++) { const x = a.array[(i + 1) * a.itemSize + j]; a.array[(i + 1) * a.itemSize + j] = a.array[(i + 2) * a.itemSize + j]; a.array[(i + 2) * a.itemSize + j] = x; } for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); n.fromBufferAttribute(w, i); const y = v.y < 0 ? 0 : v.y, sx = f.x(y), t = Math.max(0, Math.min(1, v.z / .16 + .5)), sz = f.back(y) + (f.front(y) - f.back(y)) * t; p.setXYZ(i, v.x * sx, v.y, v.z * sz); n.set(n.x / sx, n.y, n.z / sz).normalize(); w.setXYZ(i, n.x, n.y, n.z); } return c; });
+      const r = mesh(g, o.material, 0, 0, 0, o.castShadow); r.renderOrder = o.renderOrder; r.receiveShadow = o.receiveShadow; o.parent.remove(o); hips.add(r);
+    }
+  };
+  // Thicker or thinner arms and legs. Sleeves, cuffs and stripes go with them. Hands, feet and joints stay as they are.
+  const limbFit = (joint, k, keep) => { const g = grp(joint); for (const o of [...joint.children]) if (o !== g && o.isMesh && !keep.includes(o)) g.add(o); g.scale.set(k, 1, k); };
+
+  // ---------- boys' hair ----------
+  // Hair that follows the head with a real hairline: forehead, temples, sideburns, clear ears and a neat neck. thick(dir, up) says how far it stands off the head.
+  const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const hairline = c => .5 * smooth(.45, .8, c) - .42 * smooth(.05, -.5, c) + .2 * (1 - smooth(.45, .8, c)) * smooth(-.35, .1, c) - .3 * bell(c, .34, .13) - .06 * bell(c, .95, .2);
+  // Rings run from the hairline up to the crown, so the edge stays clean.
+  const shell = (key, thick, line = 0) => GG('hair' + key, () => { const A = 72, R = 26, pos = [], ix = [], d = new T.Vector3(); for (let r = 0; r <= R; r++) for (let a = 0; a <= A; a++) { const q = a / A * Math.PI * 2, h = Math.asin(hairline(Math.cos(q)) + line), u = Math.max(0, r - 1) / (R - 1), e = h + (Math.PI / 2 - h) * Math.pow(u, 1.25); d.set(Math.sin(q) * Math.cos(e), Math.sin(e), Math.cos(q) * Math.cos(e)); const t = r ? .001 + smooth(0, .22, u) * (.003 + thick(d, smooth(0, .5, u))) + .006 * smooth(0, .06, u) : -.02; pos.push(d.x * (.267 + t), d.y * (.257 + t), d.z * (.254 + t)); if (r < R && a < A) { const k = r * (A + 1) + a; ix.push(k, k + 1, k + A + 1, k + 1, k + A + 2, k + A + 1); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); const n = g.attributes.normal; for (let r = 0; r <= R; r++) { const a = r * (A + 1), b = a + A; for (const c of ['X', 'Y', 'Z']) { const m = (n['get' + c](a) + n['get' + c](b)) / 2; n['set' + c](a, m); n['set' + c](b, m); } } return g; });
+  const wave = (d, n) => Math.sin(d.x * n + Math.sin(d.z * n * .5)) * .5 + .5;
+  const BOYHAIR = {
+    buzz: () => 0, crop: (d, u) => .012 + .032 * smooth(.35, .8, d.y) + .006 * wave(d, 46) * u,
+    side: (d, u) => .012 + smooth(.3, .75, d.y) * (.036 + .034 * smooth(-.35, .5, d.x) * smooth(-.4, .6, d.z) - .034 * bell(d.x, -.36, .045) * smooth(-.6, .1, d.z)) + .005 * wave(d, 40) * u,
+    quiff: (d, u) => .011 + smooth(.4, .8, d.y) * (.03 + .085 * smooth(0, .75, d.z) * (1 - Math.abs(d.x) * .75)) + .007 * wave(d, 38) * u,
+    curls: (d, u) => .012 + .03 * smooth(.4, .75, d.y), spiky: (d, u) => .012 + .022 * smooth(.35, .7, d.y), afro: (d, u) => .03 + u * .085 + .008 * wave(d, 30) * wave({ x: d.y, z: d.x }, 30),
+  };
+  const boyHair = (H, L, flat) => {
+    const k = L.hair, hm = M(L.hairCol), f = BOYHAIR[k] || BOYHAIR.crop, tight = M('#' + new T.Color(L.hairCol).lerp(new T.Color(L.skin), k === 'buzz' ? .3 : .2).getHexString());
+    if (k !== 'afro' || flat) add(H, mesh(shell('base', () => .008), tight)); if (k === 'buzz') return;
+    add(H, mesh(flat ? shell('flat' + k, d => .014, .1) : shell(k, f, k === 'afro' ? 0 : .1), hm)); if (flat) return;
+    if (k === 'curls') { const r = G.rng(5); for (let i = 0; i < 34; i++) { const y = 1 - (i + .5) / 34 * .48, a = i * 2.4, q = Math.sqrt(1 - y * y), z = Math.sin(a) * q; if (z > .62 && y < .72) continue; add(H, mesh(sph(.05 + (i % 3) * .006, 10), hm, Math.cos(a) * q * .287, y * .285, z * .275)); } }
+    if (k === 'spiky') for (let i = 0; i < 19; i++) { const y = 1 - (i + .3) / 19 * .42, a = i * 2.4, q = Math.sqrt(1 - y * y), d = new T.Vector3(Math.cos(a) * q, y, Math.sin(a) * q); const c = add(H, mesh(cone(.05, .13, 6), hm, d.x * .305, d.y * .3, d.z * .295)); d.y += .5; d.z += .35; c.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); }
+  };
   G.buildChar = look => {
     const L = Object.assign(G.defaultLook(), look), W = WEAR[L.outfit]?.(), root = new T.Group(), rig = grp(root), skin = M(L.skin), dark = M('#1b1718');
     if (W) { L.top = ''; L.bottom = W.legs; }
-    const topM = W ? W.top : L.top === 'gold' ? M('#ffc531', { glow: .25 }) : M(L.top === 'tux' ? '#1d2440' : L.topCol), botM = W ? W.bot : M(L.botCol), armM = W?.arm || topM, shoeM = M(W && L.shoeCol === G.defaultLook().shoeCol ? W.shoe || '#ffffff' : L.shoeCol), P = { rig }, girl = L.gender === 'girl', boy = L.gender === 'boy', wide = boy ? 1.14 : girl ? .95 : 1;
-    rig.scale.setScalar(L.size || 1);
+    const topM = W ? W.top : L.top === 'gold' ? M('#ffc531', { glow: .25 }) : M(L.top === 'tux' ? '#1d2440' : L.topCol), botM = W ? W.bot : M(L.botCol), armM = W?.arm || topM, shoeM = M(W && L.shoeCol === G.defaultLook().shoeCol ? W.shoe || '#ffffff' : L.shoeCol), P = { rig }, girl = L.gender === 'girl', boy = L.gender === 'boy', form = shapeOf(L), wide = 1;
+    rig.scale.setScalar((L.size || 1) * ({ short: .92, tall: 1.09 }[L.tall] || 1));
     const hips = P.hips = grp(rig, 0, .62, 0);
     // legs
-    const legCol = L.bottom === 'leggings' || L.bottom === 'joggers' ? botM : L.top === 'space' ? topM : skin;
+    const long = L.bottom === 'joggers' || L.bottom === 'jeans', legCol = L.bottom === 'leggings' || long ? botM : L.top === 'space' ? topM : skin;
     for (const s of [-1, 1]) {
-      const th = grp(hips, .1 * s, 0, 0), kn = grp(th, 0, -.27, 0), fat = L.bottom === 'joggers' || L.top === 'space' ? .088 : .07;
+      const th = grp(hips, .1 * s * (.55 + .45 * form.x(0)), 0, 0), kn = grp(th, 0, -.27, 0), fat = long || L.top === 'space' ? .088 : .07;
       add(th, mesh(cap(fat, .18), legCol, 0, -.13, 0)); add(kn, mesh(cap(fat - .01, .16), legCol, 0, -.12, 0), mesh(sph(.09, 12), shoeM, 0, -.265, .045), mesh(box(.15, .035, .25), M('#ffffff'), 0, -.33, .035), mesh(cyl(.066, .066, .05, 10), M('#ffffff'), 0, -.19, 0));
       kn.children[1].scale.set(.85, .75, 1.35);
       if (L.bottom === 'shorts') add(th, mesh(cyl(.105, .122, .26, 14), botM, 0, -.12, 0));
+      if (L.bottom === 'cargo') { const d = M(shade(L.botCol, .8)); add(th, mesh(cyl(.105, .12, .3, 14), botM, 0, -.13, 0), mesh(box(.035, .11, .1), d, .108 * s, -.15, 0), mesh(box(.04, .03, .106), botM, .108 * s, -.1, 0)); }
+      if (L.bottom === 'jeans') add(kn, mesh(cyl(.09, .092, .04, 14), M(shade(L.botCol, 1.35)), 0, -.18, 0));
       P[s < 0 ? 'lL' : 'lR'] = th; P[s < 0 ? 'kL' : 'kR'] = kn;
     }
-    const pants = ['shorts', 'joggers', 'leggings'].includes(L.bottom); if (pants) add(hips, mesh(cyl(.186, L.bottom === 'shorts' ? .208 : L.bottom === 'joggers' ? .188 : .172, .15, 20), botM, 0, -.025, 0)).scale.z = .84;
+    const pants = ['shorts', 'cargo', 'jeans', 'joggers', 'leggings'].includes(L.bottom); if (pants) add(hips, mesh(cyl(.186, L.bottom === 'shorts' || L.bottom === 'cargo' ? .208 : long ? .188 : .172, .15, 20), botM, 0, -.025, 0)).scale.z = .84;
     if (L.bottom === 'skirt') add(hips, mesh(cyl(.17, .3, .22, 18), botM, 0, -.03, 0));
     if (L.bottom === 'tutu') for (let i = 0; i < 3; i++) add(hips, mesh(cyl(.17, .4 - i * .05, .05, 24), i % 2 ? M(shade(L.botCol, .85)) : botM, 0, .02 - i * .045, 0));
     add(hips, mesh(sph(.185, 14), botM, 0, .02, 0)).scale.set(pants ? .96 : girl ? 1.04 : 1, pants ? .5 : .7, pants ? .8 : .85);
     // torso
-    const tor0 = P.torso = grp(hips, 0, .04, 0), body = add(tor0, mesh(cap(.185, .2), topM, 0, .21, 0)), D = grp(tor0); body.scale.set(boy ? 1.14 : girl ? .94 : 1.02, 1, boy ? .88 : .82); D.scale.set(body.scale.x / 1.02, 1, body.scale.z / .82); // D: details that sit on the shirt if (boy) add(tor0, mesh(cap(.1, .2), topM, 0, .33, 0)).rotation.z = Math.PI / 2;
+    const tor0 = P.torso = grp(hips, 0, .04, 0), body = add(tor0, mesh(cap(.185, .2), topM, 0, .21, 0)), D = grp(tor0); body.scale.set(1.02, 1, .82); // D: details that sit on the shirt
     const second = M(shade(L.topCol, .68)), white = M('#ffffff');
     add(D, mesh(cyl(.189, .191, .125, 24), topM, 0, .055, 0)).scale.z = .83; // a straight hem
     if (L.top === 'jersey') for (const y of [.12, .24]) add(D, mesh(cyl(.194, .194, .05, 18), white, 0, y, 0)).scale.z = .82;
@@ -130,32 +193,35 @@
     // arms
     const sleeve = W ? W.sleeve : { tank: 0, tee: 1, polo: 1, jersey: 1, gold: 1, hoodie: 2, tux: 2, space: 2 }[L.top] ?? 1;
     for (const s of [-1, 1]) {
-      const sh = grp(tor0, .2 * wide * s, .36, 0), el = grp(sh, 0, -.2, 0);
-      add(sh, mesh(cap(.052, .14), sleeve > 1 ? armM : skin, 0, -.09, 0)); if (sleeve) add(sh, mesh(sph(.068, 12), armM)); if (sleeve === 1) add(sh, mesh(cyl(.066, .078, .13, 12), armM, 0, -.04, 0));
+      const sh = grp(tor0, (.2 * form.x(.4) + (form.arm - 1) * .03) * s, .36, 0), el = grp(sh, 0, -.2, 0);
+      add(sh, mesh(cap(.052, .14), sleeve > 1 ? armM : skin, 0, -.09, 0)); add(sh, mesh(sph(sleeve ? .068 : .06, 12), sleeve ? armM : skin)); if (form.bulge && !(W && sleeve > 1)) add(sh, mesh(sph(.049, 14), sleeve > 1 ? armM : skin, 0, -.095, .004 + form.bulge * .003)).scale.set(1 + form.bulge * .05, 1.75, 1 + form.bulge * .08); if (sleeve === 1) add(sh, mesh(cyl(.066, .078, .13, 12), armM, 0, -.04, 0));
       add(el, mesh(cap(.046, .12), sleeve > 1 ? armM : skin, 0, -.08, 0), mesh(sph(.062, 12), skin, 0, -.19, 0));
       if (L.extra === 'bands') add(el, mesh(cyl(.058, .058, .05, 12), M(L.extraCol), 0, -.13, 0));
       P[s < 0 ? 'aL' : 'aR'] = sh; P[s < 0 ? 'eL' : 'eR'] = el;
     }
     if (W) { W.trim(P, D); lay(root); }
+    for (const q of ['L', 'R']) { const hand = P['e' + q].children.find(o => o.geometry === sph(.062, 12)), feet = P['k' + q].children.filter(o => o.isMesh && o.position.y < -.25); limbFit(P['a' + q], form.arm, []); limbFit(P['e' + q], form.arm * .5 + .5, [hand]); limbFit(P['l' + q], form.leg, []); limbFit(P['k' + q], form.leg * .7 + .3, feet); }
+    P.spread = Math.max(0, form.x(.14) - 1.06) * .5 + form.bulge * .035;
     // Model faces +z, so its right hand is at -x.
     const hold = P.hold = grp(P.eL, 0, -.19, .02); hold.rotation.x = Math.PI * .8; const pad = P.paddle = G.buildPaddle(L.paddle, L.padArt, L.rank); hold.add(pad);
     // head
-    const head = P.head = grp(tor0, 0, .5, 0); add(tor0, mesh(cyl(.06, .07, .1, 10), skin, 0, .43, 0));
-    const H = grp(head, 0, .23, 0); add(H, mesh(sph(.265, 24), skin)).scale.set(1, .96, .95);
+    const head = P.head = grp(tor0, 0, .5, 0); const neck = grp(tor0, 0, .43, 0); add(neck, mesh(cyl(.06, .07, .1, 10), skin)); neck.scale.set(form.neck * (boy ? 1.12 : 1), 1, form.neck);
+    const H = grp(head, 0, .23, 0); add(H, mesh(boy ? GG('boyhead', () => { const g = sph(.265, 32).clone(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / .265, k = 1 + .075 * bell(y, -.62, .3); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * (1 + .04 * bell(y, -.62, .3))); p.setY(i, p.getY(i) * (y < 0 ? .985 : 1)); } g.computeVertexNormals(); return g; }) : sph(.265, 24), skin)).scale.set(1, .96, .95); // boys get a squarer jaw
     for (const s of [-1, 1]) {
-      const eye = add(H, mesh(sph(.036, 12), dark, .095 * s, .015, .233, false)); eye.scale.set(.85, 1.35, .5);
+      const eye = add(H, mesh(sph(.036, 12), dark, .095 * s, .015, .233, false)); eye.scale.set(boy ? .8 : .85, boy ? 1.15 : 1.35, .5);
       add(H, mesh(sph(.012, 8), M('#ffffff', { basic: 1 }), .095 * s + .012, .035, .253, false), mesh(sph(.055, 10), skin, .262 * s, -.01, 0));
       if (girl && L.face !== 'lashes') for (const k of [0, 1]) add(H, mesh(box(.032, .01, .012), dark, (.124 + k * .008) * s, .056 - k * .02, .236, false)).rotation.z = (.65 - k * .3) * s;
       const br = add(H, mesh(box(boy ? .088 : .075, boy ? .027 : .016, .02), M(L.hair === 'bald' ? '#4a2c1a' : shade(L.hairCol, .7)), .095 * s, .1, .232, false)); br.rotation.z = (L.face === 'fierce' ? .38 : -.1) * s;
-      add(H, mesh(sph(.04, 10), M('#ff7f73', { p: { transparent: true, opacity: .35 } }), .155 * s, -.065, .195, false)).scale.z = .3;
+      if (!boy) add(H, mesh(sph(.04, 10), M('#ff7f73', { p: { transparent: true, opacity: .35 } }), .155 * s, -.065, .195, false)).scale.z = .3;
       if (L.face === 'freckles') for (let i = 0; i < 3; i++) add(H, mesh(sph(.007, 6), M(shade(L.skin, .6)), (.12 + i * .022) * s, -.04 - (i % 2) * .02, .222 - i * .006, false));
       if (L.face === 'lashes') { const la = add(H, mesh(box(.04, .012, .012), dark, .132 * s, .06, .235, false)); la.rotation.z = .5 * s; }
     }
-    const mouth = add(H, mesh(tor(.05, .011, Math.PI, 12), M('#8c2f2f'), 0, -.075, .238, false)); mouth.rotation.set(-.2, 0, L.face === 'fierce' ? Math.PI + .25 : Math.PI);
+    const mouth = add(H, mesh(tor(.05, .011, Math.PI, 12), M(boy ? shade(L.skin, .42) : '#8c2f2f'), 0, boy ? -.085 : -.075, boy ? .24 : .238, false)); mouth.rotation.set(-.2, 0, L.face === 'fierce' ? Math.PI + .25 : Math.PI);
     add(H, mesh(sph(.022, 8), M(shade(L.skin, .92)), 0, -.025, .262, false));
     // hair
     const hm = M(L.hairCol), cover = L.hat === 'helmet';
-    if (L.hair !== 'bald' && !cover) {
+    if (L.hair !== 'bald' && !cover && (boy || BOYHAIR[L.hair] && !['spiky', 'afro'].includes(L.hair))) boyHair(H, L, L.hair === 'afro' && L.hat !== 'none' || !['none', 'headband', 'visor', 'horns', 'antenna', 'crown', 'laurel', 'unicorn', 'tiara', 'halo', 'flowers', 'party'].includes(L.hat));
+    else if (L.hair !== 'bald' && !cover) {
       const capHair = add(H, mesh(GG('hair', () => new T.SphereGeometry(.285, 24, 14, 0, Math.PI * 2, 0, Math.PI * .56)), hm, 0, .012, -.022)); capHair.rotation.x = -.32;
       if (L.hair === 'bob') { for (const s of [-1, 1]) add(H, mesh(cap(.075, .15), hm, .235 * s, -.06, -.03)); add(H, mesh(sph(.24, 16), hm, 0, -.08, -.1)).scale.set(1.08, .9, .75); }
       if (L.hair === 'pony') { P.tail = grp(H, 0, .12, -.27); add(P.tail, mesh(sph(.05, 10), M(L.topCol)), mesh(sph(.105, 12), hm, 0, -.05, -.09), mesh(cap(.075, .2), hm, 0, -.2, -.12)); }
@@ -174,6 +240,8 @@
       visor: () => add(hat, mesh(cyl(.29, .294, .06, 24, true), M(L.hatCol, { p: { side: T.DoubleSide } }), 0, .02, 0), bill(hc)),
       cap: () => add(hat, dome(hc), bill(M(shade(L.hatCol, .8))), mesh(sph(.025, 8), hc, 0, .3, 0)),
       vetcap: () => { const n = M('#141a2c'), t = tex('vetcap', 256, 96, x => { x.clearRect(0, 0, 256, 96); x.fillStyle = '#ffc531'; x.font = '800 44px Figtree, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('VETERAN', 128, 44); [['#d62839', 58], ['#ffffff', 68], ['#1457d9', 78]].forEach(([c, y]) => { x.fillStyle = c; x.fillRect(38, y, 180, 8); }); }); add(hat, dome(n), bill(M('#0c1120')), mesh(sph(.025, 8), M('#ffc531'), 0, .3, 0)); const f = add(hat, mesh(GG('capfront', () => new T.CylinderGeometry(.262, .3, .16, 20, 1, true, -.75, 1.5)), new T.MeshBasicMaterial({ map: t, transparent: true }), 0, .1, .008, false)); f.renderOrder = 1; },
+      bucket: () => { add(hat, mesh(cyl(.25, .292, .2, 26), hc, 0, .1, 0)); const b = add(hat, mesh(cyl(.295, .39, .09, 28, true), M(shade(L.hatCol, .85), { p: { side: T.DoubleSide } }), 0, -.01, 0)); b.scale.z = 1; add(hat, mesh(cyl(.288, .294, .03, 26, true), M(shade(L.hatCol, .7)), 0, .045, 0)); },
+      captain: () => { add(hat, mesh(cyl(.35, .29, .1, 28), M('#ffffff'), 0, .13, -.01), mesh(cyl(.29, .29, .08, 28, true), M('#10264a'), 0, .045, 0), bill(M('#10264a')), mesh(sph(.036, 10), M('#ffc531', { glow: .2 }), 0, .1, .3)); add(hat, mesh(cyl(.293, .293, .014, 28, true), M('#ffc531'), 0, .015, 0)); },
       beret: () => { add(hat, mesh(cyl(.288, .292, .05, 24, true), M('#1d1d22', { p: { side: T.DoubleSide } }), 0, .02, 0)); const d = add(hat, mesh(sph(.32, 22), hc, -.05, .09, -.01)); d.scale.set(1.08, .42, 1.05); d.rotation.z = .16; add(hat, mesh(GG('beretstar', () => new T.CylinderGeometry(.045, .045, .02, 5)), gold, .1, .1, .29)).rotation.x = Math.PI / 2; },
       party: () => add(hat, mesh(cone(.16, .4, 18), hc, 0, .4, 0), mesh(sph(.05, 10), gold, 0, .6, 0)),
       sunhat: () => add(hat, dome(M('#f0d28c'), .29), brim(.5, M('#f0d28c')), mesh(cyl(.297, .297, .06, 24), M('#ff5a4f'), 0, .05, 0)),
@@ -205,6 +273,8 @@
     if (L.extra === 'wings') { P.wings = []; for (const s of [-1, 1]) { const w = grp(tor0, .05 * s, .3, -.16); for (const [x, y, r] of [[.26, .16, .22], [.2, -.12, .15]]) { const q = add(w, mesh(sph(r, 14), M(L.extraCol, { glow: .2, p: { transparent: true, opacity: .8 } }), x * s, y, 0)); q.scale.z = .08; } P.wings.push(w); } }
     if (L.extra === 'jetpack') for (const s of [-1, 1]) add(tor0, mesh(cap(.075, .22), M('#d5dbe8'), .09 * s, .24, -.22), mesh(cone(.06, .1, 10), M('#ff8a3c', { glow: .8 }), .09 * s, .02, -.22));
     if (L.extra === 'medal' || L.medal) G.hangMedal(tor0, L.medal || '#ffc531');
+    if (P.cape) { P.cape.position.z *= form.back(.42); P.cape.scale.x = form.x(.4); }
+    tor0.userData.front = form.front(.22); bodyFit(hips, [P.lL, P.lR, P.aL, P.aR, P.head, neck, P.cape, ...(P.wings || [])], form);
 
     const st = { run: Math.random() * 6, sw: 0, swT: 0, kind: 'drive', cheer: 0, stun: 0, fall: 0, lean: 0, jump: 0 };
     return {
@@ -238,7 +308,7 @@
           else if (s.air && s.leap) { set(P_.aL, -2.9, 0, -.3); set(P_.eL, -.9); set(P_.aR, -1.9, 0, .5); set(P_.eR, -.2); }
           else if (s.show) { set(P_.aL, -.6, 0, -1.05); set(P_.eL, -1.35); set(P_.aR, 0, 0, .2); set(P_.eR, -.3); }
           else if (s.wave) { set(P_.aR, 0, 0, 2.5 + Math.sin(t * 3) * .3); set(P_.eR, 0, 0, .3); set(P_.aL, -.5, 0, -.25); set(P_.eL, -.7); }
-          else { set(P_.aL, ready ? -.75 : -sn * .7 * k - .15, 0, -.22 - k * .1); set(P_.eL, ready ? -1 : -.5 - k * .6); set(P_.aR, ready ? -.6 : sn * .7 * k, 0, .22 + k * .1); set(P_.eR, ready ? -1 : -.25 - k * .9); }
+          else { set(P_.aL, ready ? -.75 : -sn * .7 * k - .15, 0, -.22 - k * .1 - P_.spread); set(P_.eL, ready ? -1 : -.5 - k * .6); set(P_.aR, ready ? -.6 : sn * .7 * k, 0, .22 + k * .1 + P_.spread); set(P_.eR, ready ? -1 : -.25 - k * .9); }
         }
         if (st.fall > 0) { // feet go up, lands on the back, then gets up again
           st.fall = Math.max(0, st.fall - dt); const f = Math.min(1, (1.2 - st.fall) / .2, st.fall / .35), q = Math.sin(t * 5) * .25; P_.rig.rotation.x = -1.42 * f; P_.rig.position.y = .14 * f; P_.lL.rotation.x = -1.1 * f + q * f; P_.lR.rotation.x = -.8 * f - q * f; P_.aL.rotation.set(0, 0, -1.5 * f); P_.aR.rotation.set(0, 0, 1.5 * f);
@@ -249,7 +319,7 @@
       },
     };
   };
-  G.hangMedal = (torso, c) => { const r = mesh(tor(.12, .014), M('#1457d9'), 0, .36, .05); r.scale.set(1, 1.35, 1); r.rotation.x = -.35; const d = mesh(cyl(.065, .065, .022, 20), M(c, { glow: .35 }), 0, .19, .185); d.rotation.x = Math.PI / 2; torso.add(r, d); };
+  G.hangMedal = (torso, c) => { const r = mesh(tor(.12, .014), M('#1457d9'), 0, .36, .05); r.scale.set(1, 1.35, 1); r.rotation.x = -.35; const d = mesh(cyl(.065, .065, .022, 20), M(c, { glow: .35 }), 0, .19, .185 * (torso.userData.front || 1)); d.rotation.x = Math.PI / 2; torso.add(r, d); };
 
   // ================= textures =================
   const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); return t; };

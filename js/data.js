@@ -94,32 +94,36 @@ G.SKINS = ['#ffe0c7', '#f6c9a2', '#e3a878', '#c98a5a', '#a86b3f', '#7f4b2a', '#5
 G.HAIRCOLS = ['#1d1614', '#4a2c1a', '#8a5528', '#c98a3c', '#f0cf7a', '#b5401f', '#8f8f97', '#f4f4f4', '#ff5f9e', '#2bb7c9', '#7a4fd0', '#54b848'];
 G.COLS = ['#ff5a4f', '#ff8a3c', '#ffc531', '#d8f03a', '#3fb95a', '#17a398', '#2aa7e0', '#1457d9', '#6a4bd6', '#d6409f', '#ff9ec4', '#ffffff', '#8d95a8', '#1d2440'];
 
-// cost = coins; get = [how, value] unlock rule shown to the player
+// cost = coins; get = [how, value] unlock rule shown to the player; g = only for this gender ("Neither" can wear everything)
 G.ITEMS = {
   gender: [['girl', 'Girl'], ['boy', 'Boy'], ['none', 'Neither']].map(([id, n]) => ({ id, n, cost: 0 })),
-  hair: [['bob', 'Bob'], ['short', 'Short'], ['pony', 'Ponytail'], ['buns', 'Twin buns'], ['afro', 'Afro'], ['long', 'Long'], ['spiky', 'Spiky'], ['braids', 'Braids'], ['bald', 'Bald']].map(([id, n]) => ({ id, n, cost: 0 })),
-  face: [['smile', 'Smile'], ['freckles', 'Freckles'], ['fierce', 'Fierce'], ['lashes', 'Lashes']].map(([id, n]) => ({ id, n, cost: 0 })),
+  // Body choices only change how a player looks, never how they play.
+  bod: [['slim', 'Slim'], ['mid', 'Medium'], ['big', 'Big'], ['xl', 'Extra big']].map(([id, n]) => ({ id, n, cost: 0 })),
+  mus: [['0', 'Normal'], ['1', 'Fit'], ['2', 'Strong'], ['3', 'Super strong']].map(([id, n]) => ({ id, n, cost: 0 })),
+  tall: [['short', 'Short'], ['mid', 'Medium'], ['tall', 'Tall']].map(([id, n]) => ({ id, n, cost: 0 })),
+  hair: [['pony', 'Ponytail', 'girl'], ['long', 'Long', 'girl'], ['bob', 'Bob', 'girl'], ['short', 'Short', 'girl'], ['buns', 'Twin buns', 'girl'], ['braids', 'Braids', 'girl'], ['crop', 'Crew cut', 'boy'], ['buzz', 'Buzz cut', 'boy'], ['side', 'Side part', 'boy'], ['quiff', 'Swoop', 'boy'], ['curls', 'Curly top', 'boy'], ['spiky', 'Spiky'], ['afro', 'Afro'], ['bald', 'Bald']].map(([id, n, g]) => ({ id, n, g, cost: 0 })),
+  face: [['smile', 'Smile'], ['freckles', 'Freckles'], ['fierce', 'Fierce'], ['lashes', 'Lashes', 'girl']].map(([id, n, g]) => ({ id, n, g, cost: 0 })),
   // Full outfits, at least one for each world, many rebuilt from Brynny's dress up game. Worn over the top and bottoms. Drawn in art.js.
   outfit: [
-    { id: 'none', n: 'My own clothes', cost: 0 }, { id: 'tracksuit', n: 'Tracksuit', w: 'arena', cost: 0 }, { id: 'hawaiian', n: 'Hawaiian shirt', w: 'beach', cost: 0 }, { id: 'courtdress', n: 'Court dress', w: 'arena', cost: 0 },
-    { id: 'island', n: 'Island dress', w: 'beach', cost: 80 }, { id: 'gingham', n: 'Gingham dress', w: 'meadow', cost: 120 }, { id: 'overalls', n: 'Garden overalls', w: 'meadow', cost: 120 }, { id: 'utility', n: 'Utility vest', w: 'jungle', cost: 160 },
+    { id: 'none', n: 'My own clothes', cost: 0 }, { id: 'tracksuit', n: 'Tracksuit', w: 'arena', cost: 0 }, { id: 'hawaiian', n: 'Hawaiian shirt', w: 'beach', cost: 0 }, { id: 'courtdress', g: 'girl', n: 'Court dress', w: 'arena', cost: 0 }, { id: 'courtkit', g: 'boy', n: 'Court kit', w: 'arena', cost: 0 }, { id: 'varsity', g: 'boy', n: 'Varsity jacket', w: 'arena', cost: 180 }, { id: 'suit', g: 'boy', n: 'Sharp suit', w: 'city', cost: 350 },
+    { id: 'island', g: 'girl', n: 'Island dress', w: 'beach', cost: 80 }, { id: 'gingham', g: 'girl', n: 'Gingham dress', w: 'meadow', cost: 120 }, { id: 'overalls', n: 'Garden overalls', w: 'meadow', cost: 120 }, { id: 'utility', n: 'Utility vest', w: 'jungle', cost: 160 },
     { id: 'field', n: 'Field uniform', w: 'jungle', cost: 0 }, { id: 'flight', n: 'Flight suit', w: 'desert', cost: 250 }, { id: 'parade', n: 'Parade uniform', w: 'arena', get: ['rank', 5] },
-    { id: 'flannel', n: 'Flannel and jeans', w: 'forest', cost: 180 }, { id: 'fairy', n: 'Forest fairy', w: 'forest', cost: 200 }, { id: 'puffer', n: 'Puffer jacket', w: 'snow', cost: 220 }, { id: 'skisuit', n: 'Ski suit', w: 'snow', cost: 240 },
-    { id: 'trekker', n: 'Desert trekker', w: 'desert', cost: 220 }, { id: 'mummy', n: 'Mummy wraps', w: 'ruins', cost: 300 }, { id: 'toga', n: 'Champion toga', w: 'ruins', cost: 300 }, { id: 'moto', n: 'Moto jacket', w: 'volcano', cost: 350 },
-    { id: 'firefighter', n: 'Firefighter', w: 'volcano', cost: 350 }, { id: 'windbreaker', n: 'Windbreaker', w: 'city', cost: 350 }, { id: 'basketball', n: 'Basketball kit', w: 'city', cost: 300 }, { id: 'starry', n: 'Starry dress', w: 'space', cost: 400 },
-    { id: 'astronaut', n: 'Astronaut', w: 'space', cost: 450 }, { id: 'ballerina', n: 'Ballerina', w: 'candy', get: ['world', 'candy'] }, { id: 'candystripe', n: 'Candy stripes', w: 'candy', get: ['world', 'candy'] }, { id: 'mermaid', n: 'Mermaid dress', w: 'atlantis', get: ['world', 'atlantis'] },
-    { id: 'wetsuit', n: 'Wetsuit', w: 'atlantis', get: ['world', 'atlantis'] }, { id: 'gown', n: 'Golden gown', w: 'golden', get: ['world', 'golden'] }, { id: 'royal', n: 'Royal suit', w: 'golden', get: ['world', 'golden'] }],
+    { id: 'flannel', n: 'Flannel and jeans', w: 'forest', cost: 180 }, { id: 'fairy', g: 'girl', n: 'Forest fairy', w: 'forest', cost: 200 }, { id: 'puffer', n: 'Puffer jacket', w: 'snow', cost: 220 }, { id: 'skisuit', n: 'Ski suit', w: 'snow', cost: 240 },
+    { id: 'trekker', n: 'Desert trekker', w: 'desert', cost: 220 }, { id: 'mummy', n: 'Mummy wraps', w: 'ruins', cost: 300 }, { id: 'toga', g: 'girl', n: 'Champion toga', w: 'ruins', cost: 300 }, { id: 'moto', n: 'Moto jacket', w: 'volcano', cost: 350 },
+    { id: 'firefighter', n: 'Firefighter', w: 'volcano', cost: 350 }, { id: 'windbreaker', n: 'Windbreaker', w: 'city', cost: 350 }, { id: 'basketball', n: 'Basketball kit', w: 'city', cost: 300 }, { id: 'starry', g: 'girl', n: 'Starry dress', w: 'space', cost: 400 },
+    { id: 'astronaut', n: 'Astronaut', w: 'space', cost: 450 }, { id: 'ballerina', g: 'girl', n: 'Ballerina', w: 'candy', get: ['world', 'candy'] }, { id: 'candystripe', n: 'Candy stripes', w: 'candy', get: ['world', 'candy'] }, { id: 'mermaid', g: 'girl', n: 'Mermaid dress', w: 'atlantis', get: ['world', 'atlantis'] },
+    { id: 'wetsuit', n: 'Wetsuit', w: 'atlantis', get: ['world', 'atlantis'] }, { id: 'gown', g: 'girl', n: 'Golden gown', w: 'golden', get: ['world', 'golden'] }, { id: 'royal', n: 'Royal suit', w: 'golden', get: ['world', 'golden'] }],
   top: [
     { id: 'tee', n: 'T-shirt', cost: 0 }, { id: 'tank', n: 'Tank top', cost: 0 }, { id: 'polo', n: 'Club polo', cost: 120 }, { id: 'jersey', n: 'Striped jersey', cost: 200 },
     { id: 'hoodie', n: 'Hoodie', cost: 350 }, { id: 'tux', n: 'Tuxedo', cost: 900 }, { id: 'space', n: 'Space suit', get: ['world', 'space'] }, { id: 'gold', n: 'Champion gold', get: ['world', 'arena'] }],
-  bottom: [{ id: 'shorts', n: 'Shorts', cost: 0 }, { id: 'skirt', n: 'Skirt', cost: 0 }, { id: 'leggings', n: 'Leggings', cost: 80 }, { id: 'joggers', n: 'Joggers', cost: 120 }, { id: 'tutu', n: 'Tutu', cost: 400 }],
+  bottom: [{ id: 'shorts', n: 'Shorts', cost: 0 }, { id: 'skirt', g: 'girl', n: 'Skirt', cost: 0 }, { id: 'leggings', g: 'girl', n: 'Leggings', cost: 80 }, { id: 'cargo', g: 'boy', n: 'Cargo shorts', cost: 80 }, { id: 'joggers', n: 'Joggers', cost: 120 }, { id: 'jeans', n: 'Jeans', cost: 150 }, { id: 'tutu', g: 'girl', n: 'Tutu', cost: 400 }],
   hat: [
     { id: 'none', n: 'No hat', cost: 0 }, { id: 'headband', n: 'Headband', cost: 0 }, { id: 'visor', n: 'Visor', cost: 60 }, { id: 'cap', n: 'Cap', cost: 80 }, { id: 'vetcap', n: 'Veteran cap', cost: 0 }, { id: 'beret', n: 'Beret', cost: 60 }, { id: 'party', n: 'Party hat', cost: 250 },
-    { id: 'sunhat', n: 'Sun hat', get: ['world', 'beach'] }, { id: 'flowers', n: 'Flower crown', get: ['world', 'meadow'] }, { id: 'explorer', n: 'Explorer hat', get: ['world', 'jungle'] }, { id: 'acorn', n: 'Acorn cap', get: ['world', 'forest'] }, { id: 'beanie', n: 'Bobble hat', get: ['world', 'snow'] }, { id: 'fedora', n: 'Desert fedora', get: ['world', 'desert'] },
+    { id: 'sunhat', n: 'Sun hat', get: ['world', 'beach'] }, { id: 'flowers', g: 'girl', n: 'Flower crown', get: ['world', 'meadow'] }, { id: 'bucket', g: 'boy', n: 'Bucket hat', get: ['world', 'meadow'] }, { id: 'explorer', n: 'Explorer hat', get: ['world', 'jungle'] }, { id: 'acorn', n: 'Acorn cap', get: ['world', 'forest'] }, { id: 'beanie', n: 'Bobble hat', get: ['world', 'snow'] }, { id: 'fedora', n: 'Desert fedora', get: ['world', 'desert'] },
     { id: 'headdress', n: 'Temple headdress', get: ['world', 'ruins'] }, { id: 'horns', n: 'Magma horns', get: ['world', 'volcano'] }, { id: 'antenna', n: 'Neon antenna', get: ['world', 'city'] }, { id: 'helmet', n: 'Space helmet', get: ['world', 'space'] }, { id: 'crown', n: 'Crown', get: ['world', 'arena'] },
-    { id: 'laurel', n: 'Laurel wreath', get: ['cup', 'games'] }, { id: 'unicorn', n: 'Unicorn horn', get: ['world', 'candy'] }, { id: 'tiara', n: 'Coral tiara', get: ['world', 'atlantis'] }, { id: 'halo', n: 'Golden halo', get: ['world', 'golden'] }],
+    { id: 'laurel', n: 'Laurel wreath', get: ['cup', 'games'] }, { id: 'unicorn', n: 'Unicorn horn', get: ['world', 'candy'] }, { id: 'tiara', g: 'girl', n: 'Coral tiara', get: ['world', 'atlantis'] }, { id: 'captain', g: 'boy', n: 'Captain hat', get: ['world', 'atlantis'] }, { id: 'halo', n: 'Golden halo', get: ['world', 'golden'] }],
   glasses: [{ id: 'none', n: 'No glasses', cost: 0 }, { id: 'round', n: 'Round', cost: 60 }, { id: 'shades', n: 'Shades', cost: 100 }, { id: 'star', n: 'Star glasses', cost: 250 }, { id: 'goggles', n: 'Sport goggles', cost: 180 }],
-  extra: [{ id: 'none', n: 'Nothing', cost: 0 }, { id: 'bands', n: 'Wristbands', cost: 50 }, { id: 'scarf', n: 'Scarf', cost: 90 }, { id: 'backpack', n: 'Backpack', cost: 200 }, { id: 'cape', n: 'Hero cape', cost: 500 }, { id: 'wings', n: 'Butterfly wings', cost: 1500 }, { id: 'jetpack', n: 'Jetpack', get: ['stars', 60] }, { id: 'medal', n: 'Gold medal', get: ['cup', 'gold'] }],
+  extra: [{ id: 'none', n: 'Nothing', cost: 0 }, { id: 'bands', n: 'Wristbands', cost: 50 }, { id: 'scarf', n: 'Scarf', cost: 90 }, { id: 'backpack', n: 'Backpack', cost: 200 }, { id: 'cape', n: 'Hero cape', cost: 500 }, { id: 'wings', n: 'Champion wings', cost: 1500 }, { id: 'jetpack', n: 'Jetpack', get: ['stars', 60] }, { id: 'medal', n: 'Gold medal', get: ['cup', 'gold'] }],
 };
 // Paddles: power, control, spin, reach from 1 to 5
 G.PADDLES = [
@@ -153,21 +157,39 @@ G.SERVES = [
 ];
 G.serveStyle = id => G.SERVES.find(s => s.id === id) || G.SERVES[0];
 
-G.defaultLook = () => ({ gender: '', skin: '#e3a878', hair: 'pony', hairCol: '#4a2c1a', face: 'smile', top: 'tee', topCol: '#ff5a4f', bottom: 'skirt', botCol: '#ffffff', outfit: 'none', shoeCol: '#d8f03a', hat: 'none', hatCol: '#ffffff', glasses: 'none', extra: 'none', extraCol: '#ffc531', paddle: 'classic', padArt: '', rank: '', vet: '', size: 1 });
+G.defaultLook = () => ({ gender: '', skin: '#e3a878', hair: 'pony', hairCol: '#4a2c1a', face: 'smile', top: 'tee', topCol: '#ff5a4f', bottom: 'skirt', botCol: '#ffffff', outfit: 'none', shoeCol: '#d8f03a', hat: 'none', hatCol: '#ffffff', glasses: 'none', extra: 'none', extraCol: '#ffc531', paddle: 'classic', padArt: '', rank: '', vet: '', bod: 'mid', mus: '0', tall: 'mid', size: 1 });
 
-// Picking a gender changes the body shape. It also swaps hair and bottoms, but only while they are still the starter ones,
-// so nothing the player chose is lost. Every style stays open to everyone.
-G.STARTER = { girl: { hair: 'pony', bottom: 'skirt' }, boy: { hair: 'short', bottom: 'shorts' }, none: { hair: 'bob', bottom: 'shorts' } };
-G.setGender = (look, g) => { const was = G.STARTER[look.gender] || G.STARTER.girl; for (const k in was) if (look[k] === was[k]) look[k] = G.STARTER[g][k]; look.gender = g; };
+// Girls and boys have their own hair and clothes, plus the ones both share.
+G.fits = (look, it) => !it?.g || !look.gender || look.gender === 'none' || it.g === look.gender;
+// What each piece turns into on the other side. Someone who already owned the first one gets its match free.
+G.MATCH = {
+  hair: { girl: {}, boy: { pony: 'side', long: 'quiff', bob: 'crop', short: 'crop', buns: 'curls', braids: 'curls' } },
+  face: { boy: { lashes: 'smile' } },
+  outfit: { boy: { courtdress: 'courtkit', island: 'hawaiian', gingham: 'overalls', fairy: 'flannel', toga: 'mummy', starry: 'astronaut', ballerina: 'candystripe', mermaid: 'wetsuit', gown: 'royal' }, girl: { courtkit: 'courtdress', varsity: 'gingham', suit: 'starry' } },
+  bottom: { boy: { skirt: 'shorts', leggings: 'cargo', tutu: 'jeans' }, girl: { cargo: 'leggings' } },
+  hat: { boy: { flowers: 'bucket', tiara: 'captain' }, girl: { bucket: 'flowers', captain: 'tiara' } },
+};
+G.STARTER = { girl: { hair: 'pony', bottom: 'skirt' }, boy: { hair: 'crop', bottom: 'shorts' }, none: { hair: 'short', bottom: 'shorts' } };
+// Swaps anything a look wears that belongs to the other side. Returns the look.
+G.suitUp = look => { for (const k in G.MATCH) { const it = G.ITEMS[k].find(i => i.id === look[k]); if (it && !G.fits(look, it)) look[k] = G.MATCH[k][look.gender]?.[look[k]] || G.STARTER[look.gender][k] || (k === 'face' ? 'smile' : 'none'); } return look; };
+// Each gender remembers its own clothes in `past`, so switching there and back loses nothing.
+G.setGender = (look, g, past) => {
+  const was = look.gender, keys = Object.keys(G.MATCH); if (past && was) past[was] = Object.fromEntries(keys.map(k => [k, look[k]])); look.gender = g;
+  if (past?.[g]) Object.assign(look, past[g]); else { const d = G.STARTER[was] || G.STARTER.girl; for (const k in d) if (look[k] === d[k]) look[k] = G.STARTER[g][k]; } return G.suitUp(look);
+};
 
+// Everyone else in the game is a girl or a woman.
+G.FOE_BOYS = ['Finn', 'Duke', 'Captain', 'Barley', 'Bram', 'Miller', 'Koa', 'Tariq', 'Rowan', 'Old Man', 'Nils', 'The Yeti', 'Cactus Jack', 'Omar', 'Pharaoh', 'Dax', 'Tomb', 'The Stone', 'Ash', 'Pele', 'Bruno', 'Magnus', 'Max', 'Orbit', 'Cosmo', 'Mateo', 'Kwame', 'Baron', 'Triton', 'King', 'Sir', 'Coach'];
+G.FOE_NONE = ['A.C.E. Unit 9', 'Zorblax the Swift', 'The Twin Suns', 'The First Champion'];
 // Opponents get a repeatable look from their name and world.
 G.foeLook = (name, wid) => {
   const r = G.rng(G.hash(name)), w = G.world(wid) || G.WORLDS[0], wi = w.lv, boss = w.foes[4] === name;
   const hats = ['none', 'headband', 'visor', 'cap', 'none', 'none'];
   const themed = { meadow: 'flowers', forest: 'acorn', ruins: 'headdress', beach: 'sunhat', jungle: 'explorer', snow: 'beanie', desert: 'fedora', volcano: 'horns', city: 'antenna', space: 'helmet', arena: 'crown', candy: 'unicorn', atlantis: 'tiara', golden: 'halo' }[w.id];
-  const l = { skin: G.pick(G.SKINS, r), hair: G.pick(G.ITEMS.hair, r).id, hairCol: G.pick(G.HAIRCOLS, r), face: boss ? 'fierce' : G.pick(G.ITEMS.face, r).id, top: G.pick(['tee', 'tank', 'polo', 'jersey', 'hoodie'], r), topCol: G.pick(G.COLS, r), bottom: G.pick(['shorts', 'skirt', 'joggers', 'leggings'], r), botCol: G.pick(G.COLS, r), shoeCol: G.pick(G.COLS, r), hat: boss ? themed : G.pick(hats, r), hatCol: G.pick(G.COLS, r), glasses: G.pick(['none', 'none', 'none', 'round', 'shades', 'goggles'], r), extra: boss ? 'cape' : G.pick(['none', 'none', 'bands', 'scarf'], r), extraCol: G.pick(G.COLS, r), paddle: G.PADDLES[Math.min(11, Math.floor(wi * 1.1 + r() * 2))].id, size: boss ? 1.22 : .95 + r() * .12 };
-  const special = { 'Miller McGale': { hair: 'short', hairCol: '#f4f4f4', topCol: '#ffffff', botCol: '#1457d9' }, 'Old Man Oak': { skin: '#7f4b2a', hair: 'long', hairCol: '#54b848', topCol: '#8a5528', botCol: '#4a2c1a', size: 1.35 }, 'The Stone Guardian': { skin: '#9aa08c', hair: 'bald', top: 'tank', topCol: '#7f8670', botCol: '#ffc531', size: 1.42 }, 'The Yeti': { skin: '#eaf4ff', hair: 'spiky', hairCol: '#ffffff', top: 'hoodie', topCol: '#ffffff', bottom: 'joggers', botCol: '#ffffff', size: 1.4 }, 'A.C.E. Unit 9': { skin: '#9fb0c8', hair: 'bald', top: 'space', topCol: '#3ff0e0', glasses: 'goggles' }, 'Zorblax the Swift': { skin: '#7be07a', hair: 'bald', top: 'space', topCol: '#6a4bd6' }, 'Aurelia Gold': { top: 'gold', skin: '#a86b3f', hair: 'braids', hairCol: '#f0cf7a', bottom: 'skirt', botCol: '#ffffff' }, 'Queen Marzipan': { hairCol: '#ff5f9e', hair: 'long', bottom: 'tutu', botCol: '#ff9ec4' }, 'King Neptune': { skin: '#54c9b8', hairCol: '#2bb7c9', hair: 'long' }, 'The First Champion': { top: 'gold', extra: 'wings' }, 'Magnus Magma': { skin: '#7a2a24', hairCol: '#ff8a3c', hair: 'spiky', topCol: '#1d2440' }, 'Pharaoh Smash': { topCol: '#ffc531', botCol: '#ffffff', hat: 'crown', hatCol: '#2aa7e0' }, 'Captain Tide': { topCol: '#1457d9', botCol: '#ffffff' } }[name];
-  return Object.assign(l, special || {});
+  const g = G.FOE_NONE.includes(name) ? 'none' : G.FOE_BOYS.some(n => name.startsWith(n)) ? 'boy' : 'girl', boy = g === 'boy', own = k => G.ITEMS[k].filter(i => i.g === g || !i.g && i.id !== 'bald');
+  const l = { gender: g, hair: G.pick(own('hair'), r).id, bod: G.pick(['slim', 'mid', 'mid', 'mid', 'big', 'xl'], r), mus: G.pick(boss ? ['2', '3'] : ['0', '0', '1', '1', '2'], r), tall: G.pick(['short', 'mid', 'mid', 'tall'], r), skin: G.pick(G.SKINS, r), hairCol: G.pick(G.HAIRCOLS, r), face: boss ? 'fierce' : G.pick(own('face'), r).id, top: G.pick(['tee', 'tank', 'polo', 'jersey', 'hoodie'], r), topCol: G.pick(G.COLS, r), bottom: G.pick(boy ? ['shorts', 'shorts', 'joggers', 'cargo'] : ['shorts', 'skirt', 'skirt', 'leggings'], r), botCol: G.pick(G.COLS, r), shoeCol: G.pick(G.COLS, r), hat: boss ? themed : G.pick(hats, r), hatCol: G.pick(G.COLS, r), glasses: G.pick(['none', 'none', 'none', 'round', 'shades', 'goggles'], r), extra: boss ? 'cape' : G.pick(['none', 'none', 'bands', 'scarf'], r), extraCol: G.pick(G.COLS, r), paddle: G.PADDLES[Math.min(11, Math.floor(wi * 1.1 + r() * 2))].id, size: boss ? 1.22 : .95 + r() * .12 };
+  const special = { 'Miller McGale': { hair: 'side', hairCol: '#f4f4f4', topCol: '#ffffff', botCol: '#1457d9' }, 'Old Man Oak': { skin: '#7f4b2a', hair: 'afro', hairCol: '#54b848', topCol: '#8a5528', botCol: '#4a2c1a', size: 1.35 }, 'The Stone Guardian': { skin: '#9aa08c', hair: 'bald', top: 'tank', topCol: '#7f8670', botCol: '#ffc531', size: 1.42 }, 'The Yeti': { skin: '#eaf4ff', hair: 'spiky', hairCol: '#ffffff', top: 'hoodie', topCol: '#ffffff', bottom: 'joggers', botCol: '#ffffff', size: 1.4 }, 'A.C.E. Unit 9': { skin: '#9fb0c8', hair: 'bald', top: 'space', topCol: '#3ff0e0', glasses: 'goggles' }, 'Zorblax the Swift': { skin: '#7be07a', hair: 'bald', top: 'space', topCol: '#6a4bd6' }, 'Aurelia Gold': { top: 'gold', skin: '#a86b3f', hair: 'braids', hairCol: '#f0cf7a', bottom: 'skirt', botCol: '#ffffff' }, 'Queen Marzipan': { hairCol: '#ff5f9e', hair: 'long', bottom: 'tutu', botCol: '#ff9ec4' }, 'King Neptune': { skin: '#54c9b8', hairCol: '#2bb7c9', hair: 'curls' }, 'The First Champion': { top: 'gold', extra: 'wings' }, 'Magnus Magma': { skin: '#7a2a24', hairCol: '#ff8a3c', hair: 'spiky', topCol: '#1d2440' }, 'Pharaoh Smash': { topCol: '#ffc531', botCol: '#ffffff', hat: 'crown', hatCol: '#2aa7e0' }, 'Captain Tide': { topCol: '#1457d9', botCol: '#ffffff' } }[name];
+  return G.suitUp(Object.assign(l, special || {}));
 };
 
 // ---------- official rules ----------

@@ -46,12 +46,20 @@ test('a special decides some rallies but never breaks a match', () => {
 test('ice trips a running player once, and lava slows them', () => {
   for (const [kind, ev] of [['frost', 'slip'], ['lava', 'burn']]) { const m = make('arena', .3, .3, false, 'rally'), p = m.players[0]; p.ctl = 'me'; p.assist = false; m.step(1 / 120); m.server = m.players[1]; m.state = 'rally'; m.ball.live = false; Object.assign(p, { x: -2, z: 4 }); m.patch(kind, 0, 4, 1, 8); p.in.x = 1; let n = 0, fell = false; for (let i = 0; i < 300; i++) { for (const h of m.patches) { h.age += 1 / 120; } m.walk(p, 1 / 120); n += m.events.filter(e => e.e === ev).length; fell = fell || p.stun > 0; m.events.length = 0; } assert.equal(n, 1, kind); assert.equal(fell, kind === 'frost'); assert(p.x > 0, kind + ' ' + p.x); }
 });
-test('picking a gender keeps every style the player chose', () => {
-  const l = G.defaultLook(); G.setGender(l, 'boy'); assert.deepEqual([l.gender, l.hair, l.bottom], ['boy', 'short', 'shorts']); G.setGender(l, 'girl'); assert.deepEqual([l.hair, l.bottom], ['pony', 'skirt']);
+test('picking a gender keeps the shared styles the player chose', () => {
+  const l = G.defaultLook(); G.setGender(l, 'boy'); assert.deepEqual([l.gender, l.hair, l.bottom], ['boy', 'crop', 'shorts']); G.setGender(l, 'girl'); assert.deepEqual([l.hair, l.bottom], ['pony', 'skirt']);
   l.hair = 'afro'; l.bottom = 'joggers'; for (const g of ['none', 'boy', 'girl']) { G.setGender(l, g); assert.deepEqual([l.gender, l.hair, l.bottom], [g, 'afro', 'joggers']); }
 });
 test('every world has a full outfit, and every outfit a real world', () => { const w = new Set(G.ITEMS.outfit.slice(1).map(o => o.w)); assert.deepEqual([...w].sort(), G.WORLDS.map(x => x.id).sort()); });
 test('training tasks, the database rules and the guide agree', () => {
   global.window = global; (0, eval)(fs.readFileSync(path.join(__dirname, '../js/training.js'), 'utf8')); const { TASKS, GROUPS, PROBLEMS } = TRAINING, rules = fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8');
   assert.equal(new Set(TASKS.map(t => t.id)).size, TASKS.length); for (const t of TASKS) { assert(GROUPS.some(g => g[0] === t.g)); assert(t.steps.length && t.want); assert(rules.includes(`d.done.get('${t.id}', 1) is int`), t.id); } for (const [k] of PROBLEMS) assert(rules.includes(`'${k}'`), k);
+});
+
+test('girls and boys wear their own hair and clothes, and switching back brings the old ones back', () => {
+  const ok = l => { for (const k of Object.keys(G.MATCH)) { const it = G.ITEMS[k].find(i => i.id === (l[k] || 'none')); assert(it, k + ' ' + l[k]); assert(G.fits(l, it), l.gender + ' in ' + it.id); } };
+  for (const k in G.MATCH) for (const g in G.MATCH[k]) for (const [a, b] of Object.entries(G.MATCH[k][g])) { const x = G.ITEMS[k].find(i => i.id === a), y = G.ITEMS[k].find(i => i.id === b); assert(x && y, a + ' ' + b); assert(!G.fits({ gender: g }, x) && G.fits({ gender: g }, y), a + ' to ' + b); }
+  for (const k in G.MATCH) for (const it of G.ITEMS[k]) for (const g of ['girl', 'boy', 'none']) ok(G.suitUp({ ...G.defaultLook(), gender: g, [k]: it.id }));
+  const l = G.defaultLook(), past = {}; G.setGender(l, 'girl', past); Object.assign(l, { hair: 'braids', outfit: 'gown', hat: 'tiara' }); G.setGender(l, 'boy', past); ok(l); assert.equal(l.outfit, 'royal'); l.hair = 'quiff'; G.setGender(l, 'girl', past); assert.deepEqual([l.hair, l.outfit, l.hat], ['braids', 'gown', 'tiara']); G.setGender(l, 'boy', past); assert.equal(l.hair, 'quiff');
+  for (const w of G.WORLDS) for (const n of w.foes) { const f = G.foeLook(n, w.id); assert(f.gender); ok(f); }
 });

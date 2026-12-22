@@ -3,7 +3,7 @@
 (() => {
   const KEY = 'valerie-pickleball-v1';
   const fresh = () => ({
-    v: 1, at: 0, name: 'Player', named: false, styled: false, look: G.defaultLook(), coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
+    v: 1, at: 0, name: 'Player', named: false, styled: false, look: G.defaultLook(), past: {}, coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
     career: {}, adv: {}, cups: {}, bestCourse: {}, times: {}, per: { old: [] }, act: null, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' }, train: { on: false, at: 0, sign: 0, base: {}, done: {}, bad: {} }, real: '',
     serve: 'classic', team: { name: 'Golden Dinks', col: '#ffc531', emblem: 'star', partner: 'Mateo Cruz' }, courts: [], bestTarget: 0, bestDink: 0,
     set: { sound: 70, music: 40, assist: true, scoring: 'rally', rules: 'quick', diff: 'normal', quality: 'auto', side: 'right', shake: true, share: true, online: true },
@@ -16,7 +16,7 @@
   let timer = 0;
   G.save = () => { S.at = Date.now(); clearTimeout(timer); timer = setTimeout(G.saveNow, 400); };
   G.saveNow = () => { clearTimeout(timer); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } G.cloudSave?.(); };
-  G.adopt = other => { const f = merge(fresh(), other); f.named = f.named || !['Valerie', 'Player'].includes(f.name); for (const k in S) delete S[k]; Object.assign(S, f); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
+  G.adopt = other => { const f = merge(fresh(), other); f.named = f.named || !['Valerie', 'Player'].includes(f.name); for (const k in S) delete S[k]; Object.assign(S, f); G.matchUp?.(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
   // The guest's save while someone is signed in: read it, or pass a save to store and null to clear.
   G.guestSlot = (...a) => { const k = KEY + '-guest'; try { if (!a.length) return JSON.parse(localStorage.getItem(k)); a[0] ? localStorage.setItem(k, JSON.stringify(a[0])) : localStorage.removeItem(k); } catch (e) { } return null; };
   G.resetSave = () => { const f = fresh(); for (const k in S) delete S[k]; Object.assign(S, f); G.save(); };
@@ -83,6 +83,9 @@
   G.ruleMet = get => get[0] === 'world' ? G.beaten(get[1]) : get[0] === 'cup' ? !!S.cups[get[1]]?.gold : get[0] === 'stars' ? G.totalStars() >= get[1] : get[0] === 'level' ? G.levelInfo().level >= get[1] : get[0] === 'rank' ? G.rank() >= get[1] : get[0] === 'stat' ? (S.stats[get[1]] || 0) >= get[2] : false;
   G.ruleText = get => get[0] === 'world' ? 'Beat the champion of ' + G.world(get[1]).name : get[0] === 'cup' ? 'Win the ' + G.CUPS.find(c => c.id === get[1]).n : get[0] === 'level' ? 'Reach level ' + get[1] : get[0] === 'rank' ? 'Reach the rank of ' + G.RANKS[get[1]].n : get[0] === 'stat' ? 'Serve ' + get[2] + ' ' + get[1] + ' (' + Math.min(get[2], S.stats[get[1]] || 0) + ' so far)' : 'Earn ' + get[1] + ' career stars';
   G.owns = (slot, it) => G.free?.() ? true : it.get ? G.ruleMet(it.get) : !it.cost || !!S.owned[slot + ':' + it.id];
+  // Anyone who paid for clothes of the other gender also owns the matching ones, and wears those instead.
+  G.matchUp = () => { for (const k in G.MATCH) for (const g in G.MATCH[k]) for (const [a, b] of Object.entries(G.MATCH[k][g])) if (S.owned[k + ':' + a]) S.owned[k + ':' + b] = 1; G.suitUp(S.look); };
+  G.matchUp();
   G.myServes = () => G.SERVES.filter(s => G.owns('serve', s)).map(s => s.id);
   G.buy = (slot, it) => { if (it.get || S.coins < it.cost) return false; S.coins -= it.cost; S.owned[slot + ':' + it.id] = 1; G.save(); return true; };
   G.partners = () => G.PARTNERS.filter((p, i) => i < 3 || G.beaten(p.after));

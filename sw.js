@@ -1,5 +1,5 @@
 // Keeps a copy of the game so it opens offline. Always prefers the newest files.
-const CACHE = 'road-to-gold-v10';
+const CACHE = 'road-to-gold-v11';
 const CORE = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'fonts/lilita-one.woff2', 'fonts/figtree.woff2', 'icons/icon-192.png', 'art/title.webp', 'lib/three.min.js', ...['data', 'ranks', 'save', 'audio', 'art', 'sim', 'stage', 'match', 'course', 'explore', 'scenes', 'net', 'scores', 'friends', 'training', 'play', 'ui'].map(f => 'js/' + f + '.js')];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
