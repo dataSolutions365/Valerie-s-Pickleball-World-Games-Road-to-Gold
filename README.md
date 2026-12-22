@@ -14,7 +14,7 @@ A 3D pickleball game that runs in the browser on phones and computers. It mixes 
 | Practice | Target, serve, dink and rally drills, plus free matches. |
 | Daily challenges | One match and three goals that change every day. |
 
-There are eight main worlds (beach, jungle, snowy mountains, desert, volcano, future city, outer space and the championship arena) and three secret worlds to unlock. Each has its own weather, hazards, opponents and course.
+There are eleven main worlds (beach, meadow, jungle, autumn forest, snowy mountains, desert, temple ruins, volcano, future city, outer space and the championship arena) and three secret worlds to unlock. Each has its own weather, hazards, opponents and course.
 
 Players earn coins, medals, trophies and achievements. They can change their character, outfit, accessories and paddle, train skills, build a team, and design their own courts.
 
@@ -60,7 +60,7 @@ This plays computer-only games through the real rules engine in every world and 
 | `js/stage.js` | Drawing loop and keyboard, touch and gamepad input |
 | `js/save.js`, `js/net.js` | Saved progress, and everything that uses Firebase |
 | `js/play.js`, `js/ui.js` | Game flow, rewards and screens |
-| `art/` | Title picture, the picture shown when the link is shared, and one picture per world in `art/worlds/`. A world without one gets a drawn card |
+| `art/` | Title picture, the picture shown when the link is shared, and one picture per world in `art/worlds/` |
 | `lib/`, `fonts/` | three.js, Firebase and fonts, stored here so nothing loads from other sites |
 
 ## Firebase

@@ -22,9 +22,9 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['name', 'team', 'stars', 'wins', 'rally', 'target', 'golds', 'at'])
         && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 14
         && request.resource.data.team is string && request.resource.data.team.size() > 0 && request.resource.data.team.size() <= 14
-        && count(request.resource.data.stars, 165) && count(request.resource.data.wins, 100000)
+        && count(request.resource.data.stars, 210) && count(request.resource.data.wins, 100000)
         && count(request.resource.data.rally, 2000) && count(request.resource.data.target, 500)
-        && count(request.resource.data.golds, 11) && request.resource.data.at == request.time;
+        && count(request.resource.data.golds, 14) && request.resource.data.at == request.time;
     }
 
     // Online match lobby: open one by its code (no listing), one guest answers once.

@@ -4,6 +4,8 @@
 
   // Build the two teams for a match. foes and partner are { name, look, skill }.
   G.myPlayer = (ctl = 'me', team = 0) => ({ team, ctl, name: G.S.name, look: { ...G.S.look }, skills: { ...G.S.skills } });
+  // Hazards that fall from above, with the colours of their splash.
+  const DROPS = { coconut: ['#6b4326', '#d9b98a'], acorn: ['#8a5528', '#f0a030'], stone: ['#8c8468', '#cfc7a4'] };
   G.foe = (name, wid, skill, team = 1) => ({ team, ctl: 'ai', name, look: G.foeLook(name, wid), skill: G.clamp(skill + G.difficulty(), 0, 1) });
   G.partner = () => { const p = G.PARTNERS.find(x => x.n === G.S.team.partner) || G.PARTNERS[0], l = G.foeLook(p.n, p.w); return { team: 0, ctl: 'ai', name: p.n, look: { ...l, topCol: G.S.team.col }, skill: G.clamp(p.skill, 0, 1) }; };
 
@@ -55,7 +57,7 @@
         case 'point': { if (this.o.drill) { if (e.team === 1) this.dr.streak = 0; break; } this.refresh(); const my = this.vs < 0 ? 1 : 0; if (e.team < 0) { this.say(e.why, '', 'soft'); break; } const w0 = e.team === my, two = !!this.p2 && this.p2.team !== this.me.team; if (!this.o.demo) { this.say(e.why.split(' · ')[0], (e.scored ? (two ? (w0 ? this.me : this.p2).name + ' scores' : w0 ? 'Your point' : 'Their point') : e.why.split(' · ')[1] === 'second server' ? 'Second server' : 'Side out') + (e.shots > 9 ? ' · ' + e.shots + '-shot rally' : ''), w0 || two ? 'good' : 'bad'); sfx(w0 || two ? 'point' : 'lose'); if (e.shots > 9) sfx('cheer'); } cr?.cheer(e.shots > 9 ? 1 : .5); m.players.forEach((p, i) => { if (p.team === e.team && e.scored) this.chars[i].st.cheer = 1; }); break; }
         case 'let': sfx('orb'); break; case 'ace': sfx('cheer'); break;
         case 'bump': sfx('stun'); c.st.stun = .8; this.burst.go(c.root.position.x, 1.4, c.root.position.z, '#ffc531', 10, 1.6, 1.5, 4, .6); break;
-        case 'erupt': sfx('boom'); this.burst.go(e.x, .1, e.z, e.model === 'coconut' ? ['#6b4326', '#d9b98a'] : ['#ff5a1f', '#ffc531', '#ff8a3c'], 34, 1.6, 6, 9, .9); this.shake = .18; break; case 'warn': sfx('warn'); break;
+        case 'erupt': sfx('boom'); this.burst.go(e.x, .1, e.z, DROPS[e.model] ? DROPS[e.model] : ['#ff5a1f', '#ffc531', '#ff8a3c'], 34, 1.6, 6, 9, .9); this.shake = .18; break; case 'warn': sfx('warn'); break;
         case 'deflect': sfx('boom'); this.say('Deflected!', '', 'soft'); this.burst.go(e.x, e.y, e.z, ['#ffffff', '#9a7bff'], 18, 3, 2, 5, .5); break;
         case 'orb': sfx('orb'); break; case 'grab': sfx('orb'); this.burst.go(c.root.position.x, 1, c.root.position.z, G.POWERS[e.kind].c, 18, 2, 2.4, 5, .6); break;
         case 'power': sfx('power'); this.burst.go(c.root.position.x, 1, c.root.position.z, G.POWERS[e.kind].c, 30, 3, 3, 5, .8); if (!this.o.demo) this.say(G.POWERS[e.kind].n, mine ? G.POWERS[e.kind].d : e.p.name + ' used a power-up', mine ? 'good' : 'bad'); break;
@@ -96,8 +98,8 @@
       m.haz.forEach((h, i) => {
         let o = this.hz.get(i); if (!o) {
           if (h.t === 'roam' || h.t === 'air') o = G.hazardModel(h.model, h.r);
-          else if (h.t === 'vent') { const g = new T.Group(), d = mesh(new T.CircleGeometry(h.r, 26), new T.MeshBasicMaterial({ color: h.model === 'coconut' ? '#000000' : '#ff5a1f', transparent: true, opacity: .3, depthWrite: false }), 0, .02, 0, false), r = mesh(new T.RingGeometry(h.r - .06, h.r, 28), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }), 0, .024, 0, false); d.rotation.x = r.rotation.x = -Math.PI / 2; g.add(d, r); let co = null; if (h.model === 'coconut') { co = G.hazardModel('coconut').root; s.add(co); } o = { root: g, d, r, co, tick() { } }; }
-          else { const c = h.t === 'pad' ? '#3ff0e0' : '#dff4ff', d = mesh(new T.CircleGeometry(h.r, 24), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: .6, depthWrite: false }), 0, .018, 0, false); d.rotation.x = -Math.PI / 2; const g = new T.Group(); g.add(d); if (h.t === 'pad') for (let k = 0; k < 2; k++) { const a = mesh(new T.CircleGeometry(.24, 3), M('#1d2440', { basic: 1 }), 0, .022, k * .3 - .1, false); a.rotation.set(-Math.PI / 2, 0, Math.PI / 2); g.add(a); } o = { root: g, tick() { } }; }
+          else if (h.t === 'vent') { const g = new T.Group(), d = mesh(new T.CircleGeometry(h.r, 26), new T.MeshBasicMaterial({ color: DROPS[h.model] ? '#000000' : '#ff5a1f', transparent: true, opacity: .3, depthWrite: false }), 0, .02, 0, false), r = mesh(new T.RingGeometry(h.r - .06, h.r, 28), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }), 0, .024, 0, false); d.rotation.x = r.rotation.x = -Math.PI / 2; g.add(d, r); let co = null; if (DROPS[h.model]) { co = G.hazardModel(h.model).root; s.add(co); } o = { root: g, d, r, co, tick() { } }; }
+          else { const c = h.t === 'pad' ? '#3ff0e0' : m.w.id === 'forest' ? '#e0742a' : '#dff4ff', d = mesh(new T.CircleGeometry(h.r, 24), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: .6, depthWrite: false }), 0, .018, 0, false); d.rotation.x = -Math.PI / 2; const g = new T.Group(); g.add(d); if (h.t === 'pad') for (let k = 0; k < 2; k++) { const a = mesh(new T.CircleGeometry(.24, 3), M('#1d2440', { basic: 1 }), 0, .022, k * .3 - .1, false); a.rotation.set(-Math.PI / 2, 0, Math.PI / 2); g.add(a); } o = { root: g, tick() { } }; }
           s.add(o.root); this.hz.set(i, o);
         }
         o.root.position.set(h.x, h.t === 'air' ? h.y : 0, h.z); if (h.t === 'roam') o.root.rotation.y = Math.atan2(h.vx, h.vz); o.tick(t);

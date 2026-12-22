@@ -11,7 +11,7 @@
     constructor(o) {
       this.o = o; const w = this.w = o.world, A = this.A = G.adv(w.id), r = G.rng(G.hash('adv' + w.id));
       const npcAt = [[-15, -9], [16, -13], [-9, 20]], keep = [...npcAt, [-11, 14]];
-      const wd = this.wd = G.buildWorld(w, { weather: w.wx[0][0], radius: R + 14, density: 1.7, crowd: false, camSide: false, clear: (x, z) => Math.abs(x) < 7.5 && Math.abs(z) < 11 || keep.some(k => Math.hypot(k[0] - x, k[1] - z) < 4) }); Object.assign(this, G.newScene(wd)); const s = this.scene; this.h = wd.userData.height;
+      const wd = this.wd = G.buildWorld(w, { weather: w.wx[0][0], radius: R + 14, density: 1.7, crowd: false, camSide: false, clear: (x, z) => Math.abs(x) < 7.5 && Math.abs(z) < 11 || Math.hypot(x - 3, z - 17) < 7 || keep.some(k => Math.hypot(k[0] - x, k[1] - z) < 4) }); Object.assign(this, G.newScene(wd)); const s = this.scene; this.h = wd.userData.height;
       const free = () => { for (let i = 0; i < 60; i++) { const a = r() * 6.283, d = 11 + r() * (R - 14), x = Math.cos(a) * d, z = Math.sin(a) * d; if (w.id === 'beach' && z < -24) continue; if (Math.abs(x) < 6 && Math.abs(z) < 10) continue; if (!wd.userData.colliders.some(c => Math.hypot(c.x - x, c.z - z) < c.r + 1)) return [x, z]; } return [12, 12]; };
       this.things = []; const put = (m, x, z, y, kind, data = {}) => { m.position.set(x, this.h(x, z) + y, z); s.add(m); const o = { m, x, z, y0: m.position.y, kind, ...data }; this.things.push(o); return o; };
       this.fresh = A.coinDay !== G.today(); const left = this.fresh ? 26 : 0; for (let i = 0; i < left; i++) put(G.coinModel(), ...free(), .8, 'coin');
@@ -47,7 +47,10 @@
       }
       const nf = fo?.o || null; if (nf !== this.focus) { this.focus = nf; $('btnB').classList.toggle('hot', !!nf); if (nf) { $('lblB').textContent = nf.kind === 'npc' ? 'Talk' : nf.kind === 'chest' ? 'Open' : 'Leave'; this.say(nf.kind === 'npc' ? nf.q.n : nf.kind === 'chest' ? 'Treasure chest' : 'Portal to the map', G.input.touch ? 'Tap ' + $('lblB').textContent : 'Press K', 'soft hold'); } else if ($('banner').classList.contains('hold')) $('banner').className = ''; }
       if (this.hunt) { this.hunt.t -= dt; if (this.hunt.t <= 0) this.endHunt(false); } this.score();
-      const cam = this.camera, back = (this.asp || 1.6) < .8 ? 8.4 : 7, gx = this.x - Math.sin(this.cy) * back, gz = this.z - Math.cos(this.cy) * back; this.camV.lerp(new T.Vector3(gx, Math.max(on, this.h(gx, gz)) + 3.7 + this.y * .4, gz), Math.min(1, dt * 5)); cam.position.copy(this.camV); cam.lookAt(this.x, on + 1.3 + this.y * .6, this.z);
+      // Move in closer when a tree or cabin would stand between the camera and the player.
+      const cam = this.camera, sy = Math.sin(this.cy), sz = Math.cos(this.cy); let back = (this.asp || 1.6) < .8 ? 8.4 : 7; const far = back;
+      for (const q of this.wd.userData.colliders) { if (!q.hide) continue; const dx = this.x - q.x, dz = this.z - q.z, al = dx * sy + dz * sz; if (al > 0 && al < far + 2 && Math.abs(dx * sz - dz * sy) < q.hide) back = Math.min(back, Math.max(1.5, al - q.hide)); }
+      const gx = this.x - Math.sin(this.cy) * back, gz = this.z - Math.cos(this.cy) * back; this.camV.lerp(new T.Vector3(gx, Math.max(on, this.h(gx, gz)) + 1.7 + 2 * back / far + this.y * .4, gz), Math.min(1, dt * 5)); cam.position.copy(this.camV); cam.lookAt(this.x, on + 1.3 + this.y * .6, this.z);
       const ud = this.wd.userData; ud.dome.position.set(this.x, 0, this.z); ud.sun.position.set(this.x - 9, 17, this.z + 8); ud.sun.target.position.set(this.x, 0, this.z); if (ud.rainPts) ud.rainPts.position.set(this.x, on, this.z);
     }
     endHunt(ok) { this.hunt = null; for (const o of this.things.filter(o => o.kind === 'ball')) this.take(o); this.say(ok ? 'All 8 back!' : 'Out of time', ok ? '' : 'Talk to the groundskeeper to try again', ok ? 'good' : 'bad'); if (ok) { G.sfx('win'); G.questDone(this.w.id, 'balls'); this.npcs[0].mark.material = M('#3fb95a', { glow: .7 }); } else G.sfx('lose'); this.score(); }

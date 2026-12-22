@@ -148,7 +148,9 @@
       const air = (model, y, v, r) => i => ({ t: 'air', model, x: rand(3), z: rand(1.4), y, y0: y, vx: side(i) * v, vz: 0, r, cd: 0 });
       const vent = (model, every) => i => ({ t: 'vent', model, x: rand(2.4), z: side(i) * (1 + Math.random() * 4.8), r: .75, every, ph: 2 + i * every / 3, state: 0 });
       const wx = this.cfg.wx?.[0];
-      ({ crabs: () => many(2, roam('crab', 1.1)), coconuts: () => many(2, vent('coconut', 5.5)), ice: () => { many(4, i => ({ t: 'slick', x: rand(2.2), z: side(i) * (2.6 + Math.random() * 3), r: .8 + Math.random() * .35 })); many(2, roam('penguin', 1.3)); }, tumbleweeds: () => many(2, roam('tumble', 2.3, .45)), vents: () => many(wx === 'eruption' ? 5 : 3, vent('lava', wx === 'eruption' ? 3.6 : 6)),
+      const piles = (n, r) => many(n, i => ({ t: 'slick', x: rand(2.2), z: side(i) * (2.6 + Math.random() * 3), r: r + Math.random() * .3 }));
+      ({ sheep: () => many(2, roam('sheep', .8, .4)), acorns: () => { many(2, vent('acorn', 5.5)); piles(2, .65); }, stones: () => { many(2, vent('stone', 5)); many(1, roam('scarab', 1.7)); },
+        crabs: () => many(2, roam('crab', 1.1)), coconuts: () => many(2, vent('coconut', 5.5)), ice: () => { many(4, i => ({ t: 'slick', x: rand(2.2), z: side(i) * (2.6 + Math.random() * 3), r: .8 + Math.random() * .35 })); many(2, roam('penguin', 1.3)); }, tumbleweeds: () => many(2, roam('tumble', 2.3, .45)), vents: () => many(wx === 'eruption' ? 5 : 3, vent('lava', wx === 'eruption' ? 3.6 : 6)),
         drones: () => { many(wx === 'storm' ? 3 : 2, air('drone', 1.75, 1.2, .32)); many(2, i => ({ t: 'pad', x: rand(2), z: side(i) * 4.4, r: .6 })); }, asteroids: () => many(wx === 'meteor' ? 4 : 2, air('asteroid', 2, .8, .36)), gummies: () => many(3, roam('gummy', .9, .34)), jellies: () => many(3, air('jelly', 1.8, .5, .36)),
         mixed: () => { many(1, roam('crab', 1.2)); many(2, vent('lava', 6)); many(1, air('jelly', 1.9, .6, .36)); many(2, i => ({ t: 'pad', x: rand(2), z: side(i) * 4.4, r: .6 })); } })[id]?.();
     }

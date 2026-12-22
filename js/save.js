@@ -51,13 +51,11 @@
   G.adv = wid => S.adv[wid] = S.adv[wid] || { quests: [], golden: false, chest: '' };
   G.courseGolds = () => G.WORLDS.filter(w => G.stars(w.id, 1) === 3).length;
   G.worldOpen = wid => {
-    const w = G.world(wid), i = G.WORLDS.indexOf(w);
+    const p = G.world(wid).after;
     if (wid === 'candy') return G.WORLDS.filter(x => S.adv[x.id]?.golden).length >= 5;
     if (wid === 'atlantis') return G.courseGolds() >= 4;
     if (wid === 'golden') return !!S.cups.games?.gold;
-    if (i === 0) return true;
-    const p = G.WORLDS[i - 1].id;
-    return G.beaten(p) || (S.adv[p]?.quests.length || 0) >= 3;
+    return !p || G.beaten(p) || (S.adv[p]?.quests.length || 0) >= 3;
   };
   G.stageOpen = (wid, si) => G.worldOpen(wid) && (si === 0 || G.stars(wid, si - 1) > 0);
   G.setStars = (wid, si, n) => {
