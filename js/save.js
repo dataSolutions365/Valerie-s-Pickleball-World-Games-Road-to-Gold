@@ -3,7 +3,7 @@
 (() => {
   const KEY = 'valerie-pickleball-v1';
   const fresh = () => ({
-    v: 1, at: 0, name: 'Player', named: false, look: G.defaultLook(), coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
+    v: 1, at: 0, name: 'Player', named: false, styled: false, look: G.defaultLook(), coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
     career: {}, adv: {}, cups: {}, bestCourse: {}, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' },
     serve: 'classic', team: { name: 'Golden Dinks', col: '#ffc531', emblem: 'star', partner: 'Mateo Cruz' }, courts: [], bestTarget: 0, bestDink: 0,
     set: { sound: 70, music: 40, assist: true, scoring: 'rally', diff: 'normal', quality: 'auto', side: 'right', shake: true },

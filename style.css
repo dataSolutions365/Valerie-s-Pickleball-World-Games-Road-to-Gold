@@ -113,3 +113,4 @@ body:not(.touch) #stickzone,body:not(.touch) #btnA,body:not(.touch) #btnB,body:n
 @media(prefers-reduced-motion:reduce){.toast,#banner.go,#tag.go{animation-duration:.01s;animation-delay:0s}#banner.go,#tag.go{animation:hold 1.6s both}@keyframes hold{0%,85%{opacity:1}100%{opacity:0}}}
 @media(max-aspect-ratio:9/10){.user{top:calc(24px + min(17vw,104px) + var(--t))}}
 @media(max-height:480px) and (min-aspect-ratio:9/10){.two{grid-template-columns:1fr 1fr}.modal .panel:has(.two){width:min(100%,600px)}}
+#dd{flex:none;margin-top:10px}
