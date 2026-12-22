@@ -65,7 +65,7 @@
 
   // ---------- sending a challenge ----------
   let sending = null;
-  // o: { to: [{ uid, name }], kind, w, mate: uid of the challenger's partner, or '' for the computer }
+  // o: { to: [{ uid, name }], kind, w, rules, mate: uid of the challenger's partner, or '' for the computer }
   F.send = async o => {
     const T = o.to.slice(0, F.MAX).map(p => ({ ...p, st: 'wait' })), links = []; let over = false, timer = 0; clear(); F.party = true; tick();
     const word = { wait: 'Waiting for an answer…', yes: 'Said yes. Connecting…', in: 'Ready', no: 'Not right now', busy: 'In another game', none: 'No answer', bad: 'Could not connect' };
@@ -82,7 +82,7 @@
       const fill = t => { const f = G.foe(w.foes.find(n => !pl.some(p => p.name === n)), w.id, .5, t); pl.push({ name: f.name, look: f.look, skills: {}, serves: f.serves, serve: 'classic', team: t, ai: true, skill: f.skill }); };
       if (o.kind === 'cup') while (pl.length < 4) fill(1);
       if (o.kind === 'match' && pl.length > 2) { const m = pl.findIndex(p => p.uid === o.mate); if (m > 0) pl[m].team = 0; else if (pl.length === 4) pl[1].team = 0; for (const t of [0, 1]) if (pl.filter(p => p.team === t).length < 2) fill(t); }
-      F.deal(P, { kind: o.kind, w: o.w, players: pl, friends: true });
+      F.deal(P, { kind: o.kind, w: o.w, rules: o.rules, players: pl, friends: true });
     };
     draw(); timer = setTimeout(() => T.forEach(p => p.st === 'wait' && set(p, 'none')), WAIT);
     try { await net.start(); } catch (e) { T.forEach(p => set(p, 'bad')); return; }
@@ -99,29 +99,30 @@
   };
   // The host sets up a game, tells everyone, and starts. In a tournament this runs once per round, with new partners.
   F.deal = (P, o, r = 0) => {
-    const w = G.world(o.w), cup = o.kind === 'cup', wx = o.friends ? Math.floor(Math.random() * w.wx.length) : 0, players = o.players.map(({ t, ...p }, i) => cup ? { ...p, team: i === 0 || i === r + 1 ? 0 : 1 } : p);
-    const haz = o.kind === 'match' || cup ? new G.Match({ world: w, players: players.map(p => ({ ...p, ctl: 'ai' })), wx: w.wx[wx], hazards: true }).haz : [], c = { t: 'start', kind: o.kind, w: w.id, wx, haz, r, friends: !!o.friends, players };
+    const w = G.world(o.w), cup = o.kind === 'cup', rules = o.kind === 'match' && o.rules === 'official' ? 'official' : 'quick', wx = o.friends ? Math.floor(Math.random() * w.wx.length) : 0, players = o.players.map(({ t, ...p }, i) => cup ? { ...p, team: i === 0 || i === r + 1 ? 0 : 1 } : p);
+    const haz = o.kind === 'match' || cup ? new G.Match({ world: w, players: players.map(p => ({ ...p, ctl: 'ai' })), wx: w.wx[wx], hazards: true, rules }).haz : [], c = { t: 'start', kind: o.kind, rules, w: w.id, wx, haz, r, friends: !!o.friends, players };
     P.links.forEach((L, k) => L.send({ ...c, you: k + 1 })); G.play.together(P, { ...net.cleanStart({ ...c, you: 0 }), haz });
   };
   // Games made with a code start the same way, once the friend has joined.
   F.code = L => {
-    F.party = true; tick(); const P = new net.Party([L], !!L.host); if (L.host) return F.deal(P, { kind: 'match', w: 'arena', players: [{ ...net.hello(), team: 0 }, { ...L.peer, team: 1 }] });
+    F.party = true; tick(); const P = new net.Party([L], !!L.host); if (L.host) return F.deal(P, { kind: 'match', w: 'arena', rules: S.set.rules, players: [{ ...net.hello(), team: 0 }, { ...L.peer, team: 1 }] });
     P.onLeft = () => { F.done(); G.toast('Connection lost', '', 'people'); ui().show('multi'); }; P.onMsg = d => { const c = d.t === 'start' && net.cleanStart(d); if (c) G.play.together(P, c); };
   };
   F.done = () => { F.party = false; setTimeout(tick, 50); };
   // "Play again" after a game sends the same challenge to the same people.
-  F.again = (c, you) => { const to = c.players.filter((p, i) => i !== you && !p.ai && p.uid).map(p => ({ uid: p.uid, name: p.name })), me = c.players[you], mate = c.players.find((p, i) => i !== you && p.team === me.team && !p.ai); ui().show('online'); F.send({ to, kind: c.kind, w: c.w, mate: mate?.uid || '' }); };
+  F.again = (c, you) => { const to = c.players.filter((p, i) => i !== you && !p.ai && p.uid).map(p => ({ uid: p.uid, name: p.name })), me = c.players[you], mate = c.players.find((p, i) => i !== you && p.team === me.team && !p.ai); ui().show('online'); F.send({ to, kind: c.kind, w: c.w, rules: c.rules, mate: mate?.uid || '' }); };
 
   // ---------- choosing the game ----------
   F.ask = (p, all = []) => {
     let kind = 'match', w = 'beach', picked = [p], mate = ''; const open = G.WORLDS.filter(x => G.worldOpen(x.id)); w = open[0].id;
     const draw = () => {
       const more = all.filter(x => !x.busy && x.uid !== p.uid), names = picked.length > 1 ? picked.length + ' players' : p.name;
-      ui().modal({ title: 'Challenge ' + names, over: true, yes: 'Send challenge', no: () => ui().closeModal(), go: () => { ui().closeModal(); F.send({ to: picked, kind, w: kind === 'target' ? 'beach' : w, mate }); },
-        html: `<div class="list picks">${F.GAMES.map(([k, n, i]) => `<button class="item ${k === kind ? 'on' : ''}" data-k="${k}" aria-pressed="${k === kind}"><i class="num">${G.ic(i)}</i><div><b>${n}</b><span>${k === 'match' ? (picked.length > 1 ? '2 on 2, first to 7' : 'First to 7') : k === 'course' ? 'Same course at the same time, fastest wins' : k === 'cup' ? 'Three short matches, a new partner each time' : 'Same time on the clock, best score wins'}</span></div></button>`).join('')}</div>${kind === 'target' ? '' : `<label class="f"><span>${kind === 'course' ? 'Course' : 'World'}</span><select id="fw">${open.map(x => `<option value="${x.id}" ${x.id === w ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`}
+      ui().modal({ title: 'Challenge ' + names, over: true, yes: 'Send challenge', no: () => ui().closeModal(), go: () => { ui().closeModal(); F.send({ to: picked, kind, w: kind === 'target' ? 'beach' : w, rules: S.set.rules, mate }); },
+        html: `<div class="list picks">${F.GAMES.map(([k, n, i]) => `<button class="item ${k === kind ? 'on' : ''}" data-k="${k}" aria-pressed="${k === kind}"><i class="num">${G.ic(i)}</i><div><b>${n}</b><span>${k === 'match' ? (picked.length > 1 ? '2 on 2, first to ' : 'First to ') + ui().firstTo(7) : k === 'course' ? 'Same course at the same time, fastest wins' : k === 'cup' ? 'Three short matches, a new partner each time' : 'Same time on the clock, best score wins'}</span></div></button>`).join('')}</div>${kind === 'target' ? '' : `<label class="f"><span>${kind === 'course' ? 'Course' : 'World'}</span><select id="fw">${open.map(x => `<option value="${x.id}" ${x.id === w ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`}
+        ${kind === 'match' ? ui().rulesPick() : ''}
         ${F.MAX > 1 && more.length ? `<div class="f"><span>Add more players</span><div class="row">${more.map(x => `<button class="chip ${picked.some(q => q.uid === x.uid) ? 'on' : ''}" data-add="${x.uid}" aria-pressed="${picked.some(q => q.uid === x.uid)}">${esc(x.name)}</button>`).join('')}</div></div>` : ''}
         ${kind === 'match' && picked.length > 1 ? `<label class="f"><span>Your partner</span><select id="fm">${picked.map(x => `<option value="${x.uid}" ${x.uid === mate ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}${picked.length === 2 ? `<option value="" ${mate ? '' : 'selected'}>Computer player</option>` : ''}</select></label>` : ''}`,
-        wire: d => { const $$ = s => [...d.querySelectorAll(s)]; $$('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; draw(); }); const a = d.querySelector('#fw'), m = d.querySelector('#fm'); if (a) a.onchange = () => w = a.value; if (m) { mate = m.value; m.onchange = () => mate = m.value; } $$('[data-add]').forEach(b => b.onclick = () => { const x = more.find(q => q.uid === b.dataset.add), i = picked.findIndex(q => q.uid === x.uid); if (i > 0) { picked.splice(i, 1); if (mate === x.uid) mate = ''; } else if (picked.length < F.MAX) picked.push(x); else G.toast('Four players at most', 'That is you and three friends', 'people'); draw(); }); } });
+        wire: d => { const $$ = s => [...d.querySelectorAll(s)]; ui().rulesWire(d); $$('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; draw(); }); const a = d.querySelector('#fw'), m = d.querySelector('#fm'); if (a) a.onchange = () => w = a.value; if (m) { mate = m.value; m.onchange = () => mate = m.value; } $$('[data-add]').forEach(b => b.onclick = () => { const x = more.find(q => q.uid === b.dataset.add), i = picked.findIndex(q => q.uid === x.uid); if (i > 0) { picked.splice(i, 1); if (mate === x.uid) mate = ''; } else if (picked.length < F.MAX) picked.push(x); else G.toast('Four players at most', 'That is you and three friends', 'people'); draw(); }); } });
     };
     draw();
   };

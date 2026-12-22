@@ -7,8 +7,9 @@
   const { clamp } = G, rand = (a = 1) => (Math.random() * 2 - 1) * a;
 
   class Match {
-    // cfg: { world, players:[{team,ctl,look,name,skill?,paddle?,skills?}], to, scoring:'rally'|'side', wx, hazards, powers, mod, skill }
+    // cfg: { world, players:[{team,ctl,look,name,skill?,paddle?,skills?}], to, scoring:'rally'|'side', wx, hazards, powers, mod, skill, rules:'quick'|'official' }
     constructor(cfg) {
+      if (cfg.rules === 'official') cfg = { ...cfg, ...G.OFFICIAL };
       this.cfg = cfg; const w = cfg.world, m = cfg.mod || {}; this.w = w;
       this.env = { g: m.g || w.g, bounce: m.bounce || w.bounce, grip: m.grip || w.grip, speed: w.speed * (m.speed || 1), wind: (m.wind ?? cfg.wx?.[2] ?? 0) };
       if (['rain', 'storm', 'snow', 'blizzard'].includes(cfg.wx?.[0]) && !m.grip) this.env.grip *= .7;
@@ -285,7 +286,7 @@
       const lucky = scored && this.team(W).find(p => p.fx.gold); if (lucky) { lucky.fx.gold = 0; this.score[W]++; out += ' · double'; this.emit('gold', { p: lucky }); }
       if (scored && this.players.some(p => p.team === W && p.ctl === 'me')) this.stats.points++;
       this.emit('point', { team: W, why: out, scored, winner, shots: this.shots });
-      const [a, c] = this.score, hi = Math.max(a, c); if (scored && hi >= this.to && Math.abs(a - c) >= 2 || hi >= this.to + 8) { this.over = true; this.winner = a > c ? 0 : 1; this.emit('over', { team: this.winner }); }
+      const [a, c] = this.score, hi = Math.max(a, c); if (scored && hi >= this.to && Math.abs(a - c) >= 2 || hi >= this.to + 8 && this.cfg.rules !== 'official') { this.over = true; this.winner = a > c ? 0 : 1; this.emit('over', { team: this.winner }); }
     }
     swap(T) { this.team(T).forEach(p => p.side = 1 - p.side); }
     next() { if (!this.over) this.setupPoint(); }

@@ -5,21 +5,21 @@
   const leave = () => { document.getElementById('hud').hidden = true; G.input.active = false; G.input.local2 = false; G.input.clear(); };
   play.retry = null; play.quit = null;
 
-  // o: { world, foes, doubles, coop, versus, to, wx, haz, powers, mod, custom, title, onEnd(win, match), quit() }
+  // o: { world, foes, doubles, coop, versus, to, wx, haz, powers, mod, rules, custom, title, onEnd(win, match), quit() }
   play.match = o => {
     const me = G.myPlayer(); let pl;
     if (o.versus) { me.name = S.name; pl = [me, { ...G.foe(o.foes[0], o.fw || o.world.id, .5), ctl: 'p2', name: 'Player 2', serves: me.serves }]; }
     else if (o.doubles) { const pa = G.partner(); if (o.coop) { pa.ctl = 'p2'; pa.name = 'Player 2'; pa.serves = me.serves; } me.look.topCol = S.team.col; pl = [me, pa, ...o.foes.map(n => G.foe(n, o.fw || o.world.id, o.skill))]; if (pl.length < 4) pl.push(G.foe('Partner ' + o.foes[0], o.fw || o.world.id, o.skill)); }
     else pl = [me, G.foe(o.foes[0], o.fw || o.world.id, o.skill)];
     G.input.local2 = !!(o.versus || o.coop);
-    const m = new G.Match({ world: o.world, players: pl, to: o.to || 7, scoring: S.set.scoring, wx: o.wx, hazards: o.haz, powers: o.powers ?? o.haz, mod: o.mod }); m.players.forEach(p => { if (p.ctl !== 'ai') p.assist = S.set.assist; });
+    const m = new G.Match({ world: o.world, players: pl, to: o.to || 7, scoring: S.set.scoring, wx: o.wx, hazards: o.haz, powers: o.powers ?? o.haz, mod: o.mod, rules: o.rules }); m.players.forEach(p => { if (p.ctl !== 'ai') p.assist = S.set.assist; });
     play.retry = () => play.match(o); play.quit = o.quit || (() => ui().show('menu'));
     enter(new G.MatchView({ match: m, world: o.world, wx: o.wx, custom: o.custom, title: o.title, onEnd: () => { leave(); const win = m.winner === 0; if (!o.versus) commit(m, win, o); o.onEnd(win, m); } })); G.music(o.world); G.tipOnce?.();
   };
   const wonToday = () => { const n = G.period('d').wins; return { when: 'd', k: 'wins', v: n, t: n + (n === 1 ? ' match' : ' matches') + ' won today' }; };
   function commit(m, win, o) {
     G.did(win ? 'win' : 'play', o.world.id); const was = S.stats.longRally || 0; G.hs = [];
-    const s = m.stats; for (const k of ['aces', 'perfects', 'dinks', 'smashes', 'lobs', 'powers', 'points']) if (s[k]) G.bump(k, s[k]); G.bump('longRally', s.longRally, 'max'); G.bump('played'); if (win) { G.bump('wins'); if (o.doubles) G.bump('doublesWins'); if (m.score[1] === 0 && o.to >= 5) G.bump('flawless'); }
+    const s = m.stats; for (const k of ['aces', 'perfects', 'dinks', 'smashes', 'lobs', 'powers', 'points']) if (s[k]) G.bump(k, s[k]); G.bump('longRally', s.longRally, 'max'); G.bump('played'); if (win) { G.bump('wins'); if (o.doubles) G.bump('doublesWins'); if (m.score[1] === 0 && m.to >= 5) G.bump('flawless'); }
     if (s.longRally > was && s.longRally >= 5) G.hs.push({ when: 'all', k: 'rally', v: s.longRally, best: true, t: 'Longest rally: ' + s.longRally + ' shots' }); else if (win) G.hs.push(wonToday());
   }
   const reward = (win, m, skill, k = 1) => { const c = Math.round((win ? 40 + skill * 90 + m.to * 4 : 12 + m.score[0] * 2) * k), x = Math.round((win ? 50 + skill * 60 : 20) * k); G.addCoins(c); G.addXP(x); return { coins: c, xp: x }; };
@@ -30,8 +30,8 @@
     const w = G.world(wid), wi = w.lv, st = G.STAGES[si], sk = G.stageSkill(wi, si), quit = () => ui().show('world', { id: wid });
     if (st.mode === 'course') return play.course({ world: w, title: w.name + ' course', quit, onEnd: r => { if (r.medal) G.setStars(wid, si, r.medal); after({ stars: r.medal, wid, si, ...r }); } });
     const f = { singles: [w.foes[[0, 0, 1, 3, 4][si]]], doubles: [w.foes[1], w.foes[2]] }[st.mode];
-    play.match({ world: w, foes: f, doubles: st.mode === 'doubles', to: st.to, skill: sk, wx: w.wx[st.wx], haz: st.haz, title: st.t, quit, onEnd: (win, m) => {
-      const d = m.score[0] - m.score[1], stars = !win ? 0 : d >= Math.ceil(st.to * .6) ? 3 : d >= 3 ? 2 : 1, first = win && !G.stars(wid, si), r = reward(win, m, sk, st.boss ? 2 : 1); if (win) G.setStars(wid, si, stars);
+    play.match({ world: w, foes: f, doubles: st.mode === 'doubles', to: st.to, skill: sk, wx: w.wx[st.wx], haz: st.haz, rules: S.set.rules, title: st.t, quit, onEnd: (win, m) => {
+      const d = m.score[0] - m.score[1], stars = !win ? 0 : d >= Math.ceil(m.to * .6) ? 3 : d >= 3 ? 2 : 1, first = win && !G.stars(wid, si), r = reward(win, m, sk, st.boss ? 2 : 1); if (win) G.setStars(wid, si, stars);
       const next = () => ui().result({ title: win ? 'You win!' : 'So close', score: m.score.join(' – '), stars, coins: r.coins, xp: r.xp, lines: lines(m), sub: win ? (first && si < 4 ? 'Next stage unlocked' : '') : f.join(' and ') + ' took this one. Try again.', again: () => play.stage(wid, si), next: win && si < 4 ? () => play.stage(wid, si + 1) : null, home: quit });
       if (win && st.boss) G.did('champ', wid); if (win && st.boss) play.ceremony({ world: w, title: w.name + ' champion', podium: [{ name: S.name, look: S.look }, { name: f[0], look: G.foeLook(f[0], wid) }, { name: w.foes[3], look: G.foeLook(w.foes[3], wid) }], done: next }); else next();
     } });
@@ -55,12 +55,12 @@
   };
 
   // ---------- tournaments: 8 entrants, 3 rounds ----------
-  play.newCup = (id, doubles) => { const c = G.CUPS.find(x => x.id === id), pool = G.OPEN_WORLDS.flatMap(w => w.foes.slice(0, 4).map(n => [n, w.id])).concat(id === 'games' ? G.OPEN_WORLDS.map(w => [w.foes[4], w.id]) : []), names = []; while (names.length < 7) { const p = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; names.push(p); } S.cup = { id, doubles, round: 0, R: [[null, ...names]], scores: [], skills: names.map((n, i) => G.clamp(c.skill + (i - 3) * .035, .02, .98)) }; G.save(); };
+  play.newCup = (id, doubles) => { const c = G.CUPS.find(x => x.id === id), pool = G.OPEN_WORLDS.flatMap(w => w.foes.slice(0, 4).map(n => [n, w.id])).concat(id === 'games' ? G.OPEN_WORLDS.map(w => [w.foes[4], w.id]) : []), names = []; while (names.length < 7) { const p = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; names.push(p); } S.cup = { id, doubles, rules: S.set.rules, round: 0, R: [[null, ...names]], scores: [], skills: names.map((n, i) => G.clamp(c.skill + (i - 3) * .035, .02, .98)) }; G.save(); };
   const seedOf = (c, e) => e === null ? .5 : c.skills[c.R[0].findIndex(x => x && x[0] === e[0]) - 1];
   play.cupMatch = () => {
     const c = S.cup, cup = G.CUPS.find(x => x.id === c.id), foe = c.R[c.round][1], final = c.round === 2, w = G.world(final || cup.id === 'games' ? cup.w : foe[1]), home = () => ui().show('cup'), sk = G.clamp(seedOf(c, foe) + c.round * .05, 0, 1);
-    play.match({ world: w, fw: foe[1], foes: c.doubles ? [foe[0], G.world(foe[1]).foes.find(n => n !== foe[0])] : [foe[0]], doubles: c.doubles, to: cup.to, skill: sk, wx: w.wx[final ? 0 : 1], haz: cup.id !== 'games' && c.round > 0, title: cup.n + ' · ' + ['Quarter-final', 'Semi-final', 'Final'][c.round], quit: home, onEnd: (win, m) => {
-      const r = reward(win, m, sk), cur = c.R[c.round], nx = [win ? null : foe], sc = [m.score.join('–')]; for (let i = 2; i < cur.length; i += 2) { const a = cur[i], b = cur[i + 1], pa = .5 + (seedOf(c, a) - seedOf(c, b)) * 2.4, aw = Math.random() < pa, lo = Math.floor(Math.random() * (cup.to - 1)); nx.push(aw ? a : b); sc.push(aw ? cup.to + '–' + lo : lo + '–' + cup.to); } c.scores[c.round] = sc; c.R.push(nx); c.round++;
+    play.match({ world: w, fw: foe[1], foes: c.doubles ? [foe[0], G.world(foe[1]).foes.find(n => n !== foe[0])] : [foe[0]], doubles: c.doubles, to: cup.to, skill: sk, wx: w.wx[final ? 0 : 1], haz: cup.id !== 'games' && c.round > 0, rules: c.rules, title: cup.n + ' · ' + ['Quarter-final', 'Semi-final', 'Final'][c.round], quit: home, onEnd: (win, m) => {
+      const r = reward(win, m, sk), cur = c.R[c.round], nx = [win ? null : foe], sc = [m.score.join('–')]; for (let i = 2; i < cur.length; i += 2) { const a = cur[i], b = cur[i + 1], pa = .5 + (seedOf(c, a) - seedOf(c, b)) * 2.4, aw = Math.random() < pa, lo = Math.floor(Math.random() * (m.to - 1)); nx.push(aw ? a : b); sc.push(aw ? m.to + '–' + lo : lo + '–' + m.to); } c.scores[c.round] = sc; c.R.push(nx); c.round++;
       const place = win ? (final ? 'gold' : '') : final ? 'silver' : c.round === 2 ? 'bronze' : 'out';
       if (!place) { G.save(); return ui().result({ title: 'Through!', score: m.score.join(' – '), coins: r.coins, xp: r.xp, lines: lines(m), sub: final ? '' : 'Next up: ' + ['', 'the semi-final', 'the final'][c.round], next: () => ui().show('cup'), nextLabel: 'See the bracket', home }); }
       c.over = place; const T = S.cups[c.id] = S.cups[c.id] || { gold: 0, silver: 0, bronze: 0 }, prize = { gold: cup.prize, silver: Math.round(cup.prize * .45), bronze: Math.round(cup.prize * .2), out: 0 }[place];
@@ -73,7 +73,7 @@
   play.ceremony = o => { G.ui.clear(); G.stage.set(new G.CeremonyView({ ...o, reveal: i => G.ui.ceremonyName(o, i) })); G.music(G.world('arena')); G.ui.ceremony(o); };
 
   // ---------- quick, custom, daily, practice ----------
-  play.quick = (wid, o = {}) => { const w = G.world(wid), foe = o.foe || G.pick(w.foes), wi = w.lv, sk = o.skill ?? G.stageSkill(wi, 2), wx = o.wx || G.pick(w.wx), home = o.home || (() => ui().show('multi')); play.match({ world: w, foes: o.doubles ? [foe, w.foes.find(n => n !== foe)] : [foe], doubles: o.doubles, versus: o.versus, coop: o.coop, to: o.to || 7, skill: sk, wx, haz: o.haz ?? true, powers: o.powers, mod: o.mod, custom: o.custom, title: o.title || w.name, quit: home, onEnd: (win, m) => { const r = o.versus ? { coins: 0, xp: 0 } : reward(win, m, sk, o.k || 1); if (o.done?.(win, m)) return; ui().result({ title: o.versus ? (win ? S.name : 'Player 2') + ' wins' : win ? 'You win!' : 'So close', score: m.score.join(' – '), coins: r.coins, xp: r.xp, lines: lines(m), again: () => play.quick(wid, o), home }); } }); };
+  play.quick = (wid, o = {}) => { const w = G.world(wid), foe = o.foe || G.pick(w.foes), wi = w.lv, sk = o.skill ?? G.stageSkill(wi, 2), wx = o.wx || G.pick(w.wx), home = o.home || (() => ui().show('multi')); play.match({ world: w, foes: o.doubles ? [foe, w.foes.find(n => n !== foe)] : [foe], doubles: o.doubles, versus: o.versus, coop: o.coop, to: o.to || 7, skill: sk, wx, haz: o.haz ?? true, powers: o.powers, mod: o.mod, rules: o.rules, custom: o.custom, title: o.title || w.name, quit: home, onEnd: (win, m) => { const r = o.versus ? { coins: 0, xp: 0 } : reward(win, m, sk, o.k || 1); if (o.done?.(win, m)) return; ui().result({ title: o.versus ? (win ? S.name : 'Player 2') + ' wins' : win ? 'You win!' : 'So close', score: m.score.join(' – '), coins: r.coins, xp: r.xp, lines: lines(m), again: () => play.quick(wid, o), home }); } }); };
   play.daily = () => { const d = G.dailyFor(G.today()), D = G.daily(); play.quick(d.world, { foe: d.foe, mod: d.mod, to: 7, haz: true, skill: .3 + Math.min(.45, G.totalStars() / 200), title: 'Daily match: ' + d.mod.n, home: () => ui().show('daily'), done: win => { if (win && !D.match) { D.match = true; G.addCoins(150); G.toast('Daily match won', '150 coins', 'sun'); G.save(); } } }); };
   play.court = c => { const w = G.world(c.world); play.quick(c.world, { custom: c, wx: w.wx[c.wx], haz: c.haz, powers: c.powers, mod: { g: [4.6, null, 14][c.grav] || undefined, bounce: [.55, null, .92][c.bounce] || undefined }, title: c.name, k: .8, skill: G.clamp(.2 + G.totalStars() / G.MAX_STARS, .2, .9), home: () => ui().show('courts') }); };
   play.drill = id => { const d = G.DRILLS.find(x => x.id === id), w = G.world('beach'), m = G.makeDrill(d, w), home = () => ui().show('practice'); play.retry = () => play.drill(id); play.quit = home; enter(new G.MatchView({ match: m, world: w, drill: d, title: d.n, onEnd: v => { leave(); const n = v.dr.score, coins = Math.min(120, n * d.coin); G.hs = []; if (id === 'target' && n) { const rec = n > S.bestTarget; S.bestTarget = Math.max(S.bestTarget, n); G.tally('target', n, true); G.did('target', '', n); G.hs.push({ when: 'all', k: 'target', v: S.bestTarget, best: rec, t: (rec ? '' : 'Your best: ') + S.bestTarget + ' in Target practice' }); } S.bestDrill = S.bestDrill || {}; const best = n > (S.bestDrill[id] || 0); if (best) S.bestDrill[id] = n; if (m.stats.dinks) G.bump('dinks', m.stats.dinks); G.addCoins(coins); G.addXP(10 + Math.min(40, n)); G.save(); ui().result({ title: best && n ? 'New best' : 'Time!', score: String(n), coins, xp: 10 + Math.min(40, n), lines: [['Your best', S.bestDrill[id] || 0]], again: () => play.drill(id), home }); } })); G.music(w); G.tipOnce?.(); };
@@ -103,13 +103,13 @@
       if (P.host) timer = setTimeout(() => G.friends.deal(P, { ...c, players: pl.map((q, i) => P.gone.has(i) ? { ...q, ai: true, skill: .5 } : q) }, c.r + 1), 7000);
     };
     if (c.kind === 'match' || c.kind === 'cup') {
-      const cup = c.kind === 'cup', t = me.team, cfg = { world: w, to: cup ? 5 : 7, scoring: 'rally', wx: w.wx[c.wx], hazards: true, powers: true, players: pl.map((q, i) => ({ ...q, ctl: i === you ? 'me' : q.ai && P.host ? 'ai' : 'net' })) }; let m, sync;
+      const cup = c.kind === 'cup', t = me.team, cfg = { world: w, to: cup ? 5 : 7, scoring: 'rally', wx: w.wx[c.wx], hazards: true, powers: true, rules: c.rules, players: pl.map((q, i) => ({ ...q, ctl: i === you ? 'me' : q.ai && P.host ? 'ai' : 'net' })) }; let m, sync;
       if (P.host) { m = new G.Match(cfg); m.players.forEach((p, i) => { p.assist = pl[i].assist; }); m.haz = c.haz; sync = new G.net.HostSync(P, m); } else { m = new G.net.RemoteMatch({ ...cfg, haz: c.haz }, P); sync = new G.net.GuestSync(P); }
       P.onLeft = i => {
         if (ended || m.over) return; const left = others.filter(j => !P.gone.has(j)); if (P.host && left.length) { m.players[i].ctl = 'ai'; m.players[i].plan = null; } if (i && left.length) return G.toast(pl[i].name + ' left', 'The computer is playing for them', 'people');
         leave(); end(); ui().result({ title: 'Connection lost', score: m.score.join(' – '), sub: pl[i].name + ' left the game.', home: out });
       };
-      return begin(new G.MatchView({ match: m, world: w, wx: w.wx[c.wx], viewTeam: t, online: sync, title: cup ? 'Match ' + (c.r + 1) + ' of 3' : 'Online match', onEnd: () => {
+      return begin(new G.MatchView({ match: m, world: w, wx: w.wx[c.wx], viewTeam: t, online: sync, title: cup ? 'Match ' + (c.r + 1) + ' of 3' : c.rules === 'official' ? 'Online match · Official rules' : 'Online match', onEnd: () => {
         const win = m.winner === t; if (!cup) end(); leave(); G.did(win ? 'online' : 'play', w.id); G.bump('played'); if (win) G.bump('wins'); G.hs = win ? [wonToday()] : []; if (cup) return standings(m); const names = pl.filter(q => q.team !== t).map(q => q.name).join(' and ');
         ui().result({ title: win ? 'You win!' : names + (pl.length > 2 ? ' win' : ' wins'), score: (t ? m.score.slice().reverse() : m.score).join(' – '), ...pay(win), again, home: out });
       } }));

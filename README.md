@@ -18,6 +18,8 @@ There are eleven main worlds (beach, meadow, jungle, autumn forest, snowy mounta
 
 Players earn coins, medals, trophies and achievements. They can change their character, outfit, accessories and paddle, raise speed, strength, control and reach, unlock seven serve styles, build a team, and design their own courts.
 
+Matches use one of two sets of rules, picked on the career, tournament, multiplayer and challenge screens or in Settings. Quick games are short, with power-ups and hazards. Official games go to 11, win by two, only the serving side scores, and power-ups and hazards are off. Daily matches, quests, custom courts and the online tournament keep their own rules.
+
 ## Controls
 
 | Action | Keyboard | Phone |

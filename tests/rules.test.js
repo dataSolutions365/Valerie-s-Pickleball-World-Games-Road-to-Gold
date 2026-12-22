@@ -13,6 +13,15 @@ test('traditional scoring: only the serving side scores', () => {
   const m = make('arena', .5, .5, true, 'side'); let s = [0, 0], serving = m.serving;
   while (!m.over && m.t < 4000) { m.step(1 / 120); for (const e of m.events) if (e.e === 'point') { if (e.scored) { assert.equal(e.team, serving); s[e.team]++; } assert.deepEqual(m.score, s); } m.events.length = 0; serving = m.serving; } assert(m.over);
 });
+test('official rules: to 11, win by two with no limit, only the serving side scores, nothing extra on court', () => {
+  for (const d of [false, true]) for (const w of ['arena', 'volcano', 'snow']) {
+    const m = make(w, .5, .5, d, 'rally', { hazards: true, powers: true, rules: 'official' }); let serving = m.serving, calls = new Set(); assert.equal(m.haz.length, 0);
+    while (!m.over && m.t < 9000) { m.step(1 / 120); calls.add(m.callScore().split(' – ').length); for (const e of m.events) if (e.e === 'point' && e.scored) assert.equal(e.team, serving); m.events.length = 0; serving = m.serving; assert.equal(m.orbs.length, 0); }
+    assert(m.over); const hi = Math.max(...m.score), gap = Math.abs(m.score[0] - m.score[1]); assert(hi >= 11 && gap >= 2 && (hi === 11 || gap === 2), m.score.join()); assert.deepEqual([...calls], [d ? 3 : 2]);
+  }
+  const at = (a, b, rules) => { const m = make('arena', .5, .5, false, 'side', { firstServe: 0, rules }); m.score = [a, b]; m.fault(1, 'Out'); return m.over; };
+  assert(!at(10, 10, 'official')); assert(!at(25, 25, 'official')); assert(at(25, 24, 'official')); assert(at(10, 9, 'official')); assert(at(14, 14, 'quick'));
+});
 test('a much stronger player wins', () => { let w = 0; for (let i = 0; i < 10; i++) w += finish(make('arena', .9, .2, false, 'rally')).winner === 0; assert(w >= 9); });
 test('serve faults: into the kitchen and long', () => {
   for (const [pw, why] of [[.05, 'Serve in the kitchen'], [1.1, 'Serve out']]) { const m = make('arena', 1, 1, false, 'rally', { firstServe: 0 }); m.step(1 / 120); m.serve(m.players[0], pw, 0, 0); let got; while (!got) { m.step(1 / 120); got = m.events.find(e => e.e === 'point'); } assert.equal(got.why, why); assert.equal(got.team, 1); }

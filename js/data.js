@@ -154,6 +154,10 @@ G.foeLook = (name, wid) => {
   return Object.assign(l, special || {});
 };
 
+// ---------- official rules ----------
+// What a match changes when the player picks Official: only the serving side scores, to 11, win by two with no limit.
+G.OFFICIAL = { to: 11, scoring: 'side', hazards: false, powers: false };
+
 // ---------- power-ups ----------
 G.POWERS = {
   fire: { n: 'Fireball', c: '#ff6a2a', d: 'Your next shot is blazing fast' },
