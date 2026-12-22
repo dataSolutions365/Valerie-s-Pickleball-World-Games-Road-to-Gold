@@ -50,3 +50,4 @@ test('picking a gender keeps every style the player chose', () => {
   const l = G.defaultLook(); G.setGender(l, 'boy'); assert.deepEqual([l.gender, l.hair, l.bottom], ['boy', 'short', 'shorts']); G.setGender(l, 'girl'); assert.deepEqual([l.hair, l.bottom], ['pony', 'skirt']);
   l.hair = 'afro'; l.bottom = 'joggers'; for (const g of ['none', 'boy', 'girl']) { G.setGender(l, g); assert.deepEqual([l.gender, l.hair, l.bottom], [g, 'afro', 'joggers']); }
 });
+test('every world has a full outfit, and every outfit a real world', () => { const w = new Set(G.ITEMS.outfit.slice(1).map(o => o.w)); assert.deepEqual([...w].sort(), G.WORLDS.map(x => x.id).sort()); });

@@ -99,6 +99,15 @@ G.ITEMS = {
   gender: [['girl', 'Girl'], ['boy', 'Boy'], ['none', 'Neither']].map(([id, n]) => ({ id, n, cost: 0 })),
   hair: [['bob', 'Bob'], ['short', 'Short'], ['pony', 'Ponytail'], ['buns', 'Twin buns'], ['afro', 'Afro'], ['long', 'Long'], ['spiky', 'Spiky'], ['braids', 'Braids'], ['bald', 'Bald']].map(([id, n]) => ({ id, n, cost: 0 })),
   face: [['smile', 'Smile'], ['freckles', 'Freckles'], ['fierce', 'Fierce'], ['lashes', 'Lashes']].map(([id, n]) => ({ id, n, cost: 0 })),
+  // Full outfits, at least one for each world, many rebuilt from Brynny's dress up game. Worn over the top and bottoms. Drawn in art.js.
+  outfit: [
+    { id: 'none', n: 'My own clothes', cost: 0 }, { id: 'tracksuit', n: 'Tracksuit', w: 'arena', cost: 0 }, { id: 'hawaiian', n: 'Hawaiian shirt', w: 'beach', cost: 0 }, { id: 'courtdress', n: 'Court dress', w: 'arena', cost: 0 },
+    { id: 'island', n: 'Island dress', w: 'beach', cost: 80 }, { id: 'gingham', n: 'Gingham dress', w: 'meadow', cost: 120 }, { id: 'overalls', n: 'Garden overalls', w: 'meadow', cost: 120 }, { id: 'utility', n: 'Utility vest', w: 'jungle', cost: 160 },
+    { id: 'flannel', n: 'Flannel and jeans', w: 'forest', cost: 180 }, { id: 'fairy', n: 'Forest fairy', w: 'forest', cost: 200 }, { id: 'puffer', n: 'Puffer jacket', w: 'snow', cost: 220 }, { id: 'skisuit', n: 'Ski suit', w: 'snow', cost: 240 },
+    { id: 'trekker', n: 'Desert trekker', w: 'desert', cost: 220 }, { id: 'mummy', n: 'Mummy wraps', w: 'ruins', cost: 300 }, { id: 'toga', n: 'Champion toga', w: 'ruins', cost: 300 }, { id: 'moto', n: 'Moto jacket', w: 'volcano', cost: 350 },
+    { id: 'firefighter', n: 'Firefighter', w: 'volcano', cost: 350 }, { id: 'windbreaker', n: 'Windbreaker', w: 'city', cost: 350 }, { id: 'basketball', n: 'Basketball kit', w: 'city', cost: 300 }, { id: 'starry', n: 'Starry dress', w: 'space', cost: 400 },
+    { id: 'astronaut', n: 'Astronaut', w: 'space', cost: 450 }, { id: 'ballerina', n: 'Ballerina', w: 'candy', get: ['world', 'candy'] }, { id: 'candystripe', n: 'Candy stripes', w: 'candy', get: ['world', 'candy'] }, { id: 'mermaid', n: 'Mermaid dress', w: 'atlantis', get: ['world', 'atlantis'] },
+    { id: 'wetsuit', n: 'Wetsuit', w: 'atlantis', get: ['world', 'atlantis'] }, { id: 'gown', n: 'Golden gown', w: 'golden', get: ['world', 'golden'] }, { id: 'royal', n: 'Royal suit', w: 'golden', get: ['world', 'golden'] }],
   top: [
     { id: 'tee', n: 'T-shirt', cost: 0 }, { id: 'tank', n: 'Tank top', cost: 0 }, { id: 'polo', n: 'Club polo', cost: 120 }, { id: 'jersey', n: 'Striped jersey', cost: 200 },
     { id: 'hoodie', n: 'Hoodie', cost: 350 }, { id: 'tux', n: 'Tuxedo', cost: 900 }, { id: 'space', n: 'Space suit', get: ['world', 'space'] }, { id: 'gold', n: 'Champion gold', get: ['world', 'arena'] }],
@@ -143,7 +152,7 @@ G.SERVES = [
 ];
 G.serveStyle = id => G.SERVES.find(s => s.id === id) || G.SERVES[0];
 
-G.defaultLook = () => ({ gender: '', skin: '#e3a878', hair: 'pony', hairCol: '#4a2c1a', face: 'smile', top: 'tee', topCol: '#ff5a4f', bottom: 'skirt', botCol: '#ffffff', shoeCol: '#d8f03a', hat: 'none', hatCol: '#ffffff', glasses: 'none', extra: 'none', extraCol: '#ffc531', paddle: 'classic', size: 1 });
+G.defaultLook = () => ({ gender: '', skin: '#e3a878', hair: 'pony', hairCol: '#4a2c1a', face: 'smile', top: 'tee', topCol: '#ff5a4f', bottom: 'skirt', botCol: '#ffffff', outfit: 'none', shoeCol: '#d8f03a', hat: 'none', hatCol: '#ffffff', glasses: 'none', extra: 'none', extraCol: '#ffc531', paddle: 'classic', size: 1 });
 
 // Picking a gender changes the body shape. It also swaps hair and bottoms, but only while they are still the starter ones,
 // so nothing the player chose is lost. Every style stays open to everyone.
