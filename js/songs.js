@@ -1,47 +1,60 @@
 // Every song in the game, and where it plays. The files are in the music folder.
 //
-// To swap a song: put the new MP3 in the music folder and change `f` to its name without .mp3.
+// To swap a song: put the new MP3 in the music folder and change `f` to its name without .mp3 and `n` to its title.
 // Leave out `len` and the whole song plays, then starts again. A song for a dance also needs `bpm`, its speed in beats per minute.
 // (`len` is only for the clips cut to repeat without a gap: the length of the loop in seconds, starting .1 s into the file.)
 // Keep files small, since players download them: 96 kbps is plenty, and match the loudness of the others (about -16 LUFS).
 (() => {
   G.SONGS = {
-    menu: { f: 'menu', len: 80 }, // Funshine
+    menu: { n: 'Funshine', f: 'menu', len: 80 },
     worlds: {
-      beach: { f: 'beach', len: 85.91095 }, // Be Jammin
-      meadow: { f: 'meadow', len: 73.84048 }, // Happy Whistling Ukulele
-      jungle: { f: 'jungle', len: 80 }, // Jungle Mission
-      forest: { f: 'forest', len: 76.8 }, // Still Pickin
-      snow: { f: 'snow', len: 77.40687 }, // And Just Like That
-      desert: { f: 'desert', len: 68.57143 }, // The Desert
-      ruins: { f: 'ruins', len: 80 }, // Desert Conflict
-      volcano: { f: 'volcano', len: 73.84048 }, // Hit n Smash
-      city: { f: 'city', len: 75 }, // Shenzhen Nightlife
-      space: { f: 'space', len: 80 }, // Chronos
-      arena: { f: 'arena', len: 76.78465 }, // Video Game Blockbuster
-      candy: { f: 'candy', len: 76.79694 }, // Wakka Wakka
-      atlantis: { f: 'atlantis', len: 65.45454 }, // Aquatic City Vanished
-      golden: { f: 'golden', len: 80 }, // Celebration
+      beach: { n: 'Be Jammin', f: 'beach', len: 85.91095 },
+      meadow: { n: 'Happy Whistling Ukulele', f: 'meadow', len: 73.84048 },
+      jungle: { n: 'Jungle Mission', f: 'jungle', len: 80 },
+      forest: { n: 'Still Pickin', f: 'forest', len: 76.8 },
+      snow: { n: 'And Just Like That', f: 'snow', len: 77.40687 },
+      desert: { n: 'The Desert', f: 'desert', len: 68.57143 },
+      ruins: { n: 'Desert Conflict', f: 'ruins', len: 80 },
+      volcano: { n: 'Hit n Smash', f: 'volcano', len: 73.84048 },
+      city: { n: 'Shenzhen Nightlife', f: 'city', len: 75 },
+      space: { n: 'Chronos', f: 'space', len: 80 },
+      arena: { n: 'Video Game Blockbuster', f: 'arena', len: 76.78465 },
+      candy: { n: 'Wakka Wakka', f: 'candy', len: 76.79694 },
+      atlantis: { n: 'Aquatic City Vanished', f: 'atlantis', len: 65.45454 },
+      golden: { n: 'Celebration', f: 'golden', len: 80 },
     },
     dances: {
-      hop: { f: 'hop', bpm: 130, len: 29.54073 }, // Going Bananas
-      funk: { f: 'funk', bpm: 112, len: 34.28571 }, // Funkeriffic
-      house: { f: 'house', bpm: 124, len: 30.96773 }, // House H The Builder
-      twist: { f: 'twist', bpm: 150, len: 25.5983 }, // Vintage Party
-      boogie: { f: 'boogie', bpm: 105, len: 36.56968 }, // Downtown Boogie
-      disco: { f: 'disco', bpm: 124, len: 30.96773 }, // Electronic L Discoed
-      silly: { f: 'silly', bpm: 105, len: 36.56968 }, // Silly Boy
-      hiphop: { f: 'hiphop', bpm: 140, len: 27.42857 }, // Hippety Hop
-      rap: { f: 'rap', bpm: 95, len: 40.42317 }, // Rap Light and Heavy
-      club: { f: 'club', bpm: 115, len: 33.39277 }, // House D Reasonably Cool
-      rock: { f: 'rock', bpm: 150, len: 25.6017 }, // Metaltania
-      country: { f: 'country', bpm: 120, len: 24 }, // Lukewarm Banjo
-      robot: { f: 'robot', bpm: 120, len: 32 }, // Electronic Q 80s Incarnate
-      reggaeton: { f: 'reggaeton', bpm: 86.5, len: 44.39179 }, // Sunny Rasta
-      latin: { f: 'latin', bpm: 120, len: 32 }, // Cumbish
-      afro: { f: 'afro', bpm: 107, len: 35.88281 }, // Latinish
-      parade: { f: 'parade', bpm: 120, len: 24.00399 }, // Fanfare X
+      hop: { n: 'Going Bananas', f: 'hop', bpm: 130, len: 29.54073 },
+      funk: { n: 'Funkeriffic', f: 'funk', bpm: 112, len: 34.28571 },
+      house: { n: 'House H The Builder', f: 'house', bpm: 124, len: 30.96773 },
+      twist: { n: 'Vintage Party', f: 'twist', bpm: 150, len: 25.5983 },
+      boogie: { n: 'Downtown Boogie', f: 'boogie', bpm: 105, len: 36.56968 },
+      disco: { n: 'Electronic L Discoed', f: 'disco', bpm: 124, len: 30.96773 },
+      silly: { n: 'Silly Boy', f: 'silly', bpm: 105, len: 36.56968 },
+      hiphop: { n: 'Hippety Hop', f: 'hiphop', bpm: 140, len: 27.42857 },
+      rap: { n: 'Rap Light and Heavy', f: 'rap', bpm: 95, len: 40.42317 },
+      club: { n: 'House D Reasonably Cool', f: 'club', bpm: 115, len: 33.39277 },
+      rock: { n: 'Metaltania', f: 'rock', bpm: 150, len: 25.6017 },
+      country: { n: 'Lukewarm Banjo', f: 'country', bpm: 120, len: 24 },
+      robot: { n: 'Electronic Q 80s Incarnate', f: 'robot', bpm: 120, len: 32 },
+      reggaeton: { n: 'Sunny Rasta', f: 'reggaeton', bpm: 86.5, len: 44.39179 },
+      latin: { n: 'Cumbish', f: 'latin', bpm: 120, len: 32 },
+      afro: { n: 'Latinish', f: 'afro', bpm: 107, len: 35.88281 },
+      parade: { n: 'Fanfare X', f: 'parade', bpm: 120, len: 24.00399 },
     },
+    // Not used anywhere yet. The Music page lists them so they can be picked.
+    spare: [
+      { n: 'Inspiration', f: 'inspiration', len: 80 },
+      { n: 'Gotta Keep On Movin', f: 'keep-on-movin', len: 69.81184 },
+      { n: 'Take the Ride', f: 'take-the-ride', len: 79.33556 },
+      { n: 'Pickled Pink', f: 'pickled-pink', len: 76.8 },
+      { n: 'Groovin', f: 'groovin', len: 80 },
+      { n: 'Limit 70', f: 'limit-70', len: 74.8137 },
+      { n: 'Breaking Bollywood', f: 'breaking-bollywood', len: 68.57143 },
+      { n: 'Be Chillin', f: 'be-chillin', len: 71.62909 },
+      { n: 'Mall Soundtrack', f: 'starcourt-mall', len: 74.56673 },
+      { n: 'Land of Pirates', f: 'land-of-pirates', len: 59.07238 },
+    ],
   };
   // Which song each dance uses.
   const USES = {
@@ -64,5 +77,6 @@
     parade: 'strut',
   }, of = {};
   for (const n in USES) for (const id of USES[n].split(' ')) of[id] = G.SONGS.dances[n];
+  G.songDances = s => G.DANCES.filter(d => of[d.id] === s);
   G.danceSong = id => of[G.danceOf(id).id] || G.SONGS.dances.hop;
 })();

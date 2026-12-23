@@ -60,6 +60,9 @@
   };
   // The song for a place: a world, 'menu', or nothing. Asking again for the song that is playing changes nothing.
   G.music = w => { want = w ? w === 'menu' ? G.SONGS.menu : G.SONGS.worlds[w.id] || G.SONGS.menu : null; if (ctx) play(); };
+  // The Music page plays any song by itself. G.music puts the usual one back. Fails if the song can't load.
+  G.trySong = s => { want = s; if (!ctx || !s) { if (ctx) play(); return Promise.resolve(); } const p = load(s); play(); return p; };
+  G.songNow = () => want;
   // The song behind a dance. Call it every frame while someone dances: the other song goes quiet, and comes back when the calls stop.
   G.groove = id => {
     if (!on()) return; const s = G.danceSong(id); if (gr?.s === s) { gr.seen = performance.now(); return; } if (gr) endGroove(gr);
