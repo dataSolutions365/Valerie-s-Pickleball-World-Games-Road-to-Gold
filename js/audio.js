@@ -45,10 +45,19 @@
   G.groove = id => {
     if (!ctx) return; if (gr?.id === id) { gr.seen = performance.now(); return; } if (gr) clearInterval(gr.timer); clearInterval(songTimer);
     const r = G.rng(G.hash('groove' + id)), beat = 60 / G.danceOf(id).bpm / 2, hz = n => 440 * 2 ** ((n - 69) / 12), root = 40 + (KEYS[id] ?? Math.floor(r() * 9)), S = [0, 3, 5, 7, 10, 12, 15], bass = Array.from({ length: 8 }, (_, i) => i % 4 === 0 ? 0 : r() < .55 ? G.pick([0, 0, 3, 7, 10], r) : null), riff = Array.from({ length: 16 }, (_, i) => r() < (i % 2 ? .35 : .5) ? G.pick(S, r) : null), swing = beat * (r() < .4 ? .18 : 0), out = music;
+    // Some dances come with a band of their own: kit(step, time, chord) plays one step, with `div` steps to a beat.
+    const kick = (t, v = .95) => { tone(150, t, .16, 'sine', v, 45, out); noise(t, .02, 1200, .2, .7, out); }, snare = (t, v = .5) => { noise(t, .13, 1700, v, .8, out); noise(t + .012, .09, 2400, v * .6, .8, out); }, hat = (t, v) => noise(t, .03, 8000, v, 1, out), at = (s, ...l) => l.includes(s);
+    const KITS = {
+      rock: { div: 2, key: 28, ch: [0, 0, 3, 5], step(s, t, k, d) { if (at(s, 0, 3, 4, 8, 11, 12)) kick(t); if (s % 4 === 2) snare(t, .75); hat(t, .16); const long = s % 8 === 6 || s % 8 === 0, n = k + (s % 16 === 14 ? 2 : 0); for (const [i, v] of [[12, .13], [19, .1], [24, .06]]) { tone(hz(n + i), t, d * (long ? 1.5 : .6), 'sawtooth', v, 0, out); tone(hz(n + i) * 1.006, t, d * (long ? 1.5 : .6), 'square', v * .5, 0, out); } tone(hz(n), t, d * .9, 'sawtooth', .3, 0, out); } },
+      country: { div: 2, key: 43, ch: [0, 5, 7, 0], step(s, t, k, d) { if (s % 4 === 0) { kick(t, .6); tone(hz(k - 12 + (s % 8 ? 7 : 0)), t, d * 1.5, 'triangle', .7, 0, out); } if (s % 4 === 2) { snare(t, .28); for (const n of [12, 16, 19]) tone(hz(k + n), t, .11, 'triangle', .13, 0, out); } noise(t, .025, 5200, s % 2 ? .07 : .13, 1, out); const m = [24, null, 28, 31, 33, 31, 28, null, 26, 28, 26, 24, 21, null, 24, null][s]; if (m !== null) tone(hz(k + m), t, d * .95, 'sawtooth', .055, 0, out); } },
+      dembow: { div: 4, key: 33, ch: [0, -4, 3, -2], step(s, t, k, d) { if (s % 4 === 0) kick(t); if (at(s, 3, 6, 11, 14)) snare(t, at(s, 6, 14) ? .6 : .42); if (s % 2 === 0) hat(t, .08); if (at(s, 0, 3, 6, 8, 11, 14)) tone(hz(k), t, d * 1.8, 'sine', .55, 0, out); const m = [24, null, null, 27, null, null, 31, null, 29, null, null, 27, null, null, 24, null][s]; if (m !== null) tone(hz(k + m), t, d * 1.6, 'triangle', .22, 0, out); } },
+      fiesta: { div: 4, key: 33, ch: [0, 0, -4, -2], step(s, t, k, d) { if (s % 4 === 0) kick(t); if (s % 8 === 4) snare(t, .5); if (s % 4 === 2) hat(t, .24); if (s % 4 === 2) tone(hz(k), t, d * 1.7, 'sawtooth', .22, 0, out); if (at(s, 0, 3, 6, 10, 12)) for (const n of [24, 27, 31]) tone(hz(k + n), t, d * .9, 'sawtooth', .06, 0, out); if (at(s, 7, 13, 15)) tone(1100, t, .05, 'triangle', .16, 800, out); } },
+    }, kit = KITS[G.danceOf(id).kit], sb = kit && 60 / G.danceOf(id).bpm / kit.div;
     const g = gr = { id, seen: performance.now(), timer: 0 }; let step = 0, next = ctx.currentTime + .03;
     g.timer = setInterval(() => {
       if (performance.now() - g.seen > 350) { clearInterval(g.timer); if (gr === g) { gr = null; play(); } return; }
       if (G.S.set.music <= 0) return; if (next < ctx.currentTime) next = ctx.currentTime + .03;
+      if (kit) { while (next < ctx.currentTime + .2) { kit.step(step % 16, next, kit.key + kit.ch[Math.floor(step / 16) % 4], sb); step++; next += sb; } return; }
       while (next < ctx.currentTime + .2) {
         const s = step % 16, t = next + (step % 2 ? swing : 0), bar = Math.floor(step / 16) % 4 === 3 ? 5 : 0;
         if (s % 4 === 0 || s === 10) { tone(150, t, .16, 'sine', .95, 45, out); noise(t, .02, 1200, .2, .7, out); } if (s % 4 === 2) { noise(t, .13, 1700, .5, .8, out); noise(t + .012, .09, 2400, .3, .8, out); }

@@ -15,7 +15,11 @@
     { id: 'fly', n: 'Take flight', d: 'Crank it up, then lean out and fly.', cost: 200, bpm: 138 },
     { id: 'lean', n: 'Smooth lean', d: 'Hip-hop swagger: rock to the side and slick back your hair.', cost: 150, bpm: 96 },
     { id: 'run', n: 'Running man', d: 'Run hard and go nowhere.', cost: 150, bpm: 118 },
+    { id: 'bang', n: 'Headbanger', d: 'Hard rock: feet wide, fists up, hair flying.', cost: 150, bpm: 144, kit: 'rock' },
+    { id: 'two', n: 'Country two-step', d: 'Quick, quick, slow, slow, then tap your heels and tip your hat.', cost: 150, bpm: 132, kit: 'country' },
     { id: 'robot', n: 'Robot', d: 'Stiff arms and sharp turns.', cost: 150, bpm: 108 },
+    { id: 'dembow', n: 'Dembow bounce', d: 'Reggaeton style: low knees, loose shoulders and rolling hands.', cost: 200, bpm: 94, kit: 'dembow' },
+    { id: 'fiesta', n: 'Party starter', d: 'Latin party style: step, spin and get every hand in the air.', cost: 200, bpm: 126, kit: 'fiesta' },
     { id: 'afro', n: 'Afro bounce', d: 'Afrobeats style: low, loose and kicking.', cost: 200, bpm: 112 },
     { id: 'piano', n: 'Piano slide', d: 'Amapiano style: quick feet and easy shoulders.', cost: 200, bpm: 113 },
     { id: 'strut', n: 'Marching strut', d: 'High knees and a sharp arm, like a parade leader.', cost: 200, bpm: 126 },
@@ -97,6 +101,27 @@
       for (const [q, k] of [['L', -1], ['R', 1]]) { p['a' + q] = p['a' + q].map((v, i) => mix(v, [-2.5, 0, k * (.42 + .14 * g)][i], out)); p['e' + q] = p['e' + q].map(v => mix(v, 0, out)); } p.torso[2] = s * .14 * sin(PI * b / 2) * out; p.yaw = s * 1.05 * out; p.reach = 1 + .22 * out; p.head[0] = -.2 * out;
     },
     run(b, p) { const s = runStep(p, b), q = sin(PI * (b % 1)); p.torso[0] = .16; arms(p, -.5, .2, -1.45); p.aL[0] += s * .8 * q; p.aR[0] -= s * .8 * q; p.torso[1] = s * .16 * q; p.y = .03 * q; },
+    bang(b, p) { // the head snaps down on every beat; four beats low, four with a fist in the air
+      const t = b % 16, f = b % 1, dn = f < .35 ? ss(0, .35, f) : 1 - ss(.35, 1, f), up = ss(8, 8.5, t) * (1 - ss(15.4, 16, t)), sw = sin(PI * b / 2); bend(p, .3 + .14 * dn, .32); p.lL[0] += .2; p.lR[0] -= .2; p.torso[0] = .12 + .42 * dn; p.head[0] = .1 + .75 * dn; p.torso[1] = .16 * sw; p.head[2] = .2 * sw * (1 - up);
+      arms(p, -.55 - .35 * dn, .45, -1.5 + .3 * dn); const lo = p.aR, le = p.eR, a = [0, 0, 2.65 - .25 * dn], e = [0, 0, .35 * dn]; p.aR = lo.map((v, i) => mix(v, a[i], up)); p.eR = le.map((v, i) => mix(v, e[i], up)); p.torso[0] -= .14 * up;
+    },
+    two(b, p) { // quick, quick, slow, slow to one side and back, thumbs in the belt, then heels and a tip of the hat
+      const t = b % 16, k = Math.floor(t / 6), f = t % 6, s = k ? -1 : 1, hip = q => { p['a' + q] = [.05, 0, q === 'L' ? -.62 : .62]; p['e' + q] = [-.75, 0, q === 'L' ? 1.15 : -1.15]; }; hip('L'); hip('R');
+      if (t < 12) { // steps land at 0, 1, 2 and 4
+        const i = f < 1 ? 0 : f < 2 ? 1 : f < 4 ? 2 : 3, len = i < 2 ? 1 : 2, u = (f - [0, 1, 2, 4][i]) / len, g = ss(0, .75, u), sw = sin(PI * Math.min(1, u / .8)), A = (i % 2 === 0) === (s > 0) ? 'R' : 'L', at = (i + g) / 4; p.x = s * mix(-.42, .42, at); p.yaw = s * .55;
+        p['l' + A][0] -= .5 * sw; p['k' + A][0] += .55 * sw; p['l' + A][2] += (A === 'R' ? 1 : -1) * .14 * sw; bend(p, .1 + .1 * (1 - sw)); p.torso[2] = -s * .07 * cos(PI * f / 3); p.torso[1] = s * .1 * sw; p.head[1] = -s * .35; p.y = .025 * sw;
+      } else { const q = t - 12, A = Math.floor(q) % 2 ? 'L' : 'R', u = sin(PI * (q % 1)), tip = ss(1.8, 2.3, q) * (1 - ss(3.6, 4, q)); p.x = -.42; if (q < 2) { p['l' + A][0] -= .7 * u; p['l' + A][2] += (A === 'R' ? 1 : -1) * .12 * u; } bend(p, .08); p.aL = p.aL.map((v, i) => mix(v, [-2.5, 0, .3][i], tip)); p.eL = p.eL.map((v, i) => mix(v, [0, 0, 0][i], tip)); p.reach = 1 + .36 * tip; p.head[0] = .32 * tip; p.torso[0] = .14 * tip; }
+    },
+    dembow(b, p) { // stays low and bounces twice a beat, shoulders rolling, side to side; the second half rolls the hands
+      const t = b % 16, d = sin(2 * PI * b), w = sin(PI * b), h = sin(PI * b / 2), roll = ss(8, 8.6, t) * (1 - ss(15.4, 16, t)); bend(p, .46 + .09 * d, .22); p.x = .22 * sin(PI * b / 4); p.hip[2] = .1 * w; p.hip[1] = .16 * w; p.torso[2] = -.17 * w; p.torso[1] = .26 * h; p.torso[0] = .2 + .07 * d; p.lL[2] -= .1 * Math.max(0, w); p.lR[2] += .1 * Math.max(0, -w);
+      const a = 2 * PI * b; arms(p, -.7 + .3 * d, .55, -1.1); p.aL[0] += .4 * w; p.aR[0] -= .4 * w; const L = [-1.05 + .28 * sin(a), 0, .18], R = [-1.05 - .28 * sin(a), 0, -.18], el = -1.15 + .3 * cos(a), er = -1.15 - .3 * cos(a); p.aL = p.aL.map((v, i) => mix(v, L[i], roll)); p.aR = p.aR.map((v, i) => mix(v, R[i], roll)); p.eL = [mix(p.eL[0], el, roll), 0, .35 * roll]; p.eR = [mix(p.eR[0], er, roll), 0, -.35 * roll]; p.head[2] = .12 * w; p.head[0] = .06 * d;
+    },
+    fiesta(b, p) { // step and touch with a hand circling up high, a full spin, then both hands pump the air
+      const t = b % 16, w = sin(PI * b / 2), f = b % 1, c = 2 * PI * b / 2, h = abs(sin(PI * b)); bend(p, .16 + .12 * (1 - h), .08); p.hip[2] = .1 * w; p.torso[2] = -.1 * w; p.reach = 1.2;
+      if (t < 8) { p.x = .3 * -cos(PI * b / 2); const o = Math.floor(b / 2) % 2 ? 'R' : 'L'; p['l' + o][2] += (o === 'R' ? 1 : -1) * .3 * h; const A = t < 4 ? 'R' : 'L', s = t < 4 ? 1 : -1; hipHand(p, t < 4 ? 'L' : 'R'); p['a' + A] = [.22 * cos(c), 0, s * (2.55 + .22 * sin(c))]; p['e' + A] = [-.2 * sin(c), 0, s * .25 * cos(c)]; }
+      else if (t < 10) { const u = ss(8, 9.8, t); p.yaw = 2 * PI * u; p.x = -.3 * cos(PI * 4) * (1 - u); arms(p, 0, mix(1, 2.4, u), -.2); p.lL[0] -= .3 * h; p.kL[0] += .5 * h; }
+      else { const u = f < .4 ? ss(0, .4, f) : 1 - ss(.4, 1, f); arms(p, .15, mix(2.05, 2.75, u), 0, mix(.95, .05, u)); p.y = .11 * h; p.torso[1] = .2 * w; p.head[0] = -.15 * u; }
+    },
     robot(b, p) {
       const i = Math.floor(b) % 8, a = ROBOT[(i + 7) % 8], c = ROBOT[i], k = ss(0, .22, b % 1), q = a.map((v, n) => mix(v, c[n], k)), tick = .03 * sin(b * PI * 8) * (1 - ss(.22, .5, b % 1)); // snaps into each pose, with a tiny shake
       p.aL = [q[0], 0, -abs(q[1])]; p.eL = [q[2], 0, 0]; p.aR = [q[3], 0, abs(q[4])]; p.eR = [i === 2 || i === 3 ? -q[2] : q[2] * .5, 0, 0]; if (abs(q[1]) > .9) { p.eL = [q[2], 0, 0]; p.eR = [-q[2], 0, 0]; p.aL[0] = p.aR[0] = 0; }
