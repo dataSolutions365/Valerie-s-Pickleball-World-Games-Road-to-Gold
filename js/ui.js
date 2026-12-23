@@ -191,7 +191,7 @@
 
   ui.show = (id, p = {}) => {
     const s = SC[id]; ui.at = id; G.play.leave(); $('#hud').hidden = true; ui.panelOpen = id !== 'menu'; if (s.bgf) s.bgf(p); else menuScene(s.bg ? s.bg(p) : lastWorld()); G.stage.cur.showPad = false; G.stage.cur.showDance = '';
-    root.innerHTML = `<section class="shell ${s.home ? 'home' : ''} ${s.wide ? 'wide' : ''}">${s.html(p)}</section>`; const el = root.firstChild; $$('[data-go]', el).forEach(b => b.onclick = () => ui.show(b.dataset.go)); ui.rulesWire(el); s.on?.(el, p); if (!p.first) ui.coach(); G.music(G.world(G.stage.cur.wid));
+    root.innerHTML = `<section class="shell ${s.home ? 'home' : ''} ${s.wide ? 'wide' : ''}">${s.html(p)}</section>`; const el = root.firstChild; $$('[data-go]', el).forEach(b => b.onclick = () => ui.show(b.dataset.go)); ui.rulesWire(el); s.on?.(el, p); if (!p.first) ui.coach(); G.music('menu');
   };
   addEventListener('click', e => { if (e.target.closest('#ui button')) G.sfx('click'); }, true);
 

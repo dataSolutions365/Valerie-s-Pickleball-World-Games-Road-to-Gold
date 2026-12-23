@@ -1,35 +1,35 @@
-// Victory dances: the list, and how each one moves. All animated for this game, with a beat made on the fly in audio.js.
+// Victory dances: the list, and how each one moves. All animated for this game, to the songs in songs.js.
 (() => {
-  // cost in coins (0 is free for everyone), bpm: speed of the beat, pad: keeps the paddle in hand.
+  // cost in coins (0 is free for everyone), pad: keeps the paddle in hand.
   const D = [
-    { id: 'hop', n: 'Happy hop', d: 'Arms up and jump for joy.', cost: 0, bpm: 132 },
-    { id: 'side', n: 'Side step', d: 'Step, together, clap.', cost: 0, bpm: 116 },
-    { id: 'pump', n: 'Fist pump', d: 'Punch the sky, one arm at a time.', cost: 0, bpm: 126 },
-    { id: 'twist', n: 'The twist', d: 'Swivel your hips and get low.', cost: 0, bpm: 150 },
-    { id: 'shoulder', n: 'Shoulder bounce', d: 'Drop your shoulders to the beat.', cost: 80, bpm: 104 },
-    { id: 'bus', n: 'Bus stop', d: 'The 70s line dance: grapevines, struts and a chicken flap.', cost: 100, bpm: 134 },
-    { id: 'disco', n: 'Disco point', d: 'Point up, point down, hand on your hip.', cost: 100, bpm: 120 },
-    { id: 'stink', n: 'Something stinks', d: 'Hold your nose and wave the smell away.', cost: 80, bpm: 104 },
-    { id: 'swing', n: 'Hop and swing', d: 'Shoot style: hop on one foot, swing the other leg, wave an arm.', cost: 150, bpm: 132 },
-    { id: 'sway', n: 'High hand sway', d: 'Nae Nae style: one hand up, get low and rock.', cost: 150, bpm: 100 },
-    { id: 'fly', n: 'Take flight', d: 'Crank it up, then lean out and fly.', cost: 200, bpm: 138 },
-    { id: 'lean', n: 'Smooth lean', d: 'Hip-hop swagger: rock to the side and slick back your hair.', cost: 150, bpm: 96 },
-    { id: 'run', n: 'Running man', d: 'Run hard and go nowhere.', cost: 150, bpm: 118 },
-    { id: 'bang', n: 'Headbanger', d: 'Hard rock: feet wide, fists up, hair flying.', cost: 150, bpm: 144, kit: 'rock' },
-    { id: 'two', n: 'Country two-step', d: 'Quick, quick, slow, slow, then tap your heels and tip your hat.', cost: 150, bpm: 132, kit: 'country' },
-    { id: 'robot', n: 'Robot', d: 'Stiff arms and sharp turns.', cost: 150, bpm: 108 },
-    { id: 'dembow', n: 'Dembow bounce', d: 'Reggaeton style: low knees, loose shoulders and rolling hands.', cost: 200, bpm: 94, kit: 'dembow' },
-    { id: 'fiesta', n: 'Party starter', d: 'Latin party style: step, spin and get every hand in the air.', cost: 200, bpm: 126, kit: 'fiesta' },
-    { id: 'afro', n: 'Afro bounce', d: 'Afrobeats style: low, loose and kicking.', cost: 200, bpm: 112 },
-    { id: 'piano', n: 'Piano slide', d: 'Amapiano style: quick feet and easy shoulders.', cost: 200, bpm: 113 },
-    { id: 'strut', n: 'Marching strut', d: 'High knees and a sharp arm, like a parade leader.', cost: 200, bpm: 126 },
-    { id: 'skip', n: 'End zone skip', d: 'Griddy style: skip on your heels, swing your arms, show off.', cost: 200, bpm: 136 },
-    { id: 'shuffle', n: 'Club shuffle', d: 'Glide side to side, then run on the spot.', cost: 250, bpm: 128 },
-    { id: 'glide', n: 'Moon glide', d: 'Slide backward as if the floor were ice.', cost: 250, bpm: 112 },
-    { id: 'guitar', n: 'Paddle guitar', d: 'Your paddle is the guitar. Rock out.', cost: 250, bpm: 138, pad: 1 },
-    { id: 'cart', n: 'Cartwheels', d: 'One way, then back again.', cost: 300, bpm: 116 },
-    { id: 'flip', n: 'Backflip', d: 'Tuck, flip and stick the landing.', cost: 400, bpm: 116 },
-    { id: 'break', n: 'Breakdance', d: 'Footwork, a back spin and a freeze.', cost: 500, bpm: 108 },
+    { id: 'hop', n: 'Happy hop', d: 'Arms up and jump for joy.', cost: 0 },
+    { id: 'side', n: 'Side step', d: 'Step, together, clap.', cost: 0 },
+    { id: 'pump', n: 'Fist pump', d: 'Punch the sky, one arm at a time.', cost: 0 },
+    { id: 'twist', n: 'The twist', d: 'Swivel your hips and get low.', cost: 0 },
+    { id: 'shoulder', n: 'Shoulder bounce', d: 'Drop your shoulders to the beat.', cost: 80 },
+    { id: 'bus', n: 'Bus stop', d: 'The 70s line dance: grapevines, struts and a chicken flap.', cost: 100 },
+    { id: 'disco', n: 'Disco point', d: 'Point up, point down, hand on your hip.', cost: 100 },
+    { id: 'stink', n: 'Something stinks', d: 'Hold your nose and wave the smell away.', cost: 80 },
+    { id: 'swing', n: 'Hop and swing', d: 'Shoot style: hop on one foot, swing the other leg, wave an arm.', cost: 150 },
+    { id: 'sway', n: 'High hand sway', d: 'Nae Nae style: one hand up, get low and rock.', cost: 150 },
+    { id: 'fly', n: 'Take flight', d: 'Crank it up, then lean out and fly.', cost: 200 },
+    { id: 'lean', n: 'Smooth lean', d: 'Hip-hop swagger: rock to the side and slick back your hair.', cost: 150 },
+    { id: 'run', n: 'Running man', d: 'Run hard and go nowhere.', cost: 150 },
+    { id: 'bang', n: 'Headbanger', d: 'Hard rock: feet wide, fists up, hair flying.', cost: 150 },
+    { id: 'two', n: 'Country two-step', d: 'Quick, quick, slow, slow, then tap your heels and tip your hat.', cost: 150 },
+    { id: 'robot', n: 'Robot', d: 'Stiff arms and sharp turns.', cost: 150 },
+    { id: 'dembow', n: 'Dembow bounce', d: 'Reggaeton style: low knees, loose shoulders and rolling hands.', cost: 200 },
+    { id: 'fiesta', n: 'Party starter', d: 'Latin party style: step, spin and get every hand in the air.', cost: 200 },
+    { id: 'afro', n: 'Afro bounce', d: 'Afrobeats style: low, loose and kicking.', cost: 200 },
+    { id: 'piano', n: 'Piano slide', d: 'Amapiano style: quick feet and easy shoulders.', cost: 200 },
+    { id: 'strut', n: 'Marching strut', d: 'High knees and a sharp arm, like a parade leader.', cost: 200 },
+    { id: 'skip', n: 'End zone skip', d: 'Griddy style: skip on your heels, swing your arms, show off.', cost: 200 },
+    { id: 'shuffle', n: 'Club shuffle', d: 'Glide side to side, then run on the spot.', cost: 250 },
+    { id: 'glide', n: 'Moon glide', d: 'Slide backward as if the floor were ice.', cost: 250 },
+    { id: 'guitar', n: 'Paddle guitar', d: 'Your paddle is the guitar. Rock out.', cost: 250, pad: 1 },
+    { id: 'cart', n: 'Cartwheels', d: 'One way, then back again.', cost: 300 },
+    { id: 'flip', n: 'Backflip', d: 'Tuck, flip and stick the landing.', cost: 400 },
+    { id: 'break', n: 'Breakdance', d: 'Footwork, a back spin and a freeze.', cost: 500 },
   ];
   G.DANCES = G.ITEMS.dance = D; G.danceOf = id => D.find(d => d.id === id) || D[0];
   G.look0 = G.defaultLook; G.defaultLook = () => ({ ...G.look0(), dance: 'hop' });
@@ -166,7 +166,7 @@
   const pose = () => ({ aL: [0, 0, -.2], aR: [0, 0, .2], eL: [-.2, 0, 0], eR: [-.2, 0, 0], lL: [0, 0, 0], lR: [0, 0, 0], kL: [0, 0, 0], kR: [0, 0, 0], torso: [0, 0, 0], hip: [0, 0, 0], head: [0, 0, 0], x: 0, y: 0, z: 0, yaw: 0, rx: 0, rz: 0, hy: 0, reach: 1, back: .2 }), THIGH = .27, SHIN = .345, v = new THREE.Vector3();
   // Moves a player one frame through their dance. st.beat counts the beats, st.near keeps them on a small spot such as a podium.
   G.danceStep = (P, st, dt, form) => {
-    const d = G.danceOf(st.dance); if (st.danced !== d.id) { st.danced = d.id; st.beat = 0; st.on = 0; } st.beat += dt * d.bpm / 60; st.on = Math.min(1, st.on + dt * 5);
+    const d = G.danceOf(st.dance); if (st.danced !== d.id) { st.danced = d.id; st.beat = 0; st.on = 0; } st.beat += dt * G.danceSong(d.id).bpm / 60; const heard = G.songBeat?.(d.id); if (heard != null) st.beat += ((heard - st.beat + 1000.5) % 1 - .5) * Math.min(1, dt * 5); st.on = Math.min(1, st.on + dt * 5);
     const p = pose(); p.back = .19 * form.back(.2) + .05; MOVE[d.id](st.beat, p); const e = 1 - Math.exp(-dt * 24), to = (o, r) => { o.rotation.x += (r[0] - o.rotation.x) * e; o.rotation.y += (r[1] - o.rotation.y) * e; o.rotation.z += (r[2] - o.rotation.z) * e; };
     for (const [k, s] of [['aL', -1], ['aR', 1]]) { const z = p[k][2] * s; if (z < 1.4) p[k][2] += s * P.spread * (z < .3 ? 1 : .5); to(P[k], p[k]); P[k].scale.y = p.reach; } for (const k of ['eL', 'eR', 'lL', 'lR', 'kL', 'kR', 'torso']) to(P[k], p[k]); to(P.hips, p.hip); p.head[0] -= p.torso[0] * .7; to(P.head, p.head);
     // The lower foot stays on the ground however far the knees bend.

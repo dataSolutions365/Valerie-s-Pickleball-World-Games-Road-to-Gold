@@ -71,6 +71,7 @@ This plays computer-only games through the real rules engine in every world and 
 | `js/data.js` | Worlds, opponents, items, paddles, power-ups, cups, achievements |
 | `js/sim.js` | Pickleball rules, ball physics, computer players, hazards. `G.SOLID` says how solid each hazard is: the ball bounces off it, and players trip on it or are blocked. No drawing code |
 | `js/dances.js` | Victory dances: the list and how each one moves |
+| `js/songs.js`, `js/audio.js` | The list of songs and where each one plays, then the music player and sound effects |
 | `js/trophies.js` | Trophy groups and the badges for special wins |
 | `js/ranks.js` | Ranks, veteran badge and the paddle designer's patterns and insignia |
 | `js/match.js`, `js/course.js`, `js/explore.js`, `js/scenes.js` | The 3D match, obstacle course, adventure, menu and ceremony views |
@@ -79,6 +80,7 @@ This plays computer-only games through the real rules engine in every world and 
 | `js/save.js`, `js/net.js`, `js/training.js` | Saved progress, everything that uses Firebase, and training, error notes and admin |
 | `js/play.js`, `js/ui.js` | Game flow, rewards and screens |
 | `models/` | 3D models from Hyper3D, cut down to 8,000 triangles and one 1024 px picture each: trophy (ceremonies), statue (Ember Isle), rover (Lunar Orbit). Loaded only where they appear |
+| `music/` | Songs, each downloaded only when it is needed. To swap one, add the MP3 here and change its line in `js/songs.js` |
 | `art/` | Title picture, the picture shown when the link is shared, and one picture per world in `art/worlds/` |
 | `lib/`, `fonts/` | three.js, Firebase and fonts, stored here so nothing loads from other sites |
 
@@ -103,3 +105,5 @@ For an app store, the same files can be wrapped with a tool such as [Capacitor](
 ## Credits
 
 Built with [three.js](https://threejs.org) (MIT) and the [Firebase JavaScript SDK](https://github.com/firebase/firebase-js-sdk) (Apache 2.0). Fonts are Lilita One and Figtree (SIL Open Font License).
+
+Music: "Gold at High Tide" (menus) and "Saltwater Victory Lap" (Sunny Shores) were supplied by the game's owner. All other songs come from [FreePD](https://github.com/0lhi/FreePD), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so they are free to use in a sold game without credit. They were cut into loops for this game: And Just Like That, Aquatic City Vanished, Celebration, Chronos, Cumbish, Desert Conflict, Downtown Boogie, Electronic L Discoed, Electronic Q 80s Incarnate, Fanfare X, Funkeriffic, Going Bananas, Happy Whistling Ukulele, Hippety Hop, Hit n Smash, House D Reasonably Cool, House H The Builder, Jungle Mission, Latinish, Lukewarm Banjo, Metaltania, Rap Light and Heavy, Shenzhen Nightlife, Silly Boy, Still Pickin, Sunny Rasta, The Desert, Video Game Blockbuster, Vintage Party, Wakka Wakka.
