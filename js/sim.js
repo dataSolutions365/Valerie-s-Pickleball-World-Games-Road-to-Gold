@@ -139,12 +139,15 @@
       const up = b.hits >= 3; // after the third shot, good teams move to the kitchen line
       for (const p of this.players) { const s = this.sgn(p.team), adv = p.ctl !== 'ai' || p.skill > .22 || this.doubles; let z = HL - .2, x = this.doubles ? p.side === 0 ? s * 1.45 : -s * 1.45 : b.last === p.team ? clamp((L ? L.x : 0) * .25, -.8, .8) : 0; if (up && adv && (this.doubles || b.kind === 'dink' || Math.abs(b.z) < 3.6)) z = K + .4; if (b.hits === 1 && p.team !== b.last && this.doubles && p.side !== this.server.side) z = K + .4; p.home = { x, z: s * z }; }
     }
+    // In doubles each partner looks after their own half, and only the receiver returns a serve. A ball just over the middle goes to whoever gets there
+    // more easily, and a partner covers the other half when its owner is too late.
     planFor(p) {
-      const spd = p.spd * this.env.speed, s = this.sgn(p.team), b = this.ball, react = p.ctl === 'ai' ? .34 - p.skill * .28 : .06; let best = null;
+      if (this.doubles && this.ball.hits === 1 && p.side !== this.server.side) return null;
+      const half = this.doubles ? this.sgn(p.team) * (p.side === 0 ? 1 : -1) : 0, spd = p.spd * this.env.speed, s = this.sgn(p.team), b = this.ball, react = p.ctl === 'ai' ? .34 - p.skill * .28 : .06; let best = null;
       for (const q of this.path) {
         if (Math.sign(q.z) !== s || q.b > 1 || q.y < .22 || q.y > 2.15 || Math.abs(q.z) > HL + 4) continue; const volley = q.b === 0; if (volley && b.hits < 3) continue;
         let pz = q.z + s * .18; if (volley && Math.abs(pz) < K + .15) { if (Math.abs(q.z) < K - .8) continue; pz = s * (K + .15); }
-        const off = (q.x > p.x ? -1 : 1) * .45, px = q.x + off, need = Math.max(0, Math.hypot(px - p.x, pz - p.z) - .35) / spd + react, late = need - q.t, cost = q.t * .5 + Math.abs(q.y - .95) * .45 + (late > 0 ? 4 + late * 6 : 0) + (volley && p.skill < .3 ? .4 : 0);
+        const off = (q.x > p.x ? -1 : 1) * .45, px = q.x + off, need = Math.max(0, Math.hypot(px - p.x, pz - p.z) - .35) / spd + react, late = need - q.t, cost = q.t * .5 + Math.abs(q.y - .95) * .45 + (late > 0 ? 4 + late * 6 : 0) + (volley && p.skill < .3 ? .4 : 0) + (half ? Math.min(2, Math.max(0, -q.x * half) * 1.2) + need * .15 : 0);
         if (!best || cost < best.cost) best = { cost, x: px, z: pz, t: this.t + q.t, y: q.y, rush: clamp(1 + late * 1.6, 0, 1), volley };
       }
       return best;

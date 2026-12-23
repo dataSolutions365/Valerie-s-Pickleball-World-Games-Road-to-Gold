@@ -89,3 +89,15 @@ test('holding a side sends the ball there, and never pulls the player off the ba
     const near = (a, x) => a.filter(v => Math.abs(v - x) < 1).length / a.length; for (const k of [-1, 0, 1]) { assert(got[k].length > 20, 'hits'); assert(near(got[k], k * 2) > .9, `${assist} ${k} ${near(got[k], k * 2)}`); } const hits = got[-1].length + got[0].length + got[1].length; assert(miss < hits * .2, `${assist} lost ${miss} of ${hits}`);
   }
 });
+test('doubles: a computer partner plays the balls on their own side', () => {
+  let theirs = 0, hit = 0;
+  for (let g = 0; g < 12; g++) {
+    const m = new G.Match({ world: G.WORLDS[g % 5], players: [{ ...ai(0, .5), ctl: 'me' }, ai(0, .5), ai(1, .4), ai(1, .4)], to: 7, scoring: 'rally', wx: G.WORLDS[g % 5].wx[0] }), [me, pa] = m.players; me.assist = true; let due = false;
+    while (!m.over && m.t < 1500) {
+      if (m.state === 'serve' && m.server === me) { if (!m.meter) m.press(me, 'drive'); else if (m.meter.v > .62 && m.meter.d > 0) m.release(me); }
+      if (m.state === 'rally' && me.plan && !me.plan.leave && me.plan.t - m.t < .15 && me.armed <= 0) m.press(me, 'drive'); m.step(1 / 120);
+      for (const e of m.events) if (e.e === 'hit') { if (e.p === pa && due) hit++; const L = m.landing; due = e.p.team === 1 && !!L && m.inCourt(L.x, L.z) && L.x * me.home.x < 0 && Math.abs(L.x) > .4; if (due) theirs++; } m.events.length = 0;
+    }
+  }
+  assert(theirs > 60 && hit / theirs > .7, hit + ' of ' + theirs);
+});
