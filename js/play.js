@@ -19,7 +19,7 @@
   const wonToday = () => { const n = G.period('d').wins; return { when: 'd', k: 'wins', v: n, t: n + (n === 1 ? ' match' : ' matches') + ' won today' }; };
   function commit(m, win, o) {
     G.did(win ? 'win' : 'play', o.world.id); const was = S.stats.longRally || 0; G.hs = [];
-    const s = m.stats; for (const k of ['aces', 'perfects', 'dinks', 'smashes', 'lobs', 'powers', 'points', 'slams', 'dives', 'tricks']) if (s[k]) G.bump(k, s[k]); G.bump('longRally', s.longRally, 'max'); G.bump('played'); if (win) { G.bump('wins'); if (o.doubles) G.bump('doublesWins'); if (m.score[1] === 0 && m.to >= 5) G.bump('flawless'); }
+    const s = m.stats; for (const k of ['aces', 'perfects', 'dinks', 'smashes', 'lobs', 'powers', 'points', 'slams', 'dives', 'tricks', 'left', 'right']) if (s[k]) G.bump(k, s[k]); G.bump('longRally', s.longRally, 'max'); G.bump('played'); if (win) { G.bump('wins'); if (o.doubles) G.bump('doublesWins'); if (m.score[1] === 0 && m.to >= 5) G.bump('flawless'); }
     G.train.hit('match'); if (!S.set.assist) G.train.hit('steer'); G.train.stats();
     if (s.longRally > was && s.longRally >= 5) G.hs.push({ when: 'all', k: 'rally', v: s.longRally, best: true, t: 'Longest rally: ' + s.longRally + ' shots' }); else if (win) G.hs.push(wonToday());
   }

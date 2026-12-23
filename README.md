@@ -29,14 +29,16 @@ Matches use one of two sets of rules, picked on the career, tournament, multipla
 | Action | Keyboard | Phone |
 | --- | --- | --- |
 | Move | W A S D or arrow keys | Drag on the left side |
-| Drive, serve, or jump | J or Space | Main button |
+| Swing, serve, or jump | J or Space | Main button |
 | Dink, or talk | K | Second button |
 | Lob | L | Third button |
 | Jump, dive, trick shot or fire slam | I or Q | Jump button |
 | Use power-up | E | Power-up button |
 | Pause | Esc or P | Pause button |
 
-Before you serve, press Lob to switch between the serve styles you have unlocked. To serve, hold the drive button and let go while the marker is in the green. With two players on one keyboard, player one uses W A S D with F, G, H and T, and player two uses the arrow keys with comma, period, slash and M. Gamepads are supported too, but have not been tested yet.
+Before you serve, press Lob to switch between the serve styles you have unlocked. To serve, hold the swing button and let go while the marker is in the green. With two players on one keyboard, player one uses W A S D with F, G, H and T, and player two uses the arrow keys with comma, period, slash and M. Gamepads are supported too, but have not been tested yet.
+
+Players hit backhands by themselves when the ball comes to their left side. Holding left or right as they hit sends the ball to that side, nothing sends it to the middle, and a ring on the far court shows which. With Run assist on, the last moment before a hit is for aiming only; with it off, the feet keep going the way they were when the button was pressed.
 
 ## Training, testers and admin
 

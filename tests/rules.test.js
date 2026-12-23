@@ -72,3 +72,20 @@ test('trophy groups count past wins, and match what the rules accept', () => {
   assert(G.GROUPS.at(-1).need <= G.WORLDS.length * 2 + G.CUPS.length * G.CUP_MAX); assert(fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8').includes(`got(d, 'tg', ${G.GROUPS.length - 1})`));
   assert.equal(G.badgeRead({ tg: 3, rk: 2 }).group, '3'); assert.equal(G.badgeRead({ tg: 9 }).group, ''); assert.equal(G.badgeRead({}).group, ''); assert.equal(G.groupIcon(undefined), ''); assert.equal(new Set(G.WINS.map(w => w.id)).size, 20); assert(G.WINS.every(w => w.p.every(p => typeof p === 'string' && !p.includes('NaN')) && w.bg));
 });
+
+test('holding a side sends the ball there, and never pulls the player off the ball', () => {
+  for (const assist of [true, false]) {
+    const m = new G.Match({ world: G.world('beach'), players: [{ team: 0, ctl: 'me', name: 'a', look: {}, skills: {} }, ai(1, 1)], to: 99, scoring: 'rally', wx: G.world('beach').wx[0] }), p = m.players[0], got = { '-1': [], 0: [], 1: [] }; p.assist = assist; let side = 0, seen = -1, miss = 0;
+    while (m.t < 1200) {
+      const b = m.ball; p.in.x = p.in.z = 0;
+      if (m.state === 'serve' && m.server === p) { if (!m.meter) m.press(p); else if (m.meter.v > .62 && m.meter.d > 0) m.release(p); }
+      if (m.state === 'rally' && b.live && b.last === 1 && p.plan) {
+        if (seen !== m.shots) { seen = m.shots; side = (seen >> 1) % 3 - 1; } const left = p.plan.t - m.t, dx = p.plan.x - p.x, dz = p.plan.z - p.z, d = Math.hypot(dx, dz);
+        if (assist ? left < .6 : p.armed > 0) p.in.x = side; else if (!assist && d > .15) { p.in.x = dx / d; p.in.z = dz / d; }
+        if (!p.plan.leave && left < .12 && p.armed <= 0) m.press(p);
+      }
+      m.step(1 / 120); for (const e of m.events) { if (e.e === 'hit' && e.p === p && e.kind === 'drive' && m.landing) got[side].push(m.landing.x); if (e.e === 'point' && e.team === 1) miss++; } m.events.length = 0;
+    }
+    const near = (a, x) => a.filter(v => Math.abs(v - x) < 1).length / a.length; for (const k of [-1, 0, 1]) { assert(got[k].length > 20, 'hits'); assert(near(got[k], k * 2) > .9, `${assist} ${k} ${near(got[k], k * 2)}`); } const hits = got[-1].length + got[0].length + got[1].length; assert(miss < hits * .2, `${assist} lost ${miss} of ${hits}`);
+  }
+});

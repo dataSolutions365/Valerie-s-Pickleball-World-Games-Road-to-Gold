@@ -279,7 +279,7 @@
     const st = { run: Math.random() * 6, sw: 0, swT: 0, kind: 'drive', cheer: 0, stun: 0, fall: 0, lean: 0, jump: 0 };
     return {
       root, parts: P, look: L, st,
-      swing(kind = 'drive') { st.sw = st.swT = kind === 'serve' ? .5 : kind === 'trick' ? .42 : .32; st.kind = kind; },
+      swing(kind = 'drive', bh = false) { st.bh = !!bh; st.sw = st.swT = kind === 'serve' ? .5 : kind === 'trick' ? .42 : .32; st.kind = kind; },
       dispose() { root.parent?.remove(root); },
       // s: { speed 0..1+, back (moving backward), idle, crouch, air, slide, ready }
       update(dt, s = {}) {
@@ -298,9 +298,12 @@
           if (st.sw > 0) { // paddle arm: wind up then whip through
             st.sw -= dt; const q = 1 - Math.max(0, st.sw) / st.swT, a = P_.aL, e = P_.eL, c = q < .3 ? q / .3 : 1, f = q < .3 ? 0 : Math.min(1, (q - .3) / .4), u = 1 - Math.pow(1 - f, 2);
             if (st.kind === 'smash' || st.kind === 'slam') { a.rotation.set(-2.9 + u * 2.6, 0, -.3); e.rotation.set(-.9 * c + u * .8, 0, 0); P_.torso.rotation.x = -.15 + u * .5; }
-            else if (st.kind === 'lob' || st.kind === 'serve') { a.rotation.set(.9 * c - u * 3, 0, -.25); e.rotation.set(-.2, 0, 0); P_.torso.rotation.y = -.3 + u * .5; }
+            else if (st.kind === 'lob' && !st.bh || st.kind === 'serve') { a.rotation.set(.9 * c - u * 3, 0, -.25); e.rotation.set(-.2, 0, 0); P_.torso.rotation.y = -.3 + u * .5; }
             else if (st.kind === 'trick') { a.rotation.set(-1.1 + u * 1.35, 0, .35); e.rotation.set(-.1, 0, 0); }
             else if (st.kind === 'dive') { a.rotation.set(-2.7, 0, -.7 + u * 1.2); e.rotation.set(-.1, 0, 0); }
+            else if (st.bh) { // backhand: the paddle starts across the body and opens out, with the other hand helping
+              const soft = st.kind === 'dink' ? .45 : 1, up = st.kind === 'lob' ? .9 * u : 0, c = Math.max(.6, q / .3 > 1 ? 1 : q / .3); P_.torso.rotation.y = (.85 * c - u * 1.1) * soft; a.rotation.set(-1.05 - up, 0, .95 * c - u * 1.75 * soft); e.rotation.set(-.55 * c + u * .4, 0, 0); P_.aR.rotation.set(-1.05 + u * .5, 0, -.35 * c + u * .9); P_.eR.rotation.set(-.7, 0, 0);
+            }
             else if (st.kind === 'dink') { a.rotation.set(.1 * c - u * .9, 0, -.2); e.rotation.set(-.3, 0, 0); }
             else { a.rotation.set(-.7, -.9 * c + u * 1.9, -1.1 * c + u * .5); e.rotation.set(-.35, 0, 0); P_.torso.rotation.y = -.7 * c + u * 1.3; }
           } else if (s.dive) { set(P_.aL, -2.8, 0, -.15); set(P_.eL, -.1); set(P_.aR, -2.3, 0, .5); set(P_.eR, -.2); }
@@ -308,6 +311,7 @@
           else if (s.air && s.leap) { set(P_.aL, -2.9, 0, -.3); set(P_.eL, -.9); set(P_.aR, -1.9, 0, .5); set(P_.eR, -.2); }
           else if (s.show) { set(P_.aL, -.6, 0, -1.05); set(P_.eL, -1.35); set(P_.aR, 0, 0, .2); set(P_.eR, -.3); }
           else if (s.wave) { set(P_.aR, 0, 0, 2.5 + Math.sin(t * 3) * .3); set(P_.eR, 0, 0, .3); set(P_.aL, -.5, 0, -.25); set(P_.eL, -.7); }
+          else if (s.bh) { set(P_.aL, -1, 0, .7); set(P_.eL, -.7); set(P_.aR, -1, 0, -.15); set(P_.eR, -.9); P_.torso.rotation.y += (.4 - P_.torso.rotation.y) * ease; }
           else { set(P_.aL, ready ? -.75 : -sn * .7 * k - .15, 0, -.22 - k * .1 - P_.spread); set(P_.eL, ready ? -1 : -.5 - k * .6); set(P_.aR, ready ? -.6 : sn * .7 * k, 0, .22 + k * .1 + P_.spread); set(P_.eR, ready ? -1 : -.25 - k * .9); }
         }
         if (st.fall > 0) { // feet go up, lands on the back, then gets up again

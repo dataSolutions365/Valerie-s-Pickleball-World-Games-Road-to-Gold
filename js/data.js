@@ -142,7 +142,7 @@ G.PADDLES = [
 ];
 G.paddle = id => G.PADDLES.find(p => p.id === id) || G.PADDLES[0];
 G.STATS = ['Power', 'Control', 'Spin', 'Reach'];
-G.SKILLS = [['speed', 'Speed', 'Run down more balls'], ['power', 'Strength', 'Hit harder drives and faster serves'], ['control', 'Control', 'Miss less when rushed'], ['reach', 'Reach', 'Get to wide shots']];
+G.SKILLS = [['speed', 'Speed', 'Run down more balls'], ['power', 'Strength', 'Hit harder swings and faster serves'], ['control', 'Control', 'Miss less when rushed'], ['reach', 'Reach', 'Get to wide shots']];
 
 // Serve styles. time: flight time (lower is faster), meter: how fast the serve meter runs, curve: sideways
 // bend in the air, kick: [sideways push, bounce height, forward speed] after it lands, short: lands nearer the net.
