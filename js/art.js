@@ -320,6 +320,9 @@
         if (st.fall > 0) { // feet go up, lands on the back, then gets up again
           st.fall = Math.max(0, st.fall - dt); const f = Math.min(1, (1.2 - st.fall) / .2, st.fall / .35), q = Math.sin(t * 5) * .25; P_.rig.rotation.x = -1.42 * f; P_.rig.position.y = .14 * f; P_.lL.rotation.x = -1.1 * f + q * f; P_.lR.rotation.x = -.8 * f - q * f; P_.aL.rotation.set(0, 0, -1.5 * f); P_.aR.rotation.set(0, 0, 1.5 * f);
         } else { const g = st.dv = (st.dv || 0) + ((s.dive ? 1 : 0) - (st.dv || 0)) * Math.min(1, dt * (s.dive ? 16 : 9)); P_.rig.rotation.x = 1.38 * g; if (g > .01) { P_.rig.position.y = .2 * g; P_.rig.position.z = -.45 * g; } else P_.rig.position.z = 0; }
+        if (st.trip > 0) { // a toe catches: pitched forward, arms wheeling, then back upright
+          st.trip = Math.max(0, st.trip - dt); const f = Math.min(1, (.75 - st.trip) / .14, st.trip / .3), q = t * 17; P_.rig.rotation.x = .85 * f; P_.rig.position.y = .1 * f; P_.lL.rotation.x = -1.15 * f; P_.lR.rotation.x = .75 * f; P_.aL.rotation.set(-1.7 * f + Math.sin(q) * .7 * f, 0, -.7 * f); P_.aR.rotation.set(-1.7 * f - Math.sin(q) * .7 * f, 0, .7 * f);
+        }
         if (st.stun > 0) { P_.head.rotation.z = Math.sin(t * 6) * .3; } else { P_.head.rotation.z *= .8; P_.head.rotation.x = s.dive ? -.7 : -P_.torso.rotation.x * .7; P_.head.rotation.y += ((s.look || 0) - P_.head.rotation.y) * ease; }
         if (P_.tail) P_.tail.rotation.x = -.15 - k * .55 + Math.sin(t * 2) * .1 * k; if (P_.cape) P_.cape.rotation.x = .1 + k * .75 + Math.sin(t * 1.5) * .06;
         if (P_.wings) P_.wings.forEach((w, i) => w.rotation.y = (i ? -1 : 1) * (.35 + Math.sin(t * 1.4) * .35));

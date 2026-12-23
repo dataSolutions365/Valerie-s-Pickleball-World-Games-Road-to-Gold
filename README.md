@@ -69,7 +69,7 @@ This plays computer-only games through the real rules engine in every world and 
 | Path | Purpose |
 | --- | --- |
 | `js/data.js` | Worlds, opponents, items, paddles, power-ups, cups, achievements |
-| `js/sim.js` | Pickleball rules, ball physics, computer players, hazards. No drawing code |
+| `js/sim.js` | Pickleball rules, ball physics, computer players, hazards. `G.SOLID` says how solid each hazard is: the ball bounces off it, and players trip on it or are blocked. No drawing code |
 | `js/dances.js` | Victory dances: the list and how each one moves |
 | `js/trophies.js` | Trophy groups and the badges for special wins |
 | `js/ranks.js` | Ranks, veteran badge and the paddle designer's patterns and insignia |

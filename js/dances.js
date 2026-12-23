@@ -9,12 +9,17 @@
     { id: 'shoulder', n: 'Shoulder bounce', d: 'Drop your shoulders to the beat.', cost: 80, bpm: 104 },
     { id: 'bus', n: 'Bus stop', d: 'The 70s line dance: grapevines, struts and a chicken flap.', cost: 100, bpm: 134 },
     { id: 'disco', n: 'Disco point', d: 'Point up, point down, hand on your hip.', cost: 100, bpm: 120 },
+    { id: 'stink', n: 'Something stinks', d: 'Hold your nose and wave the smell away.', cost: 80, bpm: 104 },
+    { id: 'swing', n: 'Hop and swing', d: 'Shoot style: hop on one foot, swing the other leg, wave an arm.', cost: 150, bpm: 132 },
+    { id: 'sway', n: 'High hand sway', d: 'Nae Nae style: one hand up, get low and rock.', cost: 150, bpm: 100 },
+    { id: 'fly', n: 'Take flight', d: 'Crank it up, then lean out and fly.', cost: 200, bpm: 138 },
     { id: 'lean', n: 'Smooth lean', d: 'Hip-hop swagger: rock to the side and slick back your hair.', cost: 150, bpm: 96 },
     { id: 'run', n: 'Running man', d: 'Run hard and go nowhere.', cost: 150, bpm: 118 },
     { id: 'robot', n: 'Robot', d: 'Stiff arms and sharp turns.', cost: 150, bpm: 108 },
     { id: 'afro', n: 'Afro bounce', d: 'Afrobeats style: low, loose and kicking.', cost: 200, bpm: 112 },
     { id: 'piano', n: 'Piano slide', d: 'Amapiano style: quick feet and easy shoulders.', cost: 200, bpm: 113 },
     { id: 'strut', n: 'Marching strut', d: 'High knees and a sharp arm, like a parade leader.', cost: 200, bpm: 126 },
+    { id: 'skip', n: 'End zone skip', d: 'Griddy style: skip on your heels, swing your arms, show off.', cost: 200, bpm: 136 },
     { id: 'shuffle', n: 'Club shuffle', d: 'Glide side to side, then run on the spot.', cost: 250, bpm: 128 },
     { id: 'glide', n: 'Moon glide', d: 'Slide backward as if the floor were ice.', cost: 250, bpm: 112 },
     { id: 'guitar', n: 'Paddle guitar', d: 'Your paddle is the guitar. Rock out.', cost: 250, bpm: 138, pad: 1 },
@@ -63,6 +68,33 @@
       const t = b % 8, right = t < 4, s = right ? -1 : 1, A = right ? 'L' : 'R', B = right ? 'R' : 'L', f = t % 4, r = sin(PI * f), on = ss(0, .6, f) * (1 - ss(3.5, 4, f)); // rock to one side, hand past the hair twice, then the other side
       p.torso[2] = -s * (.32 * on + .08 * r); p.hip[2] = s * .14 * on; p.x = s * .16 * on; bend(p, .32 + .12 * abs(sin(PI * b)), .14); p['l' + B][2] += -s * .14 * on; p.torso[0] = -.08; p.torso[1] = s * .25 * on;
       const q = .5 - .5 * cos(PI * f); p['a' + A] = [mix(-.9, .1, q), 0, s * mix(2.05, 2.35, q)]; p['e' + A] = [mix(-.55, .1, q), 0, s * mix(1.15, 1.05, q)]; p['a' + B] = [.1 + .3 * r, 0, -s * .35]; p['e' + B] = [-.75, 0, 0]; p.head[2] = s * .2 * on; p.head[1] = -s * .25 * on;
+    },
+    stink(b, p) { // pinch the nose, fan the air, lean away from the smell, then a big sniff to check and a shake of the head
+      const t = b % 12, chk = ss(8, 8.6, t) * (1 - ss(9.6, 10, t)), yuck = ss(9.8, 10.1, t) * (1 - ss(11.6, 12, t)), w = sin(2 * PI * b), sway = sin(PI * b / 2);
+      p.reach = 1.22; p.aL = [-2.17, 0, .43]; p.eL = [0, 0, .04]; p.aR = [-1.5 + .1 * abs(w), 0, .14 + .34 * w]; p.eR = [-.75, 0, -.3 + .7 * w]; p.torso[0] = -.2 + .42 * chk - .12 * yuck; p.torso[2] = .1 * sway * (1 - chk); p.torso[1] = .3 * yuck * sin(2 * PI * b); p.hip[2] = -.06 * sway;
+      bend(p, .14 + .08 * abs(sin(PI * b)) + .12 * chk, .1); p.head[0] = .22 + p.torso[0] * .7; if (yuck) p.y = .07 * abs(sin(PI * b)) * yuck;
+    },
+    skip(b, p) { // skips on alternate heels with both arms swinging to the same side, then brushes a shoulder and points to the crowd
+      const t = b % 16, f = b % 1, o = Math.floor(b) % 2, K = o ? 'L' : 'R', B = o ? 'R' : 'L', s = o ? -1 : 1, up = sin(PI * f), show = ss(12, 12.4, t) * (1 - ss(15.6, 16, t)), go = 1 - show; p.y = .075 * up * go; p.torso[0] = .2 * go - .08 * show;
+      p['l' + K][0] = -.75 * up * go; p['k' + K][0] = .12; p['l' + K][2] += s * .16 * up; p['l' + B][0] += .22 * up * go; p['k' + B][0] += .5 * up * go; bend(p, .12 + .1 * (1 - up)); p.z = .3 * sin(PI * Math.min(t, 12) / 6) * go; p.hip[1] = s * .25 * up * go; p.torso[1] = -s * .35 * up * go;
+      const q = cos(PI * b), br = sin(2 * PI * b); p.aL = [.1 - .5 * abs(q), 0, -.35 + .5 * q]; p.aR = [.1 - .5 * abs(q), 0, .35 + .5 * q]; p.eL = [-.45, 0, 0]; p.eR = [-.45, 0, 0]; p.head[2] = .1 * q;
+      if (show) { const late = ss(14, 14.3, t), a = [mix(-1.15 - .12 * br * (1 - late), -.35, late), 0, mix(.45, -2.2, late)], e = [mix(-1.95, 0, late), 0, mix(.55, 0, late)]; p.aL = p.aL.map((v, i) => mix(v, a[i], show)); p.eL = p.eL.map((v, i) => mix(v, e[i], show)); const h = [.25, 0, .95], g = [-.35, 0, -1.75]; p.aR = p.aR.map((v, i) => mix(v, h[i], show)); p.eR = p.eR.map((v, i) => mix(v, g[i], show)); p.head[1] = -.35 * show; p.hip[2] = .1 * show; }
+    },
+    swing(b, p) { // hops on one foot while one hand sweeps back and forth over the head while the other leg swings front to back; then the other side
+      const t = b % 16, o = t < 8 ? 0 : 1, f = t % 8, on = ss(0, .6, f) * (1 - ss(7.4, 8, f)), s = o ? -1 : 1, A = o ? 'L' : 'R', B = o ? 'R' : 'L', w = sin(PI * b), c = cos(PI * b), hop = abs(w); // A: the arm that waves, B: the leg that swings
+      p['a' + A] = [.36 * on, 0, s * mix(.4, 2.82 + .4 * w, on)]; p['e' + A] = [0, 0, s * (.3 + .4 * w) * on]; p.reach = 1 + .68 * on; hipHand(p, B); p['l' + B][0] = -(.12 + .85 * c) * on; p['k' + B][0] = (.12 + .4 * Math.max(0, -c)) * on; p['l' + B][2] += (o ? 1 : -1) * .1 * on; p['l' + A][0] += .08; p['k' + A][0] += .1 + .1 * hop; p.y = .1 * hop * on; p.x = s * .2 * (.5 - .5 * cos(PI * b / 4)) * on;
+      p.torso[0] = .12 * c * on; p.torso[2] = -s * (.1 + .07 * w) * on; p.torso[1] = s * .15 * c * on; p.hip[2] = s * .06 * on; p.head[2] = (s * .2 + .06 * w) * on; p.head[0] = .12 * on; if (on < 1) bend(p, .18 * (1 - on));
+    },
+    sway(b, p) { // low and wide, rocking from foot to foot with one palm up high; the hands trade places every eight beats
+      const o = Math.floor(b / 8) % 2, f = b % 8, on = ss(0, .7, f) * (1 - ss(7.4, 8, f)), s = o ? -1 : 1, A = o ? 'L' : 'R', B = o ? 'R' : 'L', w = sin(PI * b / 2), d = sin(PI * b); bend(p, .4 + .1 * abs(d), .26);
+      p.hip[2] = -.13 * w; p.torso[2] = .24 * w; p.torso[1] = .22 * w - s * .15 * on; p.torso[0] = .1 + .05 * d; p.x = -.1 * w; p.lL[2] += .1 * w; p.lR[2] += .1 * w; p.reach = 1 + .2 * on;
+      p['a' + A] = [.12 * on, 0, s * (mix(.4, 2.62, on) + .16 * d)]; p['e' + A] = [0, 0, s * .2 * d * on]; p['a' + B] = [-.55 + .3 * d, 0, -s * .5]; p['e' + B] = [-.9 - .2 * d, 0, 0]; p.head[2] = -.12 * w + s * .12 * on; p.head[1] = -s * .2 * on;
+    },
+    fly(b, p) { // four beats of cranking up with crossed steps, then out on one leg with both arms stretched ahead
+      const t = b % 16, o = t < 8 ? 0 : 1, f = t % 8, s = o ? -1 : 1, B = o ? 'R' : 'L', S = o ? 'L' : 'R', out = ss(3.9, 4.6, f) * (1 - ss(7.2, 7.9, f)), pre = 1 - out, w = sin(PI * f), h = abs(w), c = Math.floor(f) % 2 ? 1 : -1, g = sin(PI * b);
+      p.y = .08 * h * pre * (f < 4 ? 1 : 0); p.lL[2] = -.05 - .28 * h * c * pre; p.lR[2] = .05 - .28 * h * c * pre; bend(p, .16 * pre + .1 * out); arms(p, -.95 + .35 * w * pre, .1, -1.1 - .35 * w); p.torso[1] = .25 * w * pre;
+      p.torso[0] = .1 * pre + 1.02 * out; p['l' + B][0] = mix(p['l' + B][0], .95, out); p['k' + B][0] = mix(p['k' + B][0], .2, out); p['l' + S][0] = mix(p['l' + S][0], -.22, out); p.hip[0] = .22 * out; p.z = .22 * out;
+      for (const [q, k] of [['L', -1], ['R', 1]]) { p['a' + q] = p['a' + q].map((v, i) => mix(v, [-2.5, 0, k * (.42 + .14 * g)][i], out)); p['e' + q] = p['e' + q].map(v => mix(v, 0, out)); } p.torso[2] = s * .14 * sin(PI * b / 2) * out; p.yaw = s * 1.05 * out; p.reach = 1 + .22 * out; p.head[0] = -.2 * out;
     },
     run(b, p) { const s = runStep(p, b), q = sin(PI * (b % 1)); p.torso[0] = .16; arms(p, -.5, .2, -1.45); p.aL[0] += s * .8 * q; p.aR[0] -= s * .8 * q; p.torso[1] = s * .16 * q; p.y = .03 * q; },
     robot(b, p) {

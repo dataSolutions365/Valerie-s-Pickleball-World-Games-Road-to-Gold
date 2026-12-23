@@ -59,7 +59,7 @@
         case 'bounce': sfx('bounce'); this.burst.go(e.x, .05, e.z, '#ffffff', 5, 1, .8, 5, .3); if (this.o.drill && !e.own) this.drillBounce(e); break;
         case 'net': sfx('net'); this.netWob = .5; break; case 'whiff': sfx('whiff'); c.swing('drive'); break;
         case 'ready': this.refresh2 = true; if (!this.o.demo && !this.o.drill && m.server.ctl === 'me') this.say('Your serve', G.input.touch ? 'Hold Swing, let go in the green' : 'Hold ' + (G.input.local2 ? 'F' : 'Space') + ', let go in the green', 'soft'); break;
-        case 'point': { if (this.o.drill) { if (e.team === 1) this.dr.streak = 0; break; } this.refresh(); const my = this.vs < 0 ? 1 : 0; if (e.team < 0) { this.say(e.why, '', 'soft'); break; } const w0 = e.team === my, two = !!this.p2 && this.p2.team !== this.me.team; if (!this.o.demo) { this.say(e.why.split(' · ')[0], (e.scored ? (two ? (w0 ? this.me : this.p2).name + ' scores' : w0 ? 'Your point' : 'Their point') : e.why.split(' · ')[1] === 'second server' ? 'Second server' : 'Side out') + (e.shots > 9 ? ' · ' + e.shots + '-shot rally' : ''), w0 || two ? 'good' : 'bad'); sfx(w0 || two ? 'point' : 'lose'); if (e.shots > 9) sfx('cheer'); } cr?.cheer(e.shots > 9 ? 1 : .5); m.players.forEach((p, i) => { if (p.team === e.team && e.scored) this.chars[i].st.cheer = 1; }); break; }
+        case 'point': { if (this.o.drill) { if (e.team === 1) this.dr.streak = 0; break; } this.refresh(); const my = this.vs < 0 ? 1 : 0; if (e.team < 0) { const [a, s] = e.why.split(' · '); this.say(a, s || '', 'soft'); break; } const w0 = e.team === my, two = !!this.p2 && this.p2.team !== this.me.team; if (!this.o.demo) { this.say(e.why.split(' · ')[0], (e.scored ? (two ? (w0 ? this.me : this.p2).name + ' scores' : w0 ? 'Your point' : 'Their point') : e.why.split(' · ')[1] === 'second server' ? 'Second server' : 'Side out') + (e.shots > 9 ? ' · ' + e.shots + '-shot rally' : ''), w0 || two ? 'good' : 'bad'); sfx(w0 || two ? 'point' : 'lose'); if (e.shots > 9) sfx('cheer'); } cr?.cheer(e.shots > 9 ? 1 : .5); m.players.forEach((p, i) => { if (p.team === e.team && e.scored) this.chars[i].st.cheer = 1; }); break; }
         case 'let': sfx('orb'); break; case 'ace': sfx('cheer'); break;
         case 'leap': sfx('jump'); if (e.kind !== 'trick') this.burst.go(c.root.position.x, .05, c.root.position.z, '#ffffff', 7, 1.2, .8, 5, .35); break;
         case 'land': sfx('soft'); this.burst.go(c.root.position.x, .05, c.root.position.z, '#ffffff', 6, 1.4, .5, 5, .3); break; case 'flop': sfx('stun'); this.burst.go(c.root.position.x, .05, c.root.position.z, '#ffffff', 14, 1.8, .9, 5, .5); break;
@@ -70,12 +70,17 @@
         case 'warp': sfx('power'); for (const x of [e.x, e.x + e.d]) this.burst.go(x, e.y, e.z, ['#e23fd0', '#3ff0e0'], 18, 2, 2, 2, .5); break;
         case 'patch': sfx('orb'); break; case 'gold': sfx('win'); this.burst.go(c.root.position.x, 1.6, c.root.position.z, ['#ffc531', '#ffffff'], 40, 3, 4, 6, 1.1); break;
         case 'erupt': sfx('boom'); this.burst.go(e.x, .1, e.z, DROPS[e.model] ? DROPS[e.model] : ['#ff5a1f', '#ffc531', '#ff8a3c'], 34, 1.6, 6, 9, .9); this.shake = .18; break; case 'warn': sfx('warn'); break;
-        case 'deflect': sfx('boom'); this.say('Deflected!', '', 'soft'); this.burst.go(e.x, e.y, e.z, ['#ffffff', '#9a7bff'], 18, 3, 2, 5, .5); break;
+        case 'deflect': { const k = G.SOLID[e.model], o = this.hz.get(e.h); if (o) o.hop = .45; if (!k) break; sfx(k.e > .8 ? 'boing' : k.e < .3 && e.model !== 'lava' ? 'thud' : 'knock'); this.burst.go(e.x, e.y, e.z, DROPS[e.model] || (e.model === 'lava' ? ['#ff5a1f', '#ffc531'] : ['#ffffff', '#ffe27a']), 16, 2.6, 1.8, 5, .45); if (e.play) { this.ping(e.x, e.y, e.z); if (!this.o.demo) this.say('Off the ' + k.n + '!', '', 'soft'); } break; }
+        case 'trip': { const k = G.SOLID[e.model]?.n || 'thing', o = this.hz.get(e.h); if (o) o.hop = .45; sfx('stun'); c.st.trip = .75; c.st.stun = .75; this.burst.go(c.root.position.x, .15, c.root.position.z, ['#ffffff', '#ffc531'], 16, 1.8, 1.4, 5, .5); if (!this.o.demo && e.p === this.me) { this.shake = .15; this.say('Tripped!', 'Jump over the ' + k, 'bad'); } break; }
+        case 'bonk': { const o = this.hz.get(e.h); if (o) o.hop = .45; if (e.p !== this.me && e.p !== this.p2) break; sfx(e.model === 'gummy' || e.model === 'jelly' ? 'boing' : 'thud'); this.burst.go(c.root.position.x, .7, c.root.position.z, '#ffffff', 8, 1.5, .8, 5, .35); break; }
+        case 'clear': if (e.p === this.me && !this.o.demo) this.tag('Cleared it!', .9); break;
         case 'orb': sfx('orb'); break; case 'grab': sfx('orb'); this.burst.go(c.root.position.x, 1, c.root.position.z, G.POWERS[e.kind].c, 18, 2, 2.4, 5, .6); break;
         case 'power': sfx('power'); this.burst.go(c.root.position.x, 1, c.root.position.z, G.POWERS[e.kind].c, 30, 3, 3, 5, .8); if (!this.o.demo) this.say(G.POWERS[e.kind].n, mine ? G.POWERS[e.kind].d : e.p.name + ' used a power-up', mine ? 'good' : 'bad'); break;
         case 'over': if (!this.o.demo) { sfx(e.team === (this.vs < 0 ? 1 : 0) || this.p2 ? 'win' : 'lose'); sfx('cheer'); } cr?.cheer(3); this.celebrate(e.team); break;
       }
     }
+    // A ring at the spot where the ball struck something, so the bounce is easy to follow.
+    ping(x, y, z) { if (!this.pg) { this.pg = mesh(new T.RingGeometry(.2, .27, 28), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false, side: T.DoubleSide }), 0, 0, 0, false); this.scene.add(this.pg); } this.pg.position.set(x, y, z); this.pgT = .45; }
     tag(t, q) { const el = $('tag'); el.textContent = t; el.className = ''; void el.offsetWidth; el.className = q > .82 ? 'go perfect' : 'go'; }
     drillBounce(e) {
       const d = this.o.drill; if (e.last !== 0 || !e.first) return;
@@ -156,7 +161,7 @@
       for (const [id, o] of this.ground) if (!live.has(id)) { this.scene.remove(o); G.dispose(o); this.ground.delete(id); }
     }
     drawHazards(t, dt) {
-      const m = this.m, s = this.scene; this.drawGround(t);
+      const m = this.m, s = this.scene; this.drawGround(t); if (this.pg) { this.pgT = Math.max(0, this.pgT - dt); const k = 1 - this.pgT / .45; this.pg.visible = this.pgT > 0; this.pg.scale.setScalar(.7 + k * 2.4); this.pg.material.opacity = 1 - k; this.pg.quaternion.copy(this.camera.quaternion); }
       m.haz.forEach((h, i) => {
         let o = this.hz.get(i); if (!o) {
           if (h.t === 'roam' || h.t === 'air') o = G.hazardModel(h.model, h.r);
@@ -164,7 +169,7 @@
           else { const c = h.t === 'pad' ? '#3ff0e0' : m.w.id === 'forest' ? '#e0742a' : '#dff4ff', d = mesh(new T.CircleGeometry(h.r, 24), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: .6, depthWrite: false }), 0, .018, 0, false); d.rotation.x = -Math.PI / 2; const g = new T.Group(); g.add(d); if (h.t === 'pad') for (let k = 0; k < 2; k++) { const a = mesh(new T.CircleGeometry(.24, 3), M('#1d2440', { basic: 1 }), 0, .022, k * .3 - .1, false); a.rotation.set(-Math.PI / 2, 0, Math.PI / 2); g.add(a); } o = { root: g, tick() { } }; }
           s.add(o.root); this.hz.set(i, o);
         }
-        o.root.position.set(h.x, h.t === 'air' ? h.y : 0, h.z); if (this.party) o.root.visible = Math.hypot(h.x - this.party.cx, h.z - this.party.cz) > 3; if (h.t === 'roam') o.root.rotation.y = Math.atan2(h.vx, h.vz); o.tick(t);
+        o.root.position.set(h.x, h.t === 'air' ? h.y : 0, h.z); if (this.party) o.root.visible = Math.hypot(h.x - this.party.cx, h.z - this.party.cz) > 3; if (h.t === 'roam') o.root.rotation.y = Math.atan2(h.vx, h.vz); if (o.hop > 0) { o.hop = Math.max(0, o.hop - dt); const q = Math.sin((1 - o.hop / .45) * Math.PI); if (h.t === 'roam') o.root.position.y = q * .28; o.root.scale.set(1 + q * .16, 1 - q * .16, 1 + q * .16); } o.tick(t);
         if (h.t === 'vent') { const k = h.state === 1 ? .35 + .35 * Math.sin(t * 22) : .12; o.d.material.opacity = h.state === 1 ? .55 : .22; o.r.material.opacity = h.state ? k + .3 : .15; o.r.scale.setScalar(h.state === 1 ? .3 + .7 * (1 - G.clamp(h.ph / 1.3, 0, 1)) : 1); if (o.co) { o.co.visible = h.state > 0; o.co.position.set(h.x, h.state === 1 ? .2 + h.ph * 7 : .2, h.z); } }
       });
       const live = new Set(); for (const q of m.orbs) { live.add(q.id); let o = this.orbs.get(q.id); if (!o) { o = G.orbModel(q.kind); s.add(o); this.orbs.set(q.id, o); } o.position.set(q.x, .7 + Math.sin(t * 3 + q.id) * .1, q.z); o.visible = q.life > 3 || Math.sin(t * 18) > 0; } for (const [id, o] of this.orbs) if (!live.has(id)) { s.remove(o); this.orbs.delete(id); }

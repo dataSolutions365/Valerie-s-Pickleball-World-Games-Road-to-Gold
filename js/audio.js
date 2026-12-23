@@ -31,6 +31,7 @@
     coin: t => { tone(990, t, .07, 'square', .1); tone(1480, t + .06, .18, 'square', .1); }, orb: t => { tone(500, t, .25, 'sine', .3, 1400); },
     power: t => { tone(220, t, .4, 'sawtooth', .14, 1200); noise(t, .3, 3000, .14); }, stun: t => { tone(300, t, .3, 'square', .12, 80); }, warn: t => tone(700, t, .08, 'square', .06),
     boom: t => { noise(t, .5, 200, .9, .6, master, 'lowpass'); tone(90, t, .4, 'sine', .4, 40); }, click: t => tone(620, t, .04, 'triangle', .16, 760), jump: t => tone(300, t, .16, 'sine', .22, 640),
+    knock: t => { tone(240, t, .12, 'square', .2, 110); noise(t, .07, 1300, .5, 1.5); }, thud: t => { noise(t, .16, 320, .7, .7, master, 'lowpass'); tone(150, t, .14, 'sine', .35, 70); }, boing: t => { tone(180, t, .1, 'sine', .35, 520); tone(520, t + .1, .2, 'sine', .28, 240); },
     smashcrate: t => { noise(t, .2, 700, .6, .8); tone(160, t, .1, 'square', .14); }, level: t => [0, 5, 9, 12].forEach((n, i) => tone(440 * 2 ** (n / 12), t + i * .09, .3, 'square', .09)),
     unlock: t => [0, 7, 12, 19].forEach((n, i) => tone(392 * 2 ** (n / 12), t + i * .08, .4, 'triangle', .2)), count: t => tone(440, t, .12, 'square', .12), go: t => tone(880, t, .35, 'square', .14),
     cheer: t => { for (let i = 0; i < 5; i++) noise(t + i * .09, .7, 900 + i * 260, .11, .5); }, firework: t => { tone(300, t, .5, 'sine', .08, 1500); noise(t + .5, .6, 700, .3, .4); },
