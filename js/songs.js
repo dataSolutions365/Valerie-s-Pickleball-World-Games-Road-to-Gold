@@ -6,9 +6,9 @@
 // Keep files small, since players download them: 96 kbps is plenty, and match the loudness of the others (about -16 LUFS).
 (() => {
   G.SONGS = {
-    menu: { f: 'gold-at-high-tide' },
+    menu: { f: 'menu', len: 80 }, // Funshine
     worlds: {
-      beach: { f: 'saltwater-victory-lap' },
+      beach: { f: 'beach', len: 85.91095 }, // Be Jammin
       meadow: { f: 'meadow', len: 73.84048 }, // Happy Whistling Ukulele
       jungle: { f: 'jungle', len: 80 }, // Jungle Mission
       forest: { f: 'forest', len: 76.8 }, // Still Pickin
