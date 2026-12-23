@@ -29,9 +29,10 @@
       if (o.drill) this.setupDrill(); this.hud(); this.camSnap = true;
       this.onKey = (pad, btn, down) => this.key(pad, btn, down); if (!o.demo) G.input.listeners.add(this.onKey);
     }
-    dispose() { G.input.listeners.delete(this.onKey); }
+    dispose() { G.input.listeners.delete(this.onKey); if (this.party) { $('skip').hidden = true; $('banner').className = ''; $('banner').textContent = ''; $('hud').classList.remove('party'); } }
     frame(a) { this.camera.fov = a < .7 ? 62 : a < 1.1 ? 52 : 42; this.aspect = a; }
     key(pad, btn, down) {
+      if (this.party) { if (down && btn === 'a' && this.party.t > 2.2) this.skipDance(); return; }
       const p = pad ? this.p2 : this.me; if (!p) return; if (btn === 'p') { if (down) this.o.online && !this.o.drill ? this.o.online.send({ use: 1 }) : this.m.use(p); return; }
       const kind = { a: 'drive', b: 'dink', c: 'lob', j: 'move' }[btn]; if (this.o.online?.guest) { this.o.online.send({ k: down ? kind : null, r: !down }); return; } if (down) this.m.press(p, kind); else this.m.release(p);
     }
@@ -40,7 +41,7 @@
 
     // ---------- scoreboard ----------
     hud() {
-      const o = this.o, m = this.m; if (o.demo) return; $('hud').hidden = false; $('hud').className = o.drill ? 'drill' : '';
+      const o = this.o, m = this.m; if (o.demo) return; $('hud').hidden = false; $('hud').className = o.drill ? 'drill' : ''; $('skip').hidden = true; $('skip').onclick = () => this.skipDance();
       const nm = t => { const tm = m.players.filter(p => p.team === t); return tm.length > 1 ? G.esc(t === (this.vs < 0 ? 1 : 0) && !o.online ? G.S.team.name : tm.map(p => p.name.split(' ')[0]).join(' & ')) : G.esc(tm[0].name) + '<em>' + G.insignia(tm[0].look) + '</em>'; };
       const a = this.vs < 0 ? 1 : 0; $('nA').innerHTML = nm(a); $('nB').innerHTML = nm(1 - a); $('hudTitle').textContent = o.title || ''; $('banner').textContent = ''; $('banner').className = ''; this.refresh(); $('meter').hidden = $('style').hidden = true; $('btnP').hidden = true;
       $('wind').hidden = !m.env.wind; $('controls').className = 'match'; $('lblA').textContent = 'Swing'; $('lblB').textContent = 'Dink'; $('lblC').textContent = 'Lob';
@@ -72,7 +73,7 @@
         case 'deflect': sfx('boom'); this.say('Deflected!', '', 'soft'); this.burst.go(e.x, e.y, e.z, ['#ffffff', '#9a7bff'], 18, 3, 2, 5, .5); break;
         case 'orb': sfx('orb'); break; case 'grab': sfx('orb'); this.burst.go(c.root.position.x, 1, c.root.position.z, G.POWERS[e.kind].c, 18, 2, 2.4, 5, .6); break;
         case 'power': sfx('power'); this.burst.go(c.root.position.x, 1, c.root.position.z, G.POWERS[e.kind].c, 30, 3, 3, 5, .8); if (!this.o.demo) this.say(G.POWERS[e.kind].n, mine ? G.POWERS[e.kind].d : e.p.name + ' used a power-up', mine ? 'good' : 'bad'); break;
-        case 'over': if (!this.o.demo) { sfx(e.team === (this.vs < 0 ? 1 : 0) || this.p2 ? 'win' : 'lose'); sfx('cheer'); } cr?.cheer(3); m.players.forEach((p, i) => { if (p.team === e.team) this.chars[i].st.cheer = 6; }); this.endT = 3; break;
+        case 'over': if (!this.o.demo) { sfx(e.team === (this.vs < 0 ? 1 : 0) || this.p2 ? 'win' : 'lose'); sfx('cheer'); } cr?.cheer(3); this.celebrate(e.team); break;
       }
     }
     tag(t, q) { const el = $('tag'); el.textContent = t; el.className = ''; void el.offsetWidth; el.className = q > .82 ? 'go perfect' : 'go'; }
@@ -81,6 +82,26 @@
       if (d.targets) for (const g of this.targets) if (Math.hypot(g.position.x - e.x, g.position.z - e.z) < .95) { const close = Math.hypot(g.position.x - e.x, g.position.z - e.z) < .35; this.dr.score += close ? 3 : 1; G.sfx('coin'); this.say(close ? 'Bullseye' : 'Hit', '+' + (close ? 3 : 1), 'good'); this.burst.go(e.x, .1, e.z, ['#ff5a4f', '#ffc531', '#ffffff'], 24, 2.4, 3, 8, .7); if (!this.o.free) G.bump('targets'); this.scene.remove(g); this.targets.splice(this.targets.indexOf(g), 1); this.addTarget(); break; }
       if (d.id === 'dink') { if (Math.abs(e.z) < C.K && Math.abs(e.x) < C.HW) { this.dr.score++; G.sfx('coin'); this.tag('In the kitchen', 1); } else this.tag('Too deep', .4); }
       if (d.id === 'rally') { this.dr.score++; }
+    }
+
+    // The winners stand together, face the camera and do their victory dance. A win on this device can be skipped.
+    celebrate(team) {
+      const o = this.o, m = this.m, win = m.players.map((p, i) => i).filter(i => m.players[i].team === team), mine = team === (this.vs < 0 ? 1 : 0) || !!this.p2, at = win.map(i => m.players[i]), n = win.length;
+      if (o.demo) { win.forEach(i => { this.chars[i].st.cheer = 6; }); this.endT = 3; return; }
+      const cx = G.clamp(at.reduce((s, p) => s + p.x, 0) / n, -2.2, 2.2), side = team ? -1 : 1, cz = side * G.clamp(Math.abs(at.reduce((s, p) => s + p.z, 0) / n), 2.6, 5.5);
+      this.party = { win, cx, cz, side, t: 0, mine, skip: !o.cup, id: at[0].look.dance, seat: win.map((_, k) => n > 1 ? (k ? 1 : -1) * 1.05 : 0) }; const me = this.me && this.me.team === team ? this.me : at[0]; this.party.id = G.danceOf(me.look.dance).id; this.endT = mine ? o.cup ? 5 : 8 : 3.6;
+      win.forEach((i, k) => { this.party.seat[k] *= at[0].x <= (at[1]?.x ?? at[0].x) ? 1 : -1; this.chars[i].st.near = n > 1; }); $('hud').classList.add('party'); $('skip').hidden = true; for (const id of ['btnP', 'meter', 'style']) $(id).hidden = true;
+      this.party.title = mine && !this.p2 ? 'You win!' : at.map(p => p.name.split(' ')[0]).join(' and ') + (n > 1 ? ' win!' : ' wins!');
+    }
+    skipDance() { const q = this.party; if (q?.skip && q.t > 1.5) this.endT = 0; }
+    // Places a winner on their spot. Returns true once they are dancing.
+    dance(i, c, dt) {
+      const q = this.party, k = q ? q.win.indexOf(i) : -1; if (k < 0) return false; const p = this.m.players[i], r = c.root, go = Math.min(1, q.t / .7), e = go * go * (3 - 2 * go), tx = q.cx + q.seat[k], face = q.side > 0 ? 0 : Math.PI, turn = ((face - r.rotation.y) % 6.2832 + 9.4248) % 6.2832 - 3.1416;
+      if (q.from?.[i] === undefined) (q.from = q.from || {})[i] = [r.position.x, r.position.z]; const [fx, fz] = q.from[i], far = Math.hypot(tx - fx, q.cz - fz); r.position.set(fx + (tx - fx) * e, 0, fz + (q.cz - fz) * e); r.rotation.y += turn * Math.min(1, dt * 9); c.parts.paddle.scale.setScalar(1); if (q.t > .7) c.st.dance = G.danceOf(p.look.dance).id; c.update(dt, { speed: go < 1 && far > .3 ? .8 : 0 }); return true;
+    }
+    partyStep(dt) {
+      const q = this.party; if (!q) return; this.ball.visible = this.shadow.visible = false; for (const s of [...this.trail, ...this.decoys]) s.visible = false; const was = q.t; q.t += dt; G.groove(q.id); if (was <= .9 && q.t > .9) { this.refresh(); const b = $('banner'); b.className = ''; b.textContent = q.title; const s = document.createElement('small'); s.textContent = G.danceOf(q.id).n; b.append(s); void b.offsetWidth; b.className = 'hold ' + (q.mine ? 'good' : ''); } if (was <= 1.5 && q.t > 1.5) $('skip').hidden = !q.skip;
+      if (q.mine && Math.floor(was * 1.6) !== Math.floor(q.t * 1.6)) { const a = Math.random() * 6.28; this.burst.go(q.cx + Math.cos(a) * 1.8, 2.4, q.cz - q.side * 1.4 + Math.sin(a) * .5, G.COLS, 26, 2.4, 3, 6, 1.3); }
     }
 
     // ---------- every frame ----------
@@ -94,13 +115,14 @@
         const c = this.chars[i], s = p.team === 0 ? 1 : -1, sp = Math.hypot(p.vx, p.vz) / 4.4, run = sp > .55 && !p.armed, face = s > 0 ? Math.PI : 0; let yaw = face; if (run) { const mv = Math.atan2(p.vx, p.vz); let d = ((mv - face + 9.4248) % 6.2832) - 3.1416; yaw = face + G.clamp(d, -1.05, 1.05); }
         const mk = p.mv?.k, down = mk === 'dive' || p.down > .3, trick = mk === 'trick'; if (mk === 'dive') c.dyaw = Math.atan2(p.mv.vx ?? p.vx, p.mv.vz ?? p.vz); if (down) yaw = c.dyaw ?? face; else if (trick) yaw = face + Math.PI;
         const side = (b.x - p.x) * s, near = m.state === 'rally' && b.live && b.last !== p.team && Math.abs(b.z - p.z) < 5; c.bh = near && (c.bh ? side < 0 : side < -.25); // gets the paddle ready on the side the ball is coming to
+        if (this.dance(i, c, dt)) return;
         const r = c.root, turn = ((yaw - r.rotation.y) % 6.2832 + 9.4248) % 6.2832 - 3.1416; r.position.set(p.x, p.y || 0, p.z); r.rotation.y += turn * Math.min(1, dt * (down || trick ? 22 : 12)); c.update(dt, { air: p.y > .05 && mk !== 'dive', leap: true, dive: down, trick, bh: c.bh, speed: trick ? .5 : sp, ready: m.state !== 'over' && !m.over && sp < .5, look: G.clamp(-(b.x - p.x) * s * .12, -.6, .6) }); c.parts.paddle.scale.setScalar(p.fx.big ? 1.9 : 1); if (p.fx.shoes && sp > .3) this.burst.go(p.x, .1, p.z, '#3fb95a', 1, .4, .6, 2, .4); if (p.fx.fire) this.burst.go(p.x - s * -.4, 1, p.z, '#ff6a2a', 1, .3, 1, -1, .4); if (p.fx.next || p.fx.gold || p.fx.crowd) this.burst.go(p.x - s * -.4, 1, p.z, G.POWERS[p.fx.next || (p.fx.gold ? 'gold' : 'crowd')]?.c || '#ffffff', 1, .3, 1, -1, .4); if (p.slow) this.burst.go(p.x, 1, p.z, '#bfe4ff', 1, .5, .3, 3, .5);
       });
       this.ball.position.set(b.x, Math.max(C.R, b.y), b.z); this.ball.rotation.x += b.vz * dt * 3; this.ball.rotation.z -= b.vx * dt * 3; this.shadow.position.set(b.x, .03, b.z); this.shadow.scale.setScalar(1 + Math.max(0, b.y) * .22); this.shadow.material.opacity = .65 / (1 + Math.max(0, b.y) * .4);
       this.tp.unshift([b.x, b.y, b.z]); this.tp.length = Math.min(this.tp.length, 20); this.trail.forEach((q, i) => { const p = this.tp[(i + 1) * 2 - 1]; if (p && m.state === 'rally') q.position.set(...p); else q.position.y = -5; q.material.color.set(b.fire ? '#ff6a2a' : G.POWERS[b.sp]?.c || '#f4ff9a'); }); this.special(b, dt); if (b.fire && b.live) this.burst.go(b.x, b.y, b.z, ['#ff5a1f', '#ffc531'], 2, .6, .6, 1, .4);
       const L = m.landing, mineSide = L && b.live && Math.sign(L.z) === vs && b.last !== (vs < 0 ? 1 : 0); this.land.visible = !!mineSide && !b.bounces && !this.o.demo; if (this.land.visible) { this.land.position.set(L.x, .035, L.z); this.land.scale.setScalar(1 + .2 * Math.sin(t * 10)); this.land.material.color.set(m.inCourt(L.x, L.z) ? '#e9ff3a' : '#ff5a4f'); }
       if (this.me) { this.meRing.position.set(this.me.x, .028, this.me.z); }
-      this.aimStep(t); this.drawHazards(t, dt); this.burst.tick(dt); this.world.userData.tick(t, dt);
+      this.partyStep(dt); this.aimStep(t); this.drawHazards(t, dt); this.burst.tick(dt); this.world.userData.tick(t, dt);
       const nt = this.world.userData.court.userData.net; this.netWob = Math.max(0, (this.netWob || 0) - dt); nt.rotation.x = Math.sin(t * 40) * .12 * this.netWob;
       this.camStep(dt, t); if (!this.o.demo) this.hudStep(dt);
       if (this.o.drill && !this.done) { this.dr.t -= dt; if (this.dr.t <= 0) { this.done = true; this.o.onEnd?.(this); } }
@@ -142,7 +164,7 @@
           else { const c = h.t === 'pad' ? '#3ff0e0' : m.w.id === 'forest' ? '#e0742a' : '#dff4ff', d = mesh(new T.CircleGeometry(h.r, 24), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: .6, depthWrite: false }), 0, .018, 0, false); d.rotation.x = -Math.PI / 2; const g = new T.Group(); g.add(d); if (h.t === 'pad') for (let k = 0; k < 2; k++) { const a = mesh(new T.CircleGeometry(.24, 3), M('#1d2440', { basic: 1 }), 0, .022, k * .3 - .1, false); a.rotation.set(-Math.PI / 2, 0, Math.PI / 2); g.add(a); } o = { root: g, tick() { } }; }
           s.add(o.root); this.hz.set(i, o);
         }
-        o.root.position.set(h.x, h.t === 'air' ? h.y : 0, h.z); if (h.t === 'roam') o.root.rotation.y = Math.atan2(h.vx, h.vz); o.tick(t);
+        o.root.position.set(h.x, h.t === 'air' ? h.y : 0, h.z); if (this.party) o.root.visible = Math.hypot(h.x - this.party.cx, h.z - this.party.cz) > 3; if (h.t === 'roam') o.root.rotation.y = Math.atan2(h.vx, h.vz); o.tick(t);
         if (h.t === 'vent') { const k = h.state === 1 ? .35 + .35 * Math.sin(t * 22) : .12; o.d.material.opacity = h.state === 1 ? .55 : .22; o.r.material.opacity = h.state ? k + .3 : .15; o.r.scale.setScalar(h.state === 1 ? .3 + .7 * (1 - G.clamp(h.ph / 1.3, 0, 1)) : 1); if (o.co) { o.co.visible = h.state > 0; o.co.position.set(h.x, h.state === 1 ? .2 + h.ph * 7 : .2, h.z); } }
       });
       const live = new Set(); for (const q of m.orbs) { live.add(q.id); let o = this.orbs.get(q.id); if (!o) { o = G.orbModel(q.kind); s.add(o); this.orbs.set(q.id, o); } o.position.set(q.x, .7 + Math.sin(t * 3 + q.id) * .1, q.z); o.visible = q.life > 3 || Math.sin(t * 18) > 0; } for (const [id, o] of this.orbs) if (!live.has(id)) { s.remove(o); this.orbs.delete(id); }
@@ -150,6 +172,7 @@
     camStep(dt, t) {
       const c = this.camera, vs = this.vs, a = this.aspect || 1.6, me = this.me || { x: 0, z: 6 };
       if (this.o.demo) { const q = t * .07; c.position.set(Math.sin(q) * 13, 5.5 + Math.sin(q * 1.7) * 1.2, Math.cos(q) * 13); c.lookAt(0, .6, 0); return; }
+      if (this.party) { const q = this.party, port = a < .8, low = G.stage.h < 480, two = q.win.length > 1, s = Math.sin(q.t * .55) * .42, d = (port ? 4.3 : 5) + (two ? port ? 1.9 : .5 : 0), k = Math.min(1, dt * 3.4); c.position.lerp(new T.Vector3(q.cx + Math.sin(s) * d, port ? 1.75 : 1.6, q.cz + Math.cos(s) * d * q.side), k); this.lk.lerp(new T.Vector3(q.cx, port ? 1.15 : low ? 1.3 : 1.02, q.cz), Math.min(1, dt * 4)); c.lookAt(this.lk); return; }
       if (this.m.over) { const w = this.m.players.find(p => p.team === this.m.winner), q = t * .5; c.position.lerp(new T.Vector3(w.x + Math.sin(q) * 3.4, 1.9, w.z + Math.cos(q) * 3.4), Math.min(1, dt * 2.5)); this.lk = (this.lk || new T.Vector3()).lerp(new T.Vector3(w.x, 1, w.z), Math.min(1, dt * 4)); c.lookAt(this.lk); return; }
       const port = a < .8, tx = me.x * (port ? .5 : .32), y = port ? 9.2 : a < 1.2 ? 6.8 : 5.3, z = port ? 15 : a < 1.2 ? 14.4 : 13.9, k = this.camSnap ? 1 : 1 - Math.exp(-dt * 4); this.camSnap = false;
       this.cam.x += (tx - this.cam.x) * k; this.cam.z += ((me.z * vs - 6) * .16 - this.cam.z) * k; this.shake = Math.max(0, (this.shake || 0) - dt); const sh = G.S.set.shake ? this.shake * .35 : 0;

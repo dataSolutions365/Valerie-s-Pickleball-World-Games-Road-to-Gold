@@ -127,13 +127,14 @@
       if (!did) break; const q = new T.BufferGeometry(); names.forEach((n, k) => q.setAttribute(n, new T.Float32BufferAttribute(out[k], size[k]))); s = q;
     } return s;
   };
-  const bodyFit = (hips, skip, f) => {
+  // What hangs from the torso stays on it, so shirts lean and turn with the arms and head.
+  const bodyFit = (hips, skip, f, torso) => {
     const v = new T.Vector3(), n = new T.Vector3(), N = new T.Matrix3(), todo = []; hips.updateMatrixWorld(true); const inv = hips.matrixWorld.clone().invert();
     const walk = o => { if (skip.includes(o)) return; if (o.isMesh) todo.push(o); o.children.forEach(walk); }; walk(hips);
     for (const o of todo) {
       const m = inv.clone().multiply(o.matrixWorld), k = 'fit' + f.key + o.geometry.uuid + m.elements.map(e => e.toFixed(3)).join();
       const g = GG(k, () => { const q = o.geometry.clone().applyMatrix4(m), c = cut(q), p = c.attributes.position, w = c.attributes.normal; if (m.determinant() < 0) for (let i = 0; i < p.count; i += 3) for (const a of Object.values(c.attributes)) for (let j = 0; j < a.itemSize; j++) { const x = a.array[(i + 1) * a.itemSize + j]; a.array[(i + 1) * a.itemSize + j] = a.array[(i + 2) * a.itemSize + j]; a.array[(i + 2) * a.itemSize + j] = x; } for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); n.fromBufferAttribute(w, i); const y = v.y < 0 ? 0 : v.y, sx = f.x(y), t = Math.max(0, Math.min(1, v.z / .16 + .5)), sz = f.back(y) + (f.front(y) - f.back(y)) * t; p.setXYZ(i, v.x * sx, v.y, v.z * sz); n.set(n.x / sx, n.y, n.z / sz).normalize(); w.setXYZ(i, n.x, n.y, n.z); } return c; });
-      const r = mesh(g, o.material, 0, 0, 0, o.castShadow); r.renderOrder = o.renderOrder; r.receiveShadow = o.receiveShadow; o.parent.remove(o); hips.add(r);
+      const r = mesh(g, o.material, 0, 0, 0, o.castShadow); r.renderOrder = o.renderOrder; r.receiveShadow = o.receiveShadow; let up = o.parent; while (up !== hips && up !== torso) up = up.parent; if (up === torso) r.position.copy(torso.position).negate(); o.parent.remove(o); up.add(r);
     }
   };
   // Thicker or thinner arms and legs. Sleeves, cuffs and stripes go with them. Hands, feet and joints stay as they are.
@@ -171,6 +172,7 @@
       const th = grp(hips, .1 * s * (.55 + .45 * form.x(0)), 0, 0), kn = grp(th, 0, -.27, 0), fat = long || L.top === 'space' ? .088 : .07;
       add(th, mesh(cap(fat, .18), legCol, 0, -.13, 0)); add(kn, mesh(cap(fat - .01, .16), legCol, 0, -.12, 0), mesh(sph(.09, 12), shoeM, 0, -.265, .045), mesh(box(.15, .035, .25), M('#ffffff'), 0, -.33, .035), mesh(cyl(.066, .066, .05, 10), M('#ffffff'), 0, -.19, 0));
       kn.children[1].scale.set(.85, .75, 1.35);
+      if (['', 'skirt', 'tutu'].includes(L.bottom)) add(th, mesh(cyl(.08, .078, .15, 14), M('#' + new T.Color(L.bottom ? L.botCol : '#26304f').multiplyScalar(.72).getHexString()), 0, -.07, 0)); // short tights under every skirt, for flips and spins
       if (L.bottom === 'shorts') add(th, mesh(cyl(.105, .122, .26, 14), botM, 0, -.12, 0));
       if (L.bottom === 'cargo') { const d = M(shade(L.botCol, .8)); add(th, mesh(cyl(.105, .12, .3, 14), botM, 0, -.13, 0), mesh(box(.035, .11, .1), d, .108 * s, -.15, 0), mesh(box(.04, .03, .106), botM, .108 * s, -.1, 0)); }
       if (L.bottom === 'jeans') add(kn, mesh(cyl(.09, .092, .04, 14), M(shade(L.botCol, 1.35)), 0, -.18, 0));
@@ -183,7 +185,7 @@
     // torso
     const tor0 = P.torso = grp(hips, 0, .04, 0), body = add(tor0, mesh(cap(.185, .2), topM, 0, .21, 0)), D = grp(tor0); body.scale.set(1.02, 1, .82); // D: details that sit on the shirt
     const second = M(shade(L.topCol, .68)), white = M('#ffffff');
-    add(D, mesh(cyl(.189, .191, .125, 24), topM, 0, .055, 0)).scale.z = .83; // a straight hem
+    add(D, mesh(cyl(.189, .201, .125, 40), topM, 0, .055, 0)).scale.z = .83; // a straight hem
     if (L.top === 'jersey') for (const y of [.12, .24]) add(D, mesh(cyl(.194, .194, .05, 18), white, 0, y, 0)).scale.z = .82;
     if (L.top === 'polo') add(D, mesh(tor(.09, .028), white, 0, .43, 0)).rotation.x = Math.PI / 2;
     if (L.top === 'hoodie') { add(D, mesh(sph(.15, 12), second, 0, .42, -.1)).scale.set(1.1, .7, .7); add(D, mesh(box(.2, .1, .04), second, 0, .1, .15)); }
@@ -274,7 +276,7 @@
     if (L.extra === 'jetpack') for (const s of [-1, 1]) add(tor0, mesh(cap(.075, .22), M('#d5dbe8'), .09 * s, .24, -.22), mesh(cone(.06, .1, 10), M('#ff8a3c', { glow: .8 }), .09 * s, .02, -.22));
     if (L.extra === 'medal' || L.medal) G.hangMedal(tor0, L.medal || '#ffc531');
     if (P.cape) { P.cape.position.z *= form.back(.42); P.cape.scale.x = form.x(.4); }
-    tor0.userData.front = form.front(.22); bodyFit(hips, [P.lL, P.lR, P.aL, P.aR, P.head, neck, P.cape, ...(P.wings || [])], form);
+    tor0.userData.front = form.front(.22); bodyFit(hips, [P.lL, P.lR, P.aL, P.aR, P.head, neck, P.cape, ...(P.wings || [])], form, tor0);
 
     const st = { run: Math.random() * 6, sw: 0, swT: 0, kind: 'drive', cheer: 0, stun: 0, fall: 0, lean: 0, jump: 0 };
     return {
@@ -285,6 +287,7 @@
       update(dt, s = {}) {
         const sp = s.speed || 0, t = st.run += dt * (sp > .05 ? 9 + sp * 5 : 2.2), k = Math.min(1, sp), sn = Math.sin(t), P_ = P;
         const ease = 1 - Math.exp(-dt * 16), set = (o, x, y = 0, z = 0) => { o.rotation.x += (x - o.rotation.x) * ease; o.rotation.y += (y - o.rotation.y) * ease; o.rotation.z += (z - o.rotation.z) * ease; };
+        if (st.dance) { G.danceStep(P_, st, dt, form); if (P_.tail) P_.tail.rotation.x = -.15 + Math.sin(st.beat * 3.14) * .16; if (P_.cape) P_.cape.rotation.x = .2 + Math.sin(st.beat * 3.14) * .14; if (P_.wings) P_.wings.forEach((w, i) => w.rotation.y = (i ? -1 : 1) * (.35 + Math.sin(st.beat * 3.14) * .35)); return; } if (st.danced) G.danceStop(P_, st);
         const ready = s.ready ? 1 : 0, bend = ready * .32 * (1 - k * .5); st.stun = Math.max(0, st.stun - dt); st.cheer = Math.max(0, st.cheer - dt);
         if (s.dive) { set(P_.lL, .25, 0, -.12); set(P_.lR, -.1, 0, .12); set(P_.kL, .5); set(P_.kR, .15); set(P_.torso, -.25); P_.hips.position.y += (.62 - P_.hips.position.y) * ease; }
         else if (s.trick) { set(P_.lL, -.35, 0, -.42); set(P_.lR, -.35, 0, .42); set(P_.kL, .6); set(P_.kR, .6); set(P_.torso, .95); P_.hips.position.y += (.52 - P_.hips.position.y) * ease; }

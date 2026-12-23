@@ -10,12 +10,12 @@
     frame(a) { this.a = a; const w = G.stage.w, h = G.stage.h, c = this.camera, open = G.ui?.panelOpen; c.fov = a < .9 ? 44 : 34; // leave the side or the bottom free for the menu panel
       if (a < .9) c.setViewOffset(w, h, 0, h * (open ? .3 : .16), w, h); else c.setViewOffset(w, h, -w * (open ? .3 : .25), 0, w, h); }
     update(dt, t) {
-      this.t0 += dt; this.world.userData.tick(t, dt); const c = this.c, cam = this.camera; c.root.rotation.y = this.spin + Math.sin(t * .5) * .18; c.update(dt, { speed: 0, wave: this.t0 < 2.6 && !this.showPad, show: this.showPad });
+      this.t0 += dt; this.world.userData.tick(t, dt); const c = this.c, cam = this.camera, dn = this.showDance; if ((c.st.dance || '') !== (dn || '')) { c.st.dance = dn || ''; if (dn) c.st.danced = ''; } if (dn) { G.groove(dn); c.st.sw = 0; } c.root.rotation.y = this.spin + Math.sin(t * .5) * .18; c.update(dt, { speed: 0, wave: this.t0 < 2.6 && !this.showPad, show: this.showPad });
       const h = c.parts.hold; if (this.showPad) { c.root.updateMatrixWorld(true); h.quaternion.copy(h.parent.getWorldQuaternion(new T.Quaternion()).invert()); h.scale.setScalar(1.4); } else if (h.scale.x > 1) { h.rotation.set(Math.PI * .8, 0, 0); h.scale.setScalar(1); }
      
       if (this.mode === 'court') { const q = t * .16; cam.position.set(Math.sin(q) * 11, 8, Math.cos(q) * 13); cam.lookAt(0, 0, 0); c.root.visible = this.ball.visible = false; return; }
-      const by = Math.abs(Math.sin(t * 2.6)); this.ball.position.set(.95, .12 + by * 1.1, 4.7); this.ball.rotation.x = t * 3; if (!this.showPad && this.t0 > 3 && Math.floor(t / 5) !== this.lastS) { this.lastS = Math.floor(t / 5); c.swing(G.pick(['drive', 'lob', 'smash'])); }
-      cam.position.set(Math.sin(t * .12) * .5, 1.65, 10.2); cam.lookAt(0, .98, 4.4);
+      const by = Math.abs(Math.sin(t * 2.6)); this.ball.visible = !dn; this.ball.position.set(.95, .12 + by * 1.1, 4.7); this.ball.rotation.x = t * 3; if (!this.showPad && !dn && this.t0 > 3 && Math.floor(t / 5) !== this.lastS) { this.lastS = Math.floor(t / 5); c.swing(G.pick(['drive', 'lob', 'smash'])); }
+      const far = dn && this.a < .9; cam.position.set(Math.sin(t * .12) * .5, far ? 1.9 : 1.65, far ? 14.4 : 10.2); cam.lookAt(0, far ? .75 : .98, 4.4);
     }
   };
   G.CeremonyView = class {
@@ -31,7 +31,7 @@
     frame(a) { this.camera.fov = a < .8 ? 58 : 40; }
     update(dt, t) {
       const q = this.t0 += dt; this.world.userData.tick(t, dt); this.burst.tick(dt); this.world.userData.crowd?.userData.cheer(1.5);
-      [2, 1, 0].forEach((i, k) => { const c = this.pc[i]; if (c && !c.root.visible && q > 1 + k * 1.5) { c.root.visible = true; c.st.cheer = 99; G.sfx(i ? 'point' : 'win'); this.burst.go(c.root.position.x, 1.6, .4, G.COLS, 40, 2.6, 4, 7, 1); this.o.reveal?.(i); if (!i) { this.cup.visible = true; G.sfx('cheer'); } } }); this.pc.forEach(c => c.update(dt, { speed: 0 })); this.cup.position.set(0, 3.4 + Math.sin(q * 2) * .06, .2); this.cup.rotation.y = q;
+      [2, 1, 0].forEach((i, k) => { const c = this.pc[i]; if (c && !c.root.visible && q > 1 + k * 1.5) { c.root.visible = true; if (i) c.st.cheer = 99; else { c.st.near = true; c.st.dance = G.danceOf(this.o.podium[0].look.dance).id; } G.sfx(i ? 'point' : 'win'); this.burst.go(c.root.position.x, 1.6, .4, G.COLS, 40, 2.6, 4, 7, 1); this.o.reveal?.(i); if (!i) { this.cup.visible = true; G.sfx('cheer'); } } }); this.pc.forEach(c => c.update(dt, { speed: 0 })); if (this.pc[0]?.st.dance) G.groove(this.pc[0].st.dance); this.cup.position.set(0, 3.4 + Math.sin(q * 2) * .06, .2); this.cup.rotation.y = q;
       if (q > 3.8 && q > this.next) { this.next = q + .45 + Math.random() * .7; const x = (Math.random() - .5) * 22, y = 9 + Math.random() * 6, c = G.pick(G.COLS); G.sfx('firework'); for (let k = 0; k < 2; k++) this.burst.go(x, y, -14, [c, '#ffffff'], 60, 6, 4 - k * 6, 3, 1.3); }
       const a = Math.sin(q * .22) * .55, r = 10 - Math.min(2.1, q * .6), cam = this.camera; cam.position.set(Math.sin(a) * r, 2.7, Math.cos(a) * r); cam.lookAt(0, G.stage.h < 480 ? 1.45 : 1.75, 0);
     }

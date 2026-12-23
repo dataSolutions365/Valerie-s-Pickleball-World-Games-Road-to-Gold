@@ -39,8 +39,25 @@
 
   // A little generative band: bass, plucks and shaker in the world's own scale.
   G.music = world => { const id = world ? world.id : null; if (song && song.id === id) return; song = world ? { id, w: world } : null; if (ctx) play(); };
+  // The beat behind a victory dance. Call it every frame while someone dances: the world's own song waits, and comes back when the calls stop.
+  const KEYS = { hop: 0, side: 2, pump: 5, twist: 7 }; let gr = null;
+  G.groove = id => {
+    if (!ctx) return; if (gr?.id === id) { gr.seen = performance.now(); return; } if (gr) clearInterval(gr.timer); clearInterval(songTimer);
+    const r = G.rng(G.hash('groove' + id)), beat = 60 / G.danceOf(id).bpm / 2, hz = n => 440 * 2 ** ((n - 69) / 12), root = 40 + (KEYS[id] ?? Math.floor(r() * 9)), S = [0, 3, 5, 7, 10, 12, 15], bass = Array.from({ length: 8 }, (_, i) => i % 4 === 0 ? 0 : r() < .55 ? G.pick([0, 0, 3, 7, 10], r) : null), riff = Array.from({ length: 16 }, (_, i) => r() < (i % 2 ? .35 : .5) ? G.pick(S, r) : null), swing = beat * (r() < .4 ? .18 : 0), out = music;
+    const g = gr = { id, seen: performance.now(), timer: 0 }; let step = 0, next = ctx.currentTime + .03;
+    g.timer = setInterval(() => {
+      if (performance.now() - g.seen > 350) { clearInterval(g.timer); if (gr === g) { gr = null; play(); } return; }
+      if (G.S.set.music <= 0) return; if (next < ctx.currentTime) next = ctx.currentTime + .03;
+      while (next < ctx.currentTime + .2) {
+        const s = step % 16, t = next + (step % 2 ? swing : 0), bar = Math.floor(step / 16) % 4 === 3 ? 5 : 0;
+        if (s % 4 === 0 || s === 10) { tone(150, t, .16, 'sine', .95, 45, out); noise(t, .02, 1200, .2, .7, out); } if (s % 4 === 2) { noise(t, .13, 1700, .5, .8, out); noise(t + .012, .09, 2400, .3, .8, out); }
+        noise(t, .03, 8000, step % 2 ? .16 : .1, 1, out); if (bass[s % 8] !== null) tone(hz(root + bar + bass[s % 8]), t, beat * .9, 'sawtooth', .2, 0, out); if (bass[s % 8] !== null) tone(hz(root + bar + bass[s % 8]), t, beat * 1.1, 'sine', .45, 0, out);
+        if (riff[s] !== null) tone(hz(root + 24 + bar + riff[s]), t, beat * .8, 'square', .085, 0, out); step++; next += beat;
+      }
+    }, 60);
+  };
   function play() {
-    clearInterval(songTimer); if (!song) return;
+    if (gr) return; clearInterval(songTimer); if (!song) return;
     const w = song.w, r = G.rng(G.hash(w.id)), beat = 60 / w.bpm / 2, hz = n => 440 * 2 ** ((n - 69) / 12), S = w.scale;
     const deg = n => w.root + S[(n % S.length + S.length) % S.length] + 12 * Math.floor(n / S.length);
     const bass = [0, 0, 3, 2].map(x => x), mel = Array.from({ length: 32 }, () => r() < .58 ? Math.floor(r() * S.length * 1.6) + S.length : null);
