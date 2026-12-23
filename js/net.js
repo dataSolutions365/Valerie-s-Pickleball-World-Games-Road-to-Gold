@@ -41,6 +41,7 @@
     const swap = !mine || (o && newer(o, S)); if (!mine && !owner()) G.guestSlot(S); if (swap) switchTo(o); own(net.user.uid); net.hold = false; if (!o || !swap) await slow(slot().set(pack())).catch(() => G.cloudSave()); return !!swap;
   };
   const guest = async () => { try { await auth.signOut(); net.user = (await slow(auth.signInAnonymously())).user; } catch (e) { net.user = null; net.ready = false; boot = null; } net.hold = false; };
+  net.MAIL = 'noreply@' + CFG.authDomain; // who the reset email comes from
   net.reset = async email => { await net.start(); await auth.sendPasswordResetEmail(email); };
   net.signOut = async () => { await net.start(); await net.away?.(); if (net.account()) await slow(slot().set(pack())); clearTimeout(ct); ct = 0; net.hold = true; own(''); switchTo(G.guestSlot()); G.guestSlot(null); await guest(); };
   net.erase = async () => { await net.start(); await net.away?.(); const u = net.user, had = !!net.account(); clearTimeout(ct); clearTimeout(bt); S.train.on = false; await db.doc('saves/' + u.uid).delete(); await db.doc('testers/' + u.uid).delete(); await net.unpost(); await u.delete(); own(''); if (had) { switchTo(G.guestSlot()); G.guestSlot(null); } net.user = null; net.ready = false; S.online = false; boot = null; try { await firebase.app().delete(); } catch (e) { } S.set.share = S.set.online = false; G.saveNow(); };

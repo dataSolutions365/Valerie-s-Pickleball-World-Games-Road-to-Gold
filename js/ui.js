@@ -203,7 +203,7 @@
 
   // ---------- dialogs ----------
   ui.modal = o => { if (!o.over) root.innerHTML = ''; ui.closeModal(); const d = document.createElement('div'); d.className = 'modal'; d.setAttribute('role', 'dialog'); d.innerHTML = `<div class="panel"><h3>${esc(o.title)}</h3>${o.text ? `<p>${esc(o.text)}</p>` : ''}${o.html || ''}<p class="err" hidden></p><div class="row end">${o.no ? `<button class="btn plain" data-x="no">${esc(o.noLabel || 'Cancel')}</button>` : ''}${o.yes ? `<button class="btn ${o.red ? 'red' : ''}" data-x="yes">${esc(o.yes)}</button>` : ''}</div></div>`; root.append(d); const y = $('[data-x=yes]', d), n = $('[data-x=no]', d); if (y) { y.onclick = () => o.go(y, d); y.focus({ preventScroll: true }); } if (n) n.onclick = () => o.no(); o.wire?.(d); return d; };
-  ui.closeModal = () => $('.modal')?.remove(); ui.modalError = t => { const e = $('.modal .err'); if (e) { e.textContent = t; e.hidden = false; } };
+  ui.closeModal = () => $('.modal')?.remove(); ui.modalError = (t, good) => { const e = $('.modal .err'); if (e) { e.textContent = t; e.hidden = false; e.classList.toggle('good', !!good); } };
   const field = (id, n, type, x = '') => `<label class="f"><span>${n}</span><input id="${id}" type="${type}" ${x}></label>`;
   // Everyone picks a player name once, and can change it from the user icon or the Locker.
   function askName() {
@@ -225,7 +225,7 @@
       yes: up ? 'Create account' : 'Sign in', over: true, no: () => { ui.closeModal(); setup(); },
       wire: d => {
         $('#sw', d).onclick = () => account(!up); $$('input', d).forEach(i => i.onkeydown = e => { if (e.key === 'Enter') $('[data-x=yes]', d).click(); });
-        const f = $('#fp', d); if (f) f.onclick = async () => { const e = $('#ae', d).value.trim(); if (!e) return ui.modalError('Type your email first.'); try { await G.net.reset(e); ui.modalError('If that email has an account, a reset link is on its way.'); } catch (x) { ui.modalError(G.net.why(x)); } };
+        const f = $('#fp', d); if (f) f.onclick = async () => { const e = $('#ae', d).value.trim(); if (!e) return ui.modalError('Type your email first.'); f.disabled = true; f.textContent = 'Sending…'; try { await G.net.reset(e); if (f.isConnected) ui.modalError('If ' + e + ' has an account in this game, a reset link is on its way. It comes from ' + G.net.MAIL + ' and often lands in junk or spam. If nothing comes, check that this is the email you signed up with.', true); } catch (x) { if (f.isConnected) ui.modalError(G.net.why(x)); } f.disabled = false; f.textContent = 'Forgot password'; };
       },
       go: async (b, d) => {
         const e = $('#ae', d).value.trim(), p = $('#ap', d).value, was = b.textContent; if (!e || !p) return ui.modalError('Type your email and a password.');
