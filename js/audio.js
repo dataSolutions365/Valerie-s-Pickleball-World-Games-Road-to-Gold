@@ -41,25 +41,31 @@
   // ---------- music ----------
   // Recorded songs from js/songs.js, fetched the first time they are needed. A song that can't load leaves silence.
   const kept = new Map(), GAP = .1; // file name -> the decoded song. Only the current song and the last two dances stay in memory.
-  let want = null, cur = null, gr = null;
+  let want = null, at = null, cur = null, gr = null;
   const on = () => ctx && G.S.set.music > 0;
+  const decode = (c, b) => new Promise((ok, no) => { c.decodeAudioData(b, ok, no)?.catch(() => { }); });
+  // A player's own song can be several minutes long, so it is unpacked at a lower rate to save memory. The data is copied, because decoding uses it up.
+  G.decodeSong = data => { let c = ctx; try { c = new OfflineAudioContext(2, 1, 32000); } catch (e) { } return decode(c, data.slice(0)); };
   const load = (s, dance) => {
     if (kept.has(s.f)) { const k = kept.get(s.f); kept.delete(s.f); kept.set(s.f, k); return k.p; }
-    const p = fetch('music/' + s.f + '.mp3').then(r => { if (!r.ok) throw Error(s.f); return r.arrayBuffer(); }).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)));
+    const p = s.own ? G.decodeSong(s.own) : fetch('music/' + s.f + '.mp3').then(r => { if (!r.ok) throw Error(s.f); return r.arrayBuffer(); }).then(b => decode(ctx, b));
     kept.set(s.f, { p, dance }); p.catch(() => kept.delete(s.f)); const same = [...kept].filter(([, k]) => !!k.dance === !!dance); for (const [f] of same.slice(0, -(dance ? 2 : 1))) kept.delete(f); return p;
   };
   const ramp = (g, v, len) => { const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(v, t + len); };
   const start = (s, buf, vol, fade) => {
-    const src = ctx.createBufferSource(), g = ctx.createGain(), from = s.len ? GAP : 0, t = ctx.currentTime + .02; src.buffer = buf; src.loop = true; if (s.len) { src.loopStart = GAP; src.loopEnd = GAP + s.len; }
-    g.gain.value = 0; src.connect(g).connect(music); src.start(t, from); ramp(g, vol, fade); return { s, src, g, t };
+    const src = ctx.createBufferSource(), lv = ctx.createGain(), g = ctx.createGain(), from = s.len ? GAP : 0, t = ctx.currentTime + .02; src.buffer = buf; src.loop = true; if (s.len) { src.loopStart = GAP; src.loopEnd = GAP + s.len; }
+    lv.gain.value = s.gain || 1; g.gain.value = 0; src.connect(lv).connect(g).connect(music); src.start(t, from); ramp(g, vol, fade); return { s, src, g, t };
   };
   const stop = (o, len) => { if (!o) return; ramp(o.g, 0, len); o.src.stop(ctx.currentTime + len + .05); };
   const play = () => {
     if (!on()) return; const s = want; if (cur && cur.s !== s) { stop(cur, .6); cur = null; } if (!s || cur) return;
-    load(s).then(b => { if (want !== s || cur || !on()) return; cur = start(s, b, gr?.now ? 0 : 1, .8); if (s !== G.SONGS.menu) load(G.danceSong(G.S.look.dance), true).catch(() => { }); }).catch(() => { });
+    load(s).then(b => { if (want !== s || cur || !on()) return; cur = start(s, b, gr?.now ? 0 : 1, .8); if (at !== 'menu') load(G.danceSong(G.S.look.dance), true).catch(() => { }); }).catch(() => { });
   };
-  // The song for a place: a world, 'menu', or nothing. Asking again for the song that is playing changes nothing.
-  G.music = w => { want = w ? w === 'menu' ? G.SONGS.menu : G.SONGS.worlds[w.id] || G.SONGS.menu : null; if (ctx) play(); };
+  // The song for a place, 'menu' or a world's id: the player's own (mysongs.js) or the game's.
+  G.songFor = id => G.ownSongs?.[id] || G.SONGS.worlds[id] || G.SONGS.menu;
+  // Starts the song for a place: a world, 'menu', or nothing. Asking again for the song that is playing changes nothing.
+  G.music = w => { at = w ? w.id || w : null; want = at && G.songFor(at); if (ctx) play(); };
+  G.musicAgain = () => { want = at && G.songFor(at); if (ctx) play(); }; // after a player's own song is added, removed or loaded
   // The Music page plays any song by itself. G.music puts the usual one back. Fails if the song can't load.
   G.trySong = s => { want = s; if (!ctx || !s) { if (ctx) play(); return Promise.resolve(); } const p = load(s); play(); return p; };
   G.songNow = () => want;

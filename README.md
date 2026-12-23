@@ -81,6 +81,7 @@ This plays computer-only games through the real rules engine in every world and 
 | `js/play.js`, `js/ui.js` | Game flow, rewards and screens |
 | `models/` | 3D models from Hyper3D, cut down to 8,000 triangles and one 1024 px picture each: trophy (ceremonies), statue (Ember Isle), rover (Lunar Orbit). Loaded only where they appear |
 | `music/` | Songs, each downloaded only when it is needed. To swap one, add the MP3 here and change its line in `js/songs.js`. The Music page on the main menu plays them all |
+| `js/mysongs.js` | Players' own songs, picked on the Music page for the menus or a world. They are kept in the browser on that device and are never uploaded or played to opponents |
 | `art/` | Title picture, the picture shown when the link is shared, and one picture per world in `art/worlds/` |
 | `lib/`, `fonts/` | three.js, Firebase and fonts, stored here so nothing loads from other sites |
 
