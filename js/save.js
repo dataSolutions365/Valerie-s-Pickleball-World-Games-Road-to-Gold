@@ -16,7 +16,7 @@
   let timer = 0;
   G.save = () => { S.at = Date.now(); clearTimeout(timer); timer = setTimeout(G.saveNow, 400); };
   G.saveNow = () => { clearTimeout(timer); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } G.cloudSave?.(); };
-  G.adopt = other => { const f = merge(fresh(), other); f.named = f.named || !['Valerie', 'Player'].includes(f.name); for (const k in S) delete S[k]; Object.assign(S, f); G.matchUp?.(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
+  G.adopt = other => { const f = merge(fresh(), other); f.named = f.named || !['Valerie', 'Player'].includes(f.name); for (const k in S) delete S[k]; Object.assign(S, f); G.matchUp?.(); G.checkRank(); G.checkTrophies(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
   // The guest's save while someone is signed in: read it, or pass a save to store and null to clear.
   G.guestSlot = (...a) => { const k = KEY + '-guest'; try { if (!a.length) return JSON.parse(localStorage.getItem(k)); a[0] ? localStorage.setItem(k, JSON.stringify(a[0])) : localStorage.removeItem(k); } catch (e) { } return null; };
   G.resetSave = () => { const f = fresh(); for (const k in S) delete S[k]; Object.assign(S, f); G.save(); };
@@ -40,7 +40,7 @@
     if (TALLY[stat]) G.tally(TALLY[stat], n, mode === 'max');
     const s = S.stats; s[stat] = mode === 'max' ? Math.max(s[stat] || 0, n) : (s[stat] || 0) + n;
     for (const a of G.ACH) if (a.stat === stat && !S.ach[a.id] && s[stat] >= a.goal) { S.ach[a.id] = G.today(); S.coins += a.coins; G.toast?.(a.n, a.d + ' · ' + a.coins + ' coins', 'trophy'); G.sfx?.('unlock'); }
-    if (['played', 'wins', 'stars', 'cups'].includes(stat)) G.checkRank();
+    if (['played', 'wins', 'stars', 'cups'].includes(stat)) { G.checkRank(); G.checkTrophies(); }
     checkDaily(); G.save();
   };
   G.daily = () => { const t = G.today(), D = S.daily; if (D.date !== t) { S.daily = { date: t, base: { ...S.stats }, done: [], match: false }; } return S.daily; };

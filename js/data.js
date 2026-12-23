@@ -157,7 +157,7 @@ G.SERVES = [
 ];
 G.serveStyle = id => G.SERVES.find(s => s.id === id) || G.SERVES[0];
 
-G.defaultLook = () => ({ gender: '', skin: '#e3a878', hair: 'pony', hairCol: '#4a2c1a', face: 'smile', top: 'tee', topCol: '#ff5a4f', bottom: 'skirt', botCol: '#ffffff', outfit: 'none', shoeCol: '#d8f03a', hat: 'none', hatCol: '#ffffff', glasses: 'none', extra: 'none', extraCol: '#ffc531', paddle: 'classic', padArt: '', rank: '', vet: '', bod: 'mid', mus: '0', tall: 'mid', size: 1 });
+G.defaultLook = () => ({ gender: '', skin: '#e3a878', hair: 'pony', hairCol: '#4a2c1a', face: 'smile', top: 'tee', topCol: '#ff5a4f', bottom: 'skirt', botCol: '#ffffff', outfit: 'none', shoeCol: '#d8f03a', hat: 'none', hatCol: '#ffffff', glasses: 'none', extra: 'none', extraCol: '#ffc531', paddle: 'classic', padArt: '', rank: '', group: '', vet: '', bod: 'mid', mus: '0', tall: 'mid', size: 1 });
 
 // Girls and boys have their own hair and clothes, plus the ones both share.
 G.fits = (look, it) => !it?.g || !look.gender || look.gender === 'none' || it.g === look.gender;

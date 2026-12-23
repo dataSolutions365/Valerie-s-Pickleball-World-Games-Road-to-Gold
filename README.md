@@ -18,7 +18,7 @@ There are eleven main worlds (beach, meadow, jungle, autumn forest, snowy mounta
 
 Players earn coins, medals, trophies and achievements. They can pick a gender (girl, boy or neither), body size, muscles and height, and change their character, outfit (32 full ones to suit the worlds), accessories and paddle, raise speed, strength, control and reach, unlock seven serve styles, build a team, and design their own courts.
 
-In a rally, the Jump button turns into Fire slam, Dive or Trick shot when that move is possible. Playing and winning earns ranks from Private to General. Players can design a paddle with patterns and insignia, wear veteran outfits and show a veteran badge. All insignia are original drawings, not real service emblems.
+In a rally, the Jump button turns into Fire slam, Dive or Trick shot when that move is possible. Playing and winning earns ranks from Private to General. Trophies (world champions beaten, course gold medals and tournament wins) put players in a group: Rookie, Bronze, Silver, Gold, Diamond or Champion. Groups show by names online, and the high scores can be viewed by group. Players can design a paddle with patterns and insignia, wear veteran outfits and show a veteran badge. All insignia are original drawings, not real service emblems.
 
 Girls and boys each have their own hair and clothes, plus the ones both share, and "Neither" can wear everything. In `js/data.js`, `g` on an item says who it is for and `G.MATCH` says what it turns into on the other side. Body choices only change how a player looks. Clothes are bent to fit every body in `bodyFit` in `js/art.js`, so new outfits need no extra work.
 
@@ -68,6 +68,7 @@ This plays computer-only games through the real rules engine in every world and 
 | --- | --- |
 | `js/data.js` | Worlds, opponents, items, paddles, power-ups, cups, achievements |
 | `js/sim.js` | Pickleball rules, ball physics, computer players, hazards. No drawing code |
+| `js/trophies.js` | Trophy groups and the badges for special wins |
 | `js/ranks.js` | Ranks, veteran badge and the paddle designer's patterns and insignia |
 | `js/match.js`, `js/course.js`, `js/explore.js`, `js/scenes.js` | The 3D match, obstacle course, adventure, menu and ceremony views |
 | `js/art.js` | Characters, courts and worlds, all built in code |

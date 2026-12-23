@@ -25,12 +25,13 @@
   G.VETS = { vet: { n: 'Veteran', t: 'For people who have served.', d: G.BADGES.find(b => b.id === 'veteran').d, c: ['#ffc531', '#8f1d2c'] }, thanks: { n: 'Thank a veteran', t: 'For anyone who wants to honor them.', d: [['M12 21C5 15.500 2 12 2 8a5 5 0 0 1 10-1.500A5 5 0 0 1 22 8c0 4-3 7.500-10 13z', 'i'], [star5(12, 11.300, 5.200), 'e']], c: ['#ff5a4f', '#ffffff'] } };
 
   const svg = (d, i, e, label, cls) => `<svg viewBox="0 0 24 24" class="ins ${cls || ''}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${d.map(([p, c]) => `<path d="${p}" style="fill:${c === 'i' ? i : e}"/>`).join('')}</svg>`;
+  G.shapes = { star5, dot, gem, svg };
   G.rankIcon = (r, i = '#ffc531', e = '#10264a') => { const k = G.RANKS[+r]; return r === '' || r === undefined || r === null || !k ? '' : svg(k.d, i, e, k.n); };
   G.vetIcon = v => G.VETS[v] ? svg(G.VETS[v].d, ...G.VETS[v].c, G.VETS[v].n) : '';
-  // The same two things as small numbers, for the online list and the high scores.
-  const V = ['', 'vet', 'thanks']; G.badgeRow = () => ({ rk: G.rank(), vb: Math.max(0, V.indexOf(G.S.look.vet)) }); G.badgeRead = d => ({ rank: Number.isInteger(d.rk) && G.RANKS[d.rk] ? String(d.rk) : '', vet: V[d.vb] || '' });
-  // Rank and veteran badge, in front of a name.
-  G.insignia = l => G.rankIcon(l?.rank) + G.vetIcon(l?.vet);
+  // Trophy group, rank and badge as small numbers, for the online list and the high scores.
+  const V = ['', 'vet', 'thanks']; G.badgeRow = () => ({ tg: G.group(), rk: G.rank(), vb: Math.max(0, V.indexOf(G.S.look.vet)) }); G.badgeRead = d => ({ rank: Number.isInteger(d.rk) && G.RANKS[d.rk] ? String(d.rk) : '', vet: V[d.vb] || '', group: Number.isInteger(d.tg) && G.GROUPS[d.tg] ? String(d.tg) : '' });
+  // Trophy group, rank and veteran badge, in front of a name.
+  G.insignia = l => G.groupIcon(l?.group) + G.rankIcon(l?.rank) + G.vetIcon(l?.vet);
   G.badgeIcon = (id, i, e, rank) => { const b = id === 'rank' ? G.RANKS[+rank || 0] : G.BADGES.find(b => b.id === id); return svg(b?.d || [], i, e); };
 
   // ---------- paddle designs ----------

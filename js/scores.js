@@ -27,11 +27,12 @@
   net.forgetSent = () => { sent = {}; };
 
   const val = (r, k) => { const v = isTime(k) ? r.times?.[k.slice(2)] : r[k]; return typeof v === 'number' && isFinite(v) ? v : 0; };
-  net.board = async (when, k) => {
-    await net.start(); await net.post().catch(() => { });
-    const q = await slow(net.db.collection(col(when)).orderBy(field(k), isTime(k) ? 'asc' : 'desc').limit(30).get({ source: 'server' }));
-    const rows = q.docs.map(d => ({ me: d.id === net.user.uid, name: G.cleanName(d.data().name), team: G.cleanName(d.data().team, 'Team'), ...G.badgeRead(d.data()), v: val(d.data(), k) })).filter(r => r.v > 0);
-    rows.forEach((r, i) => { r.place = i && rows[i - 1].v === r.v ? rows[i - 1].place : i + 1; }); return rows;
+  // With a trophy group (a number), only players in that group. Those are sorted here, because the server would need an index for every list.
+  net.board = async (when, k, group = '') => {
+    await net.start(); await net.post().catch(() => { }); const one = group !== '', c = net.db.collection(col(when));
+    const q = await slow((one ? c.where('tg', '==', +group).limit(200) : c.orderBy(field(k), isTime(k) ? 'asc' : 'desc').limit(30)).get({ source: 'server' }));
+    const rows = q.docs.map(d => ({ me: d.id === net.user.uid, name: G.cleanName(d.data().name), team: G.cleanName(d.data().team, 'Team'), ...G.badgeRead(d.data()), v: val(d.data(), k) })).filter(r => r.v > 0); if (one) rows.sort((a, b) => isTime(k) ? a.v - b.v : b.v - a.v);
+    rows.forEach((r, i) => { r.place = i && rows[i - 1].v === r.v ? rows[i - 1].place : i + 1; }); return rows.filter((r, i) => i < 30 || r.me);
   };
   // Counting on the server costs one read however long the board is.
   const count = net.count = async (path, where) => {

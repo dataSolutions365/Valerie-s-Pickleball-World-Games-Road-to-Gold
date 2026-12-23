@@ -6,7 +6,7 @@ service cloud.firestore {
     function count(v, max) { return v is int && v >= 0 && v <= max; }
     function word(v) { return v is string && v.size() > 0 && v.size() <= 14; }
     function got(d, k, max) { return !(k in d) || count(d[k], max); }
-    function badge(d) { return got(d, 'rk', 10) && got(d, 'vb', 2); }
+    function badge(d) { return got(d, 'tg', 5) && got(d, 'rk', 10) && got(d, 'vb', 2); }
     function lap(t, w) { return !(w in t) || (t[w] is number && t[w] >= 5 && t[w] <= 1000); }
     function laps(t) {
       return t is map && t.keys().hasOnly(['beach', 'meadow', 'jungle', 'forest', 'snow', 'desert', 'ruins', 'volcano', 'city', 'space', 'arena', 'candy', 'atlantis', 'golden'])
@@ -37,7 +37,7 @@ service cloud.firestore {
       allow delete: if me(uid);
       allow create, update: if me(uid) && allTime(request.resource.data);
       function allTime(d) {
-        return d.keys().hasOnly(['name', 'team', 'stars', 'wins', 'played', 'aces', 'rally', 'target', 'golds', 'times', 'rk', 'vb', 'at']) && badge(d)
+        return d.keys().hasOnly(['name', 'team', 'stars', 'wins', 'played', 'aces', 'rally', 'target', 'golds', 'times', 'tg', 'rk', 'vb', 'at']) && badge(d)
           && word(d.name) && word(d.team) && d.at == request.time
           && got(d, 'stars', 210) && got(d, 'wins', 100000) && got(d, 'played', 200000) && got(d, 'aces', 500000)
           && got(d, 'rally', 2000) && got(d, 'target', 500) && got(d, 'golds', 14)
@@ -51,7 +51,7 @@ service cloud.firestore {
       allow delete: if me(uid);
       allow create, update: if me(uid) && current(id) && recent(request.resource.data);
       function recent(d) {
-        return d.keys().hasOnly(['name', 'team', 'stars', 'wins', 'played', 'aces', 'rally', 'target', 'golds', 'times', 'rk', 'vb', 'at']) && badge(d)
+        return d.keys().hasOnly(['name', 'team', 'stars', 'wins', 'played', 'aces', 'rally', 'target', 'golds', 'times', 'tg', 'rk', 'vb', 'at']) && badge(d)
           && word(d.name) && word(d.team) && d.at == request.time
           && got(d, 'stars', 210) && got(d, 'wins', 2000) && got(d, 'played', 2000) && got(d, 'aces', 10000)
           && got(d, 'rally', 2000) && got(d, 'target', 500) && got(d, 'golds', 2000)
@@ -76,7 +76,7 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow delete: if me(uid);
       allow create, update: if me(uid) && open(request.resource.data);
-      function open(d) { return d.keys().hasOnly(['name', 'lv', 'rk', 'vb', 'st', 'at']) && badge(d) && word(d.name) && count(d.lv, 999) && d.st in ['free', 'busy', 'away'] && d.at == request.time; }
+      function open(d) { return d.keys().hasOnly(['name', 'lv', 'tg', 'rk', 'vb', 'st', 'at']) && badge(d) && word(d.name) && count(d.lv, 999) && d.st in ['free', 'busy', 'away'] && d.at == request.time; }
     }
 
     // Challenges, named sender_receiver so each player can have only one waiting for another. Only those two can see it.

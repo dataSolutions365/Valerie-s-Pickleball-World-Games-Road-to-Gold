@@ -63,3 +63,12 @@ test('girls and boys wear their own hair and clothes, and switching back brings 
   const l = G.defaultLook(), past = {}; G.setGender(l, 'girl', past); Object.assign(l, { hair: 'braids', outfit: 'gown', hat: 'tiara' }); G.setGender(l, 'boy', past); ok(l); assert.equal(l.outfit, 'royal'); l.hair = 'quiff'; G.setGender(l, 'girl', past); assert.deepEqual([l.hair, l.outfit, l.hat], ['braids', 'gown', 'tiara']); G.setGender(l, 'boy', past); assert.equal(l.hair, 'quiff');
   for (const w of G.WORLDS) for (const n of w.foes) { const f = G.foeLook(n, w.id); assert(f.gender); ok(f); }
 });
+
+test('trophy groups count past wins, and match what the rules accept', () => {
+  for (const f of ['ranks', 'trophies']) (0, eval)(fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8'));
+  const S = { career: {}, cups: {} }; assert.equal(G.trophies(S).all, 0); assert.equal(G.group(0), 0);
+  S.career.beach = [3, 3, 1, 1, 1]; S.career.jungle = [1, 2, 0, 0, 0]; S.cups.bronze = { gold: 9, silver: 1, bronze: 0 }; S.cups.silver = { gold: 0, silver: 4, bronze: 0 };
+  assert.deepEqual(G.trophies(S), { champs: 1, courses: 1, cups: 3, all: 5 }); assert.equal(G.GROUPS[G.group(5)].n, 'Silver'); assert.equal(G.GROUPS[G.group(4)].n, 'Bronze');
+  assert(G.GROUPS.at(-1).need <= G.WORLDS.length * 2 + G.CUPS.length * G.CUP_MAX); assert(fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8').includes(`got(d, 'tg', ${G.GROUPS.length - 1})`));
+  assert.equal(G.badgeRead({ tg: 3, rk: 2 }).group, '3'); assert.equal(G.badgeRead({ tg: 9 }).group, ''); assert.equal(G.badgeRead({}).group, ''); assert.equal(G.groupIcon(undefined), ''); assert.equal(new Set(G.WINS.map(w => w.id)).size, 20); assert(G.WINS.every(w => w.p.every(p => typeof p === 'string' && !p.includes('NaN')) && w.bg));
+});
