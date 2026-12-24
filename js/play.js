@@ -1,7 +1,7 @@
 // Starts every kind of game and hands out rewards when it ends.
 (() => {
   const S = G.S, ui = () => G.ui, play = G.play = {};
-  const enter = view => { G.ui.clear(); G.stage.set(view); G.input.clear(); G.input.active = true; };
+  const enter = view => { G.road.clear(); G.ui.clear(); G.stage.set(view); G.input.clear(); G.input.active = true; };
   const leave = () => { document.getElementById('hud').hidden = true; G.input.active = false; G.input.local2 = false; G.input.clear(); };
   play.retry = null; play.quit = null;
 
@@ -18,7 +18,7 @@
   };
   const wonToday = () => { const n = G.period('d').wins; return { when: 'd', k: 'wins', v: n, t: n + (n === 1 ? ' match' : ' matches') + ' won today' }; };
   function commit(m, win, o) {
-    G.did(win ? 'win' : 'play', o.world.id); const was = S.stats.longRally || 0; G.hs = [];
+    G.road.arm(); G.did(win ? 'win' : 'play', o.world.id); const was = S.stats.longRally || 0; G.hs = [];
     const s = m.stats; for (const k of ['aces', 'perfects', 'dinks', 'smashes', 'lobs', 'powers', 'points', 'slams', 'dives', 'tricks', 'left', 'right']) if (s[k]) G.bump(k, s[k]); G.bump('longRally', s.longRally, 'max'); G.bump('played'); if (win) { G.bump('wins'); if (o.doubles) G.bump('doublesWins'); if (m.score[1] === 0 && m.to >= 5) G.bump('flawless'); }
     G.train.hit('match'); if (!S.set.assist) G.train.hit('steer'); G.train.stats();
     if (s.longRally > was && s.longRally >= 5) G.hs.push({ when: 'all', k: 'rally', v: s.longRally, best: true, t: 'Longest rally: ' + s.longRally + ' shots' }); else if (win) G.hs.push(wonToday());
@@ -104,14 +104,15 @@
       if (P.host) timer = setTimeout(() => G.friends.deal(P, { ...c, players: pl.map((q, i) => P.gone.has(i) ? { ...q, ai: true, skill: .5 } : q) }, c.r + 1), 7000);
     };
     if (c.kind === 'match' || c.kind === 'cup') {
-      const cup = c.kind === 'cup', t = me.team, cfg = { world: w, even: !c.powers, to: cup ? 5 : 7, scoring: 'rally', wx: w.wx[c.wx], hazards: true, powers: true, rules: c.rules, players: pl.map((q, i) => ({ ...q, ctl: i === you ? 'me' : q.ai && P.host ? 'ai' : 'net' })) }; let m, sync;
+      const cup = c.kind === 'cup', t = me.team; let stake = null; if (!cup) G.week.stake(pl.filter(q => q.team !== t && !q.ai)).then(s => { stake = s; if (s && !ended) G.toast('Beat ' + s.name + ' for ' + s.pts + ' points!', s.why, 'trophy'); }).catch(() => { });
+      const cfg = { world: w, even: !c.powers, to: cup ? 5 : 7, scoring: 'rally', wx: w.wx[c.wx], hazards: true, powers: true, rules: c.rules, players: pl.map((q, i) => ({ ...q, ctl: i === you ? 'me' : q.ai && P.host ? 'ai' : 'net' })) }; let m, sync;
       if (P.host) { m = new G.Match(cfg); m.players.forEach((p, i) => { p.assist = pl[i].assist; }); m.haz = c.haz; sync = new G.net.HostSync(P, m); } else { m = new G.net.RemoteMatch({ ...cfg, haz: c.haz }, P); sync = new G.net.GuestSync(P); }
       P.onLeft = i => {
         if (ended || m.over) return; const left = others.filter(j => !P.gone.has(j)); if (P.host && left.length) { m.players[i].ctl = 'ai'; m.players[i].plan = null; } if (i && left.length) return G.toast(pl[i].name + ' left', 'The computer is playing for them', 'people');
         leave(); end(); ui().result({ title: 'Connection lost', score: m.score.join(' – '), sub: pl[i].name + ' left the game.', home: out });
       };
       return begin(new G.MatchView({ match: m, world: w, wx: w.wx[c.wx], viewTeam: t, online: sync, cup, title: (cup ? 'Match ' + (c.r + 1) + ' of 3' : c.rules === 'official' ? 'Online match · Official rules' : 'Online match') + (c.powers ? ' · Powers' : ' · No powers'), onEnd: () => {
-        const win = m.winner === t; if (!cup) end(); leave(); G.did(win ? 'online' : 'play', w.id); G.bump('played'); if (win) G.bump('wins'); G.hs = win ? [wonToday()] : []; if (cup) return standings(m); G.train.together(c); const names = pl.filter(q => q.team !== t).map(q => q.name).join(' and ');
+        const win = m.winner === t; if (!cup) end(); leave(); G.road.arm(); G.did(win ? 'online' : 'play', w.id); G.bump('played'); if (win) { G.bump('wins'); if (G.week.collect(stake)) G.road.beat(stake); } else G.road.lost(pl.filter(q => q.team !== t && q.uid).map(q => q.uid)); G.hs = win ? [wonToday()] : []; if (cup) return standings(m); G.train.together(c); const names = pl.filter(q => q.team !== t).map(q => q.name).join(' and ');
         ui().result({ title: win ? 'You win!' : names + (pl.length > 2 ? ' win' : ' wins'), score: (t ? m.score.slice().reverse() : m.score).join(' – '), ...pay(win), again, home: out });
       } }));
     }

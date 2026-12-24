@@ -4,7 +4,7 @@
   G.audioStart = () => {
     if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
     try {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.onstatechange = () => { if (ctx.state === 'running') play(); };
       master = ctx.createGain(); music = ctx.createGain(); master.connect(ctx.destination); music.connect(ctx.destination);
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       G.volume();
@@ -44,11 +44,12 @@
   let want = null, at = null, cur = null, gr = null;
   const on = () => ctx && G.S.set.music > 0;
   const decode = (c, b) => new Promise((ok, no) => { c.decodeAudioData(b, ok, no)?.catch(() => { }); });
-  // A player's own song can be several minutes long, so it is unpacked at a lower rate to save memory. The data is copied, because decoding uses it up.
+  // Songs can be several minutes long, so they are unpacked at a lower rate. That takes a third less memory, which phones run short of, and
+  // loses nothing at the quality the MP3s are saved in. The data is copied, because decoding uses it up.
   G.decodeSong = data => { let c = ctx; try { c = new OfflineAudioContext(2, 1, 32000); } catch (e) { } return decode(c, data.slice(0)); };
   const load = (s, dance) => {
     if (kept.has(s.f)) { const k = kept.get(s.f); kept.delete(s.f); kept.set(s.f, k); return k.p; }
-    const p = s.own ? G.decodeSong(s.own) : fetch('music/' + s.f + '.mp3').then(r => { if (!r.ok) throw Error(s.f); return r.arrayBuffer(); }).then(b => decode(ctx, b));
+    const p = s.own ? G.decodeSong(s.own) : fetch('music/' + s.f + '.mp3').then(r => { if (!r.ok) throw Error(s.f); return r.arrayBuffer(); }).then(G.decodeSong);
     kept.set(s.f, { p, dance }); p.catch(() => kept.delete(s.f)); const same = [...kept].filter(([, k]) => !!k.dance === !!dance); for (const [f] of same.slice(0, -(dance ? 2 : 1))) kept.delete(f); return p;
   };
   const ramp = (g, v, len) => { const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(v, t + len); };
@@ -57,10 +58,14 @@
     lv.gain.value = s.gain || 1; g.gain.value = 0; src.connect(lv).connect(g).connect(music); src.start(t, from); ramp(g, vol, fade); return { s, src, g, t };
   };
   const stop = (o, len) => { if (!o) return; ramp(o.g, 0, len); o.src.stop(ctx.currentTime + len + .05); };
-  const play = () => {
-    if (!on()) return; const s = want; if (cur && cur.s !== s) { stop(cur, .6); cur = null; } if (!s || cur) return;
-    load(s).then(b => { if (want !== s || cur || !on()) return; cur = start(s, b, gr?.now ? 0 : 1, .8); if (at !== 'menu') load(G.danceSong(G.S.look.dance), true).catch(() => { }); }).catch(() => { });
+  // The song before keeps playing until the next one is ready, so a slow connection never means silence. A song that fails is tried again.
+  let again = 0; const play = cut => {
+    if (!on()) return; clearTimeout(again); const s = want; if (cur && cur.s !== s && (!s || cut === true)) { stop(cur, .6); cur = null; } if (!s || cur?.s === s) return;
+    load(s).then(b => { if (want !== s || cur?.s === s || !on()) return; stop(cur, .6); cur = start(s, b, gr?.now ? 0 : 1, .8); if (at !== 'menu') load(G.danceSong(G.S.look.dance), true).catch(() => { }); }).catch(() => { if (want === s) { clearTimeout(again); again = setTimeout(play, 4000); } });
   };
+  addEventListener('online', () => play());
+  // Downloads a world's song ahead of time, while the player looks at the world's page.
+  const warmed = {}; G.warm = id => { const s = G.songFor(id); if (!on() || s.own || warmed[s.f]) return; warmed[s.f] = 1; fetch('music/' + s.f + '.mp3').then(r => r.arrayBuffer()).catch(() => { delete warmed[s.f]; }); };
   // The song for a place, 'menu', a world's id or 'final': the player's own (mysongs.js) or the game's. The final is in the Grand Arena, so a player's own song for the arena plays there too.
   const own = id => G.ownSongs?.[id === 'final' ? 'arena' : id];
   G.songFor = id => own(id) || (id === 'final' ? G.SONGS.final : G.SONGS.worlds[id]) || G.SONGS.menu;
@@ -72,7 +77,7 @@
   G.hipHop = () => [G.SONGS.menu, G.SONGS.worlds.arena, G.SONGS.worlds.city, ...G.SONGS.hiphop];
   G.musicAgain = () => { want = songAt(); if (ctx) play(); }; // after a player's own song is added, removed or loaded
   // The Music page plays any song by itself. G.music puts the usual one back. Fails if the song can't load.
-  G.trySong = s => { want = s; if (!ctx || !s) { if (ctx) play(); return Promise.resolve(); } const p = load(s); play(); return p; };
+  G.trySong = s => { want = s; if (!ctx || !s) { if (ctx) play(); return Promise.resolve(); } const p = load(s); play(true); return p; };
   G.songNow = () => want;
   // The song behind a dance. Call it every frame while someone dances: the other song goes quiet, and comes back when the calls stop.
   G.groove = id => {
@@ -83,5 +88,9 @@
   const endGroove = g => { clearInterval(g.timer); stop(g.now, .3); if (gr === g) gr = null; if (cur) ramp(cur.g, 1, .8); };
   // How many beats of the dance's song have been heard, so the dancers can step on the beat. Null while no song plays.
   G.songBeat = id => { const n = gr?.now; if (!n || n.s !== G.danceSong(id) || ctx.state !== 'running') return null; const t = ctx.currentTime - n.t - (ctx.outputLatency || 0) - .012; return t < 0 ? null : t * n.s.bpm / 60; };
-  document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
+  // Phones stop the sound for a call, a lock or another app, and don't always give it back. So it is woken on return and on the next tap,
+  // and restarted if it says it is running while its clock stands still.
+  const wake = () => { if (!ctx || document.hidden) return; if (ctx.state !== 'running') ctx.resume().catch(() => { }); const t = ctx.currentTime; clearTimeout(check); check = setTimeout(() => { if (!document.hidden && ctx.state === 'running' && ctx.currentTime === t) ctx.suspend().then(() => ctx.resume()).catch(() => { }); }, 700); }; let check = 0;
+  document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend().catch(() => { }) : wake(); }); addEventListener('pageshow', wake); addEventListener('focus', wake);
+  for (const e of ['pointerup', 'touchend', 'click']) addEventListener(e, () => { if (ctx && ctx.state !== 'running') wake(); }, true);
 })();

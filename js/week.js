@@ -1,4 +1,4 @@
-// The weekly competition: most matches won from Monday to Sunday, prizes for the top three, and goals for everyone.
+// The weekly competition: most points from matches won, Monday to Sunday, prizes for the top three, and goals for everyone.
 // Places come from the weekly high scores (scores.js). Each player's own game hands them their prize once the week is over.
 (() => {
   const S = G.S, net = G.net, DAY = 864e5, HOUR = 36e5, KEEP = 5; // weeks a prize waits for its winner
@@ -33,24 +33,50 @@
   // Spends a free design pass on something in the Locker.
   W.redeem = (slot, it) => { if (!S.week.free || it.get || G.owns(slot, it)) return false; S.week.free--; S.owned[slot + ':' + it.id] = 1; G.save(); return true; };
 
+  // ---------- points ----------
+  // A win is 1 point. Against a real player it can be worth more: 2 if they are above you this week, 3 if they are in the
+  // top three, and 1 extra if they have won 50 matches or more. The extra counts once a day for each opponent.
+  // Weeks before POINTS went by wins alone, so the rules never changed in the middle of a week.
+  const POINTS = 2973, CAREER = 50; // the week that starts on Monday, December 28, 2026
+  W.points = (id = W.id()) => num(id) >= POINTS; W.unit = id => W.points(id) ? 'point' : 'win';
+  W.say = (n, id) => many(n, W.unit(id)); W.field = id => W.points(id) ? 'pts' : 'wins';
+  W.score = (r, id) => W.points(id) ? Math.max(r.wins, r.pts || 0) : r.wins;
+  W.me = () => { const p = G.period('w'); return { wins: p.wins, played: p.played, score: W.score(p) }; };
+  W.ahead = (a, b) => a.score > b.score || a.score === b.score && a.played < b.played;
+  W.worth = (r, wins, me) => (r?.score && r.place <= 3 ? 3 : r?.score && W.ahead(r, me) ? 2 : 1) + (wins >= CAREER ? 1 : 0);
+  const beaten = () => { const b = S.week.beat, d = G.periodId('d'); if (b.d !== d) S.week.beat = { d, u: [] }; return S.week.beat.u; };
+  // What beating these players is worth right now: { pts, why, uids }, or null for a plain win. Read before the match starts.
+  W.stake = async players => {
+    if (!W.points() || !S.set.share || G.free()) return null; await net.start(); const id = W.id(), me = W.me(), L = players.filter(p => p.uid && p.uid !== net.user.uid && !beaten().includes(p.uid)); if (!L.length) return null;
+    const rows = await W.rows(), one = await Promise.all(L.map(async p => {
+      let r = rows.find(r => r.uid === p.uid); const [b, w] = await slow(Promise.all([net.db.doc('boards/' + p.uid).get(), r ? null : net.db.doc('periods/' + id + '/rows/' + p.uid).get()])), wins = whole(b.data()?.wins), v = w?.data();
+      if (v) { r = read(p.uid, v, id); r.place = 1 + rows.filter(q => q.uid !== p.uid && W.ahead(q, r)).length; } const pts = W.worth(r, wins, me), why = [r?.score && r.place <= 3 ? p.name + ' is ' + W.nth(r.place) + ' this week' : pts - (wins >= CAREER) > 1 ? p.name + ' is above you this week' : '', wins >= CAREER ? (r?.score && (r.place <= 3 || W.ahead(r, me)) ? 'and has ' : p.name + ' has ') + wins + ' career wins' : ''].filter(Boolean).join(' '); return { pts, why, name: p.name };
+    })), top = one.sort((a, b) => b.pts - a.pts)[0]; return top.pts > 1 ? { ...top, id, uids: L.map(p => p.uid) } : null;
+  };
+  // Adds what a win was worth on top of its 1 point.
+  W.collect = s => { if (!s || s.id !== W.id() || s.uids.some(u => beaten().includes(u))) return 0; beaten().push(...s.uids); const p = G.period('w'); p.pts = Math.max(p.wins, p.pts || 0) + s.pts - 1; G.save(); return s.pts; };
+
   // ---------- places ----------
-  // Most wins first. With the same wins, whoever needed fewer matches is ahead. Players still level share the place.
-  W.sort = rows => {
-    rows = rows.filter(r => r.wins > 0).sort((a, b) => b.wins - a.wins || a.played - b.played);
-    rows.forEach((r, i) => { const p = rows[i - 1]; r.place = p && p.wins === r.wins && p.played === r.played ? p.place : i + 1; }); return rows;
+  // Most points first (wins, in weeks before points). With the same score, whoever needed fewer matches is ahead. Players still level share the place.
+  W.sort = (rows, id) => {
+    for (const r of rows) r.score = W.score(r, id); rows = rows.filter(r => r.wins > 0).sort((a, b) => b.score - a.score || a.played - b.played);
+    rows.forEach((r, i) => { const p = rows[i - 1]; r.place = p && p.score === r.score && p.played === r.played ? p.place : i + 1; }); return rows;
   };
   const slow = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 12000))]), whole = v => Number.isInteger(v) && v > 0 ? v : 0;
+  const read = (uid, v, id) => { const r = { uid, me: uid === net.user.uid, name: G.cleanName(v.name), ...G.badgeRead(v), wins: whole(v.wins), pts: whole(v.pts), played: whole(v.played), t: v.at?.toMillis?.() || 0 }; r.score = W.score(r, id); return r; };
   let seen = {};
   W.forget = () => { seen = {}; };
   W.rows = async (id = W.id()) => {
-    await net.start(); const mine = net.user.uid + G.period('w').wins + S.set.share, c = seen[id]; if (c && c.mine === mine && Date.now() - c.t < 18e4) return c.rows;
+    await net.start(); const mine = [net.user.uid, W.me().score, W.me().played, S.set.share].join(), c = seen[id]; if (c && c.mine === mine && Date.now() - c.t < 18e4) return c.rows;
     await net.post().catch(() => { });
-    const q = await slow(net.db.collection('periods/' + id + '/rows').orderBy('wins', 'desc').limit(30).get({ source: 'server' }));
-    const rows = W.sort(q.docs.map(d => { const v = d.data(); return { me: d.id === net.user.uid, name: G.cleanName(v.name), ...G.badgeRead(v), wins: whole(v.wins), played: whole(v.played) }; }));
+    const q = await slow(net.db.collection('periods/' + id + '/rows').orderBy(W.field(id), 'desc').limit(30).get({ source: 'server' }));
+    const rows = W.sort(q.docs.map(d => read(d.id, d.data(), id)), id);
     seen[id] = { t: Date.now(), mine, rows }; return rows;
   };
   // This player's place this week: 0 when they have no wins yet or are hidden.
-  W.mine = async rows => { const n = G.period('w').wins; if (!n || !S.set.share) return 0; const r = rows.find(r => r.me); return r ? r.place : net.rank('w', 'wins', n); };
+  W.mine = async rows => { const n = W.me().score; if (!n || !S.set.share) return 0; const r = rows.find(r => r.me); return r ? r.place : net.rank('w', W.field(), n); };
+  // The players just above and below someone who is not in the first 30.
+  W.near = async n => { const f = W.field(), c = net.db.collection('periods/' + W.id() + '/rows'), g = q => slow(q.get({ source: 'server' })).then(q => q.docs.map(d => read(d.id, d.data())).filter(r => !r.me)); const [up, down] = await Promise.all([g(c.where(f, '>', n).orderBy(f, 'asc').limit(4)), g(c.where(f, '<=', n).orderBy(f, 'desc').limit(5))]); return [...up.reverse(), ...down]; };
 
   // Hands out the prizes of weeks that are over. A week stays on the waiting list until its places could be read.
   let busy = false;
@@ -63,7 +89,7 @@
         if (!W.final(w.id)) continue; let me = null;
         if (num(W.id()) - num(w.id) <= KEEP) { const rows = await W.rows(w.id); if (net.hold || net.user?.uid !== uid) return; me = rows.find(r => r.me); }
         if (!S.week.wait.includes(w)) return; // another save was loaded meanwhile
-        S.week.wait.splice(S.week.wait.indexOf(w), 1); if (me) S.week.news = { place: me.place, wins: me.wins, ...W.award(me.place) }; G.saveNow(); G.cloudFlush?.();
+        S.week.wait.splice(S.week.wait.indexOf(w), 1); if (me) S.week.news = { place: me.place, wins: me.wins, score: W.say(me.score, w.id), ...W.award(me.place) }; G.saveNow(); G.cloudFlush?.();
       }
     } finally { busy = false; }
   };

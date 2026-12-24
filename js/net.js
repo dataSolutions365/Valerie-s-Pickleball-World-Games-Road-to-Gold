@@ -70,13 +70,13 @@
   net.host = async (onCode, o = {}) => {
     await net.start(); const pc = new RTCPeerConnection(ICE), L = new Link(pc); L.bind(pc.createDataChannel('fast', { ordered: false, maxRetransmits: 0 })); L.bind(pc.createDataChannel('sure')); await pc.setLocalDescription(await pc.createOffer()); await gathered(pc);
     const code = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => ABC[b % 32]).join(''), ref = db.doc('rooms/' + code); await slow(ref.set({ host: net.user.uid, guest: null, offer: pc.localDescription.sdp, answer: null, ...o, at: firebase.firestore.FieldValue.serverTimestamp() })); onCode(code);
-    const off = ref.onSnapshot(s => { const d = s.data(); if (d?.answer && !pc.currentRemoteDescription && !L.got) { L.got = true; pc.setRemoteDescription({ type: 'answer', sdp: d.answer }).catch(() => L.drop()); } }, () => L.drop()); L.cancel = () => { off(); ref.delete().catch(() => { }); }; L.host = true; return L;
+    const off = ref.onSnapshot(s => { const d = s.data(); if (d?.answer && !pc.currentRemoteDescription && !L.got) { L.got = true; L.uid = d.guest; pc.setRemoteDescription({ type: 'answer', sdp: d.answer }).catch(() => L.drop()); } }, () => L.drop()); L.cancel = () => { off(); ref.delete().catch(() => { }); }; L.host = true; return L;
   };
   // ask: gets what the host chose, and answers whether this player still wants in.
   net.join = async (code, ask) => {
     await net.start(); code = code.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 5) throw Object.assign(new Error(), { say: 'Codes have 5 letters or numbers.' }); const ref = db.doc('rooms/' + code), s = await slow(ref.get()); const d = s.data(); if (!s.exists || d.guest || d.at && Date.now() - d.at.toMillis() > 18e5) throw Object.assign(new Error(), { say: 'No open game with that code. Ask your friend for a new one.' });
     if (ask && !await ask({ powers: d.pw === true, official: d.of === true })) return null;
-    const pc = new RTCPeerConnection(ICE), L = new Link(pc); pc.ondatachannel = e => L.bind(e.channel); await pc.setRemoteDescription({ type: 'offer', sdp: d.offer }); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc); await slow(ref.update({ guest: net.user.uid, answer: pc.localDescription.sdp })); L.cancel = () => { }; return L;
+    const pc = new RTCPeerConnection(ICE), L = new Link(pc); L.uid = d.host; pc.ondatachannel = e => L.bind(e.channel); await pc.setRemoteDescription({ type: 'offer', sdp: d.offer }); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc); await slow(ref.update({ guest: net.user.uid, answer: pc.localDescription.sdp })); L.cancel = () => { }; return L;
   };
 
   // Two to four players: everyone connects to the host, who passes messages along. Player 0 is the host.

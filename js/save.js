@@ -4,7 +4,7 @@
   const KEY = 'valerie-pickleball-v1';
   const fresh = () => ({
     v: 1, at: 0, name: 'Player', named: false, styled: false, look: G.defaultLook(), past: {}, coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
-    career: {}, adv: {}, cups: {}, bestCourse: {}, times: {}, per: { old: [] }, act: null, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' }, week: { wait: [], medals: [0, 0, 0], pads: 0, free: 0, goal: { id: '', done: [] }, news: null }, train: { on: false, at: 0, sign: 0, base: {}, done: {}, bad: {} }, real: '',
+    career: {}, adv: {}, cups: {}, bestCourse: {}, times: {}, per: { old: [] }, act: null, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' }, week: { wait: [], medals: [0, 0, 0], pads: 0, free: 0, goal: { id: '', done: [] }, news: null, beat: { d: '', u: [] }, road: { id: '', place: 0 } }, train: { on: false, at: 0, sign: 0, base: {}, done: {}, bad: {} }, real: '',
     serve: 'classic', team: { name: 'Golden Dinks', col: '#ffc531', emblem: 'star', partner: 'Mateo Cruz' }, courts: [], bestTarget: 0, bestDink: 0,
     set: { sound: 70, music: 40, tunes: 'world', assist: true, scoring: 'rally', rules: 'quick', powers: false, diff: 'normal', quality: 'auto', side: 'right', shake: true, share: true, online: true },
   });
@@ -33,9 +33,9 @@
   G.periodId = w => { const d = Math.floor((Date.now() - 216e5) / 864e5); return w === 'd' ? 'd' + d : 'w' + Math.floor((d - 4) / 7); };
   G.period = w => { const id = G.periodId(w), p = S.per[w]; if (p?.id === id) return p;
     // Finished weeks stay on the server for a while, so that everyone who comes back later can still see who won.
-    if (p) { const old = [...S.per.old, p.id], wk = q => q[0] === 'w'; S.per.old = [...old.filter(wk).slice(-8), ...old.filter(q => !wk(q)).slice(-10)]; if (w === 'w' && p.wins) S.week.wait = [...S.week.wait, { id: p.id, wins: p.wins }].slice(-6); }
+    if (p) { const old = [...S.per.old, p.id], wk = q => q[0] === 'w'; S.per.old = [...old.filter(wk).slice(-8), ...old.filter(q => !wk(q)).slice(-10)]; if (w === 'w' && p.wins) S.week.wait = [...S.week.wait, { id: p.id, wins: p.wins, pts: p.pts }].slice(-6); }
     return S.per[w] = { id, wins: 0, played: 0, stars: 0, rally: 0, aces: 0, target: 0, golds: 0, times: {} }; };
-  G.tally = (k, n, max) => { for (const w of ['d', 'w']) { const p = G.period(w); p[k] = max ? Math.max(p[k], n) : p[k] + n; } G.week?.check(); };
+  G.tally = (k, n, max) => { for (const w of ['d', 'w']) { const p = G.period(w); p[k] = max ? Math.max(p[k], n) : p[k] + n; if (w === 'w' && k === 'wins') p.pts = (p.pts || 0) + n; } G.week?.check(); };
   G.courseTime = (wid, t) => { const best = o => { if (!o[wid] || t < o[wid]) { o[wid] = t; return true; } }; best(G.period('d').times); best(G.period('w').times); return !!best(S.times); };
   G.did = (what, w = '', n = 0) => { S.act = { what, w, n, t: Date.now() }; };
   const TALLY = { stars: 'stars', wins: 'wins', played: 'played', aces: 'aces', longRally: 'rally', courseGolds: 'golds' };

@@ -148,3 +148,18 @@ test('every song has its file, and hip hop is ready for matches', () => {
   G.DANCES = []; (0, eval)(fs.readFileSync(path.join(__dirname, '../js/songs.js'), 'utf8')); const M = G.SONGS, all = [M.menu, ...Object.values(M.worlds), ...Object.values(M.dances), ...M.hiphop, ...M.spare];
   for (const s of all) assert(fs.statSync(path.join(__dirname, '../music', s.f + '.mp3')).size < 2.5e6, s.n); assert.equal(new Set(all.map(s => s.f)).size, all.length); assert(M.hiphop.length >= 6); assert.deepEqual(Object.keys(M.worlds).sort(), G.WORLDS.map(w => w.id).sort());
 });
+test('weekly points and the Road to Gold: what a win is worth, and where the ball goes', () => {
+  const real = Date.now, keep = { ...G }; let now = Date.UTC(2026, 11, 29, 18); Date.now = () => now;
+  try {
+    const per = { d: { id: '' }, w: { id: '', wins: 2, played: 3, pts: 2 } }, S = G.S = { week: { beat: { d: '', u: [] }, road: {} }, set: { share: true }, per }; Object.assign(G, { net: { user: { uid: 'me' } }, period: w => per[w], save() { }, free: () => false });
+    for (const f of ['week', 'road']) (0, eval)(fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8')); const W = G.week, R = G.road;
+    assert(W.points()); assert(!W.points('w2972')); assert.equal(W.score({ wins: 3, pts: 7 }, 'w2972'), 3); assert.equal(W.score({ wins: 3 }), 3);
+    const me = W.me(), worth = (score, place, wins) => W.worth(score ? { score, played: 5, place } : null, wins, me); assert.deepEqual([worth(0, 0, 0), worth(1, 6, 9), worth(5, 4, 9), worth(5, 2, 9), worth(5, 1, 50), worth(0, 0, 80)], [1, 1, 2, 3, 4, 2]);
+    const s = { pts: 4, id: W.id(), uids: ['a'] }; per.w.wins++; assert.equal(W.collect(s), 4); assert.equal(per.w.pts, 6); assert.equal(W.collect(s), 0); now += 864e5; assert.equal(W.collect(s), 4); assert.equal(W.collect({ ...s, uids: ['b'], id: 'w1' }), 0);
+    const rows = (mine, played) => W.sort([['Ava', 9, 10], ['Ben', 6, 9], ['Cy', 6, 9], ['Di', 2, 4]].map(([name, wins, played]) => ({ uid: name, name, wins, played, pts: wins })).concat(mine ? [{ uid: 'me', me: true, name: 'P', wins: mine, pts: mine, played }] : [])), go = (mine, played, before, seen) => { const r = rows(mine, played); return R.plan(r, { score: mine, played, wins: mine }, { score: before, played: played - 1, wins: before }, r.find(x => x.me)?.place || 0, seen); }, say = (...a) => R.words(go(...a)).join(' | ');
+    const up = go(7, 9, 4, 4); assert.deepEqual([up.from, up.to, up.place, up.others.map(o => o.at).join('')], [3, 1, 2, '1224']);
+    assert.equal(say(7, 9, 4, 4), 'You passed Ben and Cy! | 4th to 2nd. 3 more points to pass Ava for 1st place.'); assert.equal(say(10, 12, 9, 2), 'You passed Ava! | 2nd to 1st. Ava is 1 point behind you.');
+    assert.equal(say(1, 5, 1, 4), 'Di moved ahead of you | 4th to 5th. 2 more points to get back in front of Di.'); assert.equal(say(0, 1, 0, null), 'The road starts here | Win a match to join Di and the others on the road.'); assert.equal(say(7, 9, 7, 2), 'Still in 2nd place | 3 more points to pass Ava for 1st place.');
+    assert.deepEqual([go(1, 1, 0, null).from, go(3, 3, 0, 0).from, go(3, 3, 0, 0).to], [4, 4, 3]); assert.equal(R.words(R.plan(rows(3, 3).filter(r => r.me), me, { score: 0 }, 1, null))[0], 'You are on the road in 1st!'); assert(R.words(R.plan([], { score: 0, wins: 0, played: 1 }, { score: 0 }, 0, null))[0].includes('empty'));
+  } finally { Date.now = real; for (const k of Object.keys(G)) if (!(k in keep)) delete G[k]; Object.assign(G, keep); }
+});

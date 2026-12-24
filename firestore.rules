@@ -51,8 +51,10 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow delete: if me(uid);
       allow create, update: if me(uid) && current(id) && recent(request.resource.data);
+      // Weekly points: 1 to 4 for each win.
+      function points(d) { return !('pts' in d) || (count(d.pts, 8000) && count(d.get('wins', -1), 2000) && d.pts >= d.wins && d.pts <= d.wins * 4); }
       function recent(d) {
-        return d.keys().hasOnly(['name', 'team', 'stars', 'wins', 'played', 'aces', 'rally', 'target', 'golds', 'times', 'tg', 'rk', 'vb', 'at']) && badge(d)
+        return d.keys().hasOnly(['name', 'team', 'stars', 'wins', 'pts', 'played', 'aces', 'rally', 'target', 'golds', 'times', 'tg', 'rk', 'vb', 'at']) && badge(d) && points(d)
           && word(d.name) && word(d.team) && d.at == request.time
           && got(d, 'stars', 210) && got(d, 'wins', 2000) && got(d, 'played', 2000) && got(d, 'aces', 10000)
           && got(d, 'rally', 2000) && got(d, 'target', 500) && got(d, 'golds', 2000)

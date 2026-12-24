@@ -23,6 +23,9 @@
     for (const p of letters()) { if (!flat) { x.strokeStyle = '#15110a'; x.lineWidth = 34; x.stroke(p); } x.fillStyle = fill; x.fill(p, 'evenodd'); if (!flat) { x.strokeStyle = '#fff3b8'; x.lineWidth = 6; x.stroke(p); } } x.restore();
   };
 
+  // The logo in black on a small canvas, for the gold cup on the Road to Gold screen.
+  B.badge = c => drawLogo(c.getContext('2d'), c.width / 2, c.height / 2, c.width * .94, '#17171c');
+
   // ---------- the same logo on black cloth, as a badge and so on ----------
   const made = {}, sheet = (k, w, h, draw) => made[k] || (made[k] = (() => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; })());
   B.tex = {
