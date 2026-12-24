@@ -15,7 +15,7 @@
       snow: { n: 'And Just Like That', f: 'snow', len: 77.40687 },
       desert: { n: 'The Desert', f: 'desert', len: 68.57143 },
       ruins: { n: 'Desert Conflict', f: 'ruins', len: 80 },
-      volcano: { n: 'Steel and Lightning', f: 'steel-and-lightning' },
+      volcano: { n: 'Point of Impact', f: 'point-of-impact' },
       city: { n: 'Fourth Quarter Surge', f: 'fourth-quarter-surge' },
       space: { n: 'Chronos', f: 'space', len: 80 },
       arena: { n: 'Iron Rule', f: 'iron-rule' },
@@ -54,6 +54,7 @@
     // Not used anywhere yet. The Music page lists them so they can be picked.
     spare: [
       { n: 'The Final Whistle (blue version)', f: 'final-whistle-blue' },
+      { n: 'Steel and Lightning', f: 'steel-and-lightning' },
       { n: 'Hit n Smash', f: 'volcano', len: 73.84048 },
       { n: 'Shenzhen Nightlife', f: 'city', len: 75 },
       { n: 'Funshine', f: 'menu', len: 80 },
@@ -71,7 +72,7 @@
     ],
   };
   // The songs made for this game, shown first on the Music page.
-  G.SONGS.made = [G.SONGS.menu, G.SONGS.spare[0], G.SONGS.worlds.arena, G.SONGS.worlds.city, G.SONGS.worlds.volcano];
+  G.SONGS.made = [G.SONGS.menu, G.SONGS.spare[0], G.SONGS.worlds.arena, G.SONGS.worlds.city, G.SONGS.worlds.volcano, G.SONGS.spare[1]];
   // Which song each dance uses.
   const USES = {
     hop: 'hop',
