@@ -143,3 +143,7 @@ test('the BG look: its clothes, hats and paddle are free, and one switch takes t
 test('the game has one name everywhere it shows', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), n = G.BRAND.full; assert(read('index.html').includes('<title>' + n + '</title>')); assert(read('index.html').includes('property="og:title" content="' + n + '"')); assert.equal(JSON.parse(read('manifest.webmanifest')).name, n); assert(read('guide.html').includes(n));
 });
+test('every song has its file, and hip hop is ready for matches', () => {
+  G.DANCES = []; (0, eval)(fs.readFileSync(path.join(__dirname, '../js/songs.js'), 'utf8')); const M = G.SONGS, all = [M.menu, ...Object.values(M.worlds), ...Object.values(M.dances), ...M.hiphop, ...M.spare];
+  for (const s of all) assert(fs.statSync(path.join(__dirname, '../music', s.f + '.mp3')).size < 2.5e6, s.n); assert.equal(new Set(all.map(s => s.f)).size, all.length); assert(M.hiphop.length >= 6); assert.deepEqual(Object.keys(M.worlds).sort(), G.WORLDS.map(w => w.id).sort());
+});

@@ -6,7 +6,7 @@
 // Keep files small, since players download them: 96 kbps is plenty, and match the loudness of the others (about -16 LUFS).
 (() => {
   G.SONGS = {
-    menu: { n: 'Funshine', f: 'menu', len: 80 },
+    menu: { n: 'The Final Whistle', f: 'final-whistle' },
     worlds: {
       beach: { n: 'Be Jammin', f: 'beach', len: 85.91095 },
       meadow: { n: 'Happy Whistling Ukulele', f: 'meadow', len: 73.84048 },
@@ -16,9 +16,9 @@
       desert: { n: 'The Desert', f: 'desert', len: 68.57143 },
       ruins: { n: 'Desert Conflict', f: 'ruins', len: 80 },
       volcano: { n: 'Hit n Smash', f: 'volcano', len: 73.84048 },
-      city: { n: 'Shenzhen Nightlife', f: 'city', len: 75 },
+      city: { n: 'Fourth Quarter Surge', f: 'fourth-quarter-surge' },
       space: { n: 'Chronos', f: 'space', len: 80 },
-      arena: { n: 'Video Game Blockbuster', f: 'arena', len: 76.78465 },
+      arena: { n: 'Iron Rule', f: 'iron-rule' },
       candy: { n: 'Wakka Wakka', f: 'candy', len: 76.79694 },
       atlantis: { n: 'Aquatic City Vanished', f: 'atlantis', len: 65.45454 },
       golden: { n: 'Celebration', f: 'golden', len: 80 },
@@ -42,8 +42,20 @@
       afro: { n: 'Latinish', f: 'afro', bpm: 107, len: 35.88281 },
       parade: { n: 'Fanfare X', f: 'parade', bpm: 120, len: 24.00399 },
     },
+    // Hip hop. When a player turns it on (Music page), matches play these in any world, along with the songs for the menu, Neo Metro and the Grand Arena.
+    hiphop: [
+      { n: 'Rap Deep Groove', f: 'rap-deep-groove', len: 62.60882 },
+      { n: 'Rap Funk', f: 'rap-funk', len: 74.66361 },
+      { n: 'Hip Hop Driver', f: 'hip-hop-driver', len: 63.29662 },
+      { n: 'Hip Hop Thick Beat', f: 'hip-hop-thick-beat', len: 64.71338 },
+      { n: 'Hip Hop Corp', f: 'hip-hop-corp', len: 90.35156 },
+      { n: 'Rap Low Down', f: 'rap-low-down', len: 79.16927 },
+    ],
     // Not used anywhere yet. The Music page lists them so they can be picked.
     spare: [
+      { n: 'Shenzhen Nightlife', f: 'city', len: 75 },
+      { n: 'Funshine', f: 'menu', len: 80 },
+      { n: 'Video Game Blockbuster', f: 'arena', len: 76.78465 },
       { n: 'Inspiration', f: 'inspiration', len: 80 },
       { n: 'Gotta Keep On Movin', f: 'keep-on-movin', len: 69.81184 },
       { n: 'Take the Ride', f: 'take-the-ride', len: 79.33556 },

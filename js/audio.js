@@ -64,8 +64,12 @@
   // The song for a place, 'menu' or a world's id: the player's own (mysongs.js) or the game's.
   G.songFor = id => G.ownSongs?.[id] || G.SONGS.worlds[id] || G.SONGS.menu;
   // Starts the song for a place: a world, 'menu', or nothing. Asking again for the song that is playing changes nothing.
-  G.music = w => { at = w ? w.id || w : null; want = at && G.songFor(at); if (ctx) play(); };
-  G.musicAgain = () => { want = at && G.songFor(at); if (ctx) play(); }; // after a player's own song is added, removed or loaded
+  // With hip hop turned on, each visit to a world plays the next song of the mix. A player's own song for that world still wins.
+  let mix = null, turn = Math.floor(Math.random() * 60);
+  const songAt = () => at && (mix && !G.ownSongs?.[at] ? mix : G.songFor(at));
+  G.music = w => { const to = w ? w.id || w : null; if (to !== at || !mix) mix = to && to !== 'menu' && G.S.set.tunes === 'hiphop' ? G.hipHop()[turn++ % G.hipHop().length] : null; at = to; want = songAt(); if (ctx) play(); };
+  G.hipHop = () => [G.SONGS.menu, G.SONGS.worlds.arena, G.SONGS.worlds.city, ...G.SONGS.hiphop];
+  G.musicAgain = () => { want = songAt(); if (ctx) play(); }; // after a player's own song is added, removed or loaded
   // The Music page plays any song by itself. G.music puts the usual one back. Fails if the song can't load.
   G.trySong = s => { want = s; if (!ctx || !s) { if (ctx) play(); return Promise.resolve(); } const p = load(s); play(); return p; };
   G.songNow = () => want;
