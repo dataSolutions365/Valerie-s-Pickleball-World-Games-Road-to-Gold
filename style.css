@@ -174,3 +174,5 @@ body:not(.touch) #stickzone,body:not(.touch) #btnA,body:not(.touch) #btnB,body:n
 .road .say{min-height:74px;text-align:center;opacity:0;transition:opacity .25s}.road.there .say{opacity:1}.road .say h3{font-size:25px}.road.up .say h3{color:var(--blue)}.road footer{display:flex;gap:10px}.road footer .btn{flex:1;min-width:0}.road footer .green{font-size:15px;line-height:1.15;padding:8px 10px}.road footer .btn span{overflow:hidden;text-overflow:ellipsis}
 @media(max-height:480px) and (min-aspect-ratio:9/10){.road{width:min(100% - 24px,760px)!important;display:grid;grid-template:auto 1fr auto/minmax(0,2fr) minmax(0,3fr);gap:6px 14px}.road .view{grid-area:1/2/4/3}.road h2{font-size:28px}.road .say h3{font-size:22px}.road footer{flex-wrap:wrap}.road footer .btn{flex:1 0 100%;min-height:46px}}
 @media(max-width:359px){.stop{margin-left:86px;padding:6px 10px}.mile{margin-left:-86px}.stop em+small{display:none}}
+/* The age question sits above the title screen. */
+.modal.top{z-index:60}.names .chip{min-height:48px;text-align:center}

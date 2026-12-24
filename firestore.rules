@@ -91,7 +91,7 @@ service cloud.firestore {
           && d.state == 'sent' && d.room == '' && d.at == request.time;
       }
       allow get, delete: if mine();
-      allow list: if request.auth != null && resource.data.to == request.auth.uid;
+      allow list: if request.auth != null && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
       allow create: if request.auth != null && sent(request.resource.data);
       allow update: if request.auth != null && (sent(request.resource.data)
         || (resource.data.to == request.auth.uid && resource.data.state == 'sent'
@@ -120,14 +120,15 @@ service cloud.firestore {
           && d.msg is string && d.msg.size() > 0 && d.msg.size() <= 200 && d.where is string && d.where.size() <= 200 && d.scr is string && d.scr.size() <= 30
           && d.device in ['phone', 'computer'] && d.app in ['Chrome', 'Safari', 'Firefox', 'Edge', 'Other'];
       }
-      allow read, delete: if admin();
+      allow read: if admin();
+      allow delete: if admin() || me(id.split('_')[0]); // players take theirs along when they delete their account
       allow create, update: if request.auth != null && id.matches('^[A-Za-z0-9]+_1?[0-9]$') && id.split('_')[0] == request.auth.uid && note(request.resource.data);
     }
 
     // Admins, by user id. Added only from the Firebase console, never from the game.
     match /staff/{uid} { allow get: if me(uid); }
 
-    // Online match lobby: open one by its code (no listing), one guest answers once.
+    // Online match lobby: open one by its code, one guest answers once. Players can list and delete only the ones they were in.
     match /rooms/{code} {
       allow get: if request.auth != null;
       allow create: if request.auth != null && code.matches('^[A-Z2-9]{5}$')
@@ -141,7 +142,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest', 'answer'])
         && request.resource.data.guest == request.auth.uid
         && request.resource.data.answer is string && request.resource.data.answer.size() < 20000;
-      allow delete: if request.auth != null && resource.data.host == request.auth.uid;
+      allow list, delete: if request.auth != null && (resource.data.host == request.auth.uid || resource.data.guest == request.auth.uid);
     }
   }
 }

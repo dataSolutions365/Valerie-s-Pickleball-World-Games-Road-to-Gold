@@ -26,7 +26,7 @@
   // A frozen page can come back with a dead connection, so open a new one before trusting the list again.
   const wake = () => { if (document.hidden) return doze(); if (left && Date.now() - left > 8000 && net.ready) net.db.disableNetwork().then(() => net.db.enableNetwork()).catch(() => { }); left = 0; tick(); if (ui()?.at === 'menu') F.recount(true); };
   const tick = () => {
-    const t = Date.now(); if (!S.named || net.hold || t < quiet || document.getElementById('title')) return; if (document.hidden) return doze();
+    const t = Date.now(); if (G.kid() || !G.ageKnown() || !S.named || net.hold || t < quiet || document.getElementById('title')) return; if (document.hidden) return doze();
     if (!net.ready) { if (S.set.online && t > retry) { retry = t + 6e4; net.start().then(tick).catch(() => { }); } return; }
     if (uid && uid !== net.user.uid) { offIn?.(); offIn = null; uid = sig = ''; clear(); } if (!S.set.online) return off();
     if (!uid) { uid = net.user.uid; offIn = net.db.collection('invites').where('to', '==', uid).onSnapshot(got, () => { offIn = null; uid = ''; quiet = Date.now() + 6e4; }); }
