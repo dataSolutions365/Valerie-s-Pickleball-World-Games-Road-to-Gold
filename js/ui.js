@@ -269,17 +269,24 @@
   // Asked once, before anything online starts. The question gives no hint about what an answer changes, and an answer
   // under 13 stays on the device, so nobody is nudged to type a different one.
   function askAge(done) {
-    const ask = v => ui.modal({
-      title: 'How old are you?', text: 'We use this to give you the right version of the game.', html: field('ag', 'Your age in years', 'text', `inputmode="numeric" maxlength="3" autocomplete="off" enterkeyhint="next" value="${v}"`), yes: 'Next', over: true, top: true,
-      wire: d => { const i = $('#ag', d); i.onkeydown = e => { if (e.key === 'Enter') $('[data-x=yes]', d).click(); }; setTimeout(() => i.focus(), 50); },
-      go: (b, d) => { const t = $('#ag', d).value.trim(), n = +t; if (!/^\d+$/.test(t) || n < 1 || n > 120) return ui.modalError('Type your age as a number.'); sure(n); },
-    });
+    const ask = v => { let n = v; ui.modal({
+      title: 'How old are you?', text: 'We use this to give you the right version of the game.', yes: 'Next', over: true, top: true, go: () => n && sure(n),
+      html: `<div class="wheel"><div id="ag" tabindex="0" role="spinbutton" aria-label="Your age in years" aria-valuemin="1" aria-valuemax="100"><b data-n="0">Scroll</b>${Array.from({ length: 100 }, (_, i) => `<b data-n="${i + 1}">${i + 1}</b>`).join('')}</div></div>`,
+      // Starts on the word Scroll, not on a number, so the wheel never suggests an answer. Swipe, use a mouse wheel or the arrow keys, or tap a number.
+      wire: d => {
+        const w = $('#ag', d), L = [...w.children], next = $('[data-x=yes]', d), H = () => L[0].offsetHeight, to = (i, how) => w.scrollTo({ top: G.clamp(i, 0, 100) * H(), behavior: how });
+        const read = () => { n = G.clamp(Math.round(w.scrollTop / H()), 0, 100); L.forEach((b, i) => b.classList.toggle('on', i === n)); next.disabled = !n; if (n) w.setAttribute('aria-valuenow', n); w.setAttribute('aria-valuetext', n ? n + ' years' : 'Not chosen yet'); };
+        w.onscroll = read; w.onclick = e => { const b = e.target.closest('[data-n]'); if (b) to(+b.dataset.n, 'smooth'); };
+        w.onkeydown = e => { const k = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 }[e.key]; if (k) { e.preventDefault(); to(n + k, 'instant'); read(); } else if (e.key === 'Enter' && n) next.click(); };
+        to(v, 'instant'); read(); w.focus({ preventScroll: true });
+      },
+    }); };
     const sure = n => ui.modal({ title: 'You are ' + n + '. Is that right?', yes: 'Yes', noLabel: 'Change it', over: true, top: true, no: () => ask(n), go: () => {
       const had = G.net.signedIn(); G.setAge(n); ui.closeModal(); if (!G.kid()) return done();
       synced = true; ui.show('menu'); G.stage.cur.setLook(S.look);
       ui.modal({ title: 'You’re ready to play', text: 'Play every world, course and tournament against the computer, or with someone next to you. Online play, high scores and accounts are for players 13 and over.' + (had ? ' Your progress is still here on this device.' : ''), yes: 'Play', over: true, top: true, go: () => { ui.closeModal(); done(); } });
     } });
-    ask('');
+    ask(0);
   }
   // Players under 13 pick a name from this list, so they never type anything about themselves.
   const NAMES = ['Ace', 'Banjo', 'Biscuit', 'Blaze', 'Bubbles', 'Champ', 'Coco', 'Comet', 'Cosmo', 'Dash', 'Domino', 'Doodle', 'Echo', 'Flash', 'Gizmo', 'Jet', 'Jazzy', 'Lucky', 'Mango', 'Maple', 'Noodle', 'Nova', 'Pepper', 'Pickles', 'Pixel', 'Rocket', 'Skipper', 'Sparky', 'Star', 'Storm', 'Sunny', 'Tango', 'Tiger', 'Turbo', 'Waffles', 'Ziggy'];

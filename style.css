@@ -176,3 +176,7 @@ body:not(.touch) #stickzone,body:not(.touch) #btnA,body:not(.touch) #btnB,body:n
 @media(max-width:359px){.stop{margin-left:86px;padding:6px 10px}.mile{margin-left:-86px}.stop em+small{display:none}}
 /* The age question sits above the title screen. */
 .modal.top{z-index:60}.names .chip{min-height:48px;text-align:center}
+.wheel{position:relative;border-radius:16px;background:var(--soft);overflow:hidden}.wheel:before{content:"";position:absolute;left:10px;right:10px;top:calc(50% - 24px);height:48px;border-radius:12px;background:#fff;box-shadow:0 0 0 3px var(--blue)}
+#ag{position:relative;height:240px;padding:96px 0;box-sizing:border-box;overflow-y:scroll;scroll-snap-type:y mandatory;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;outline:none;-webkit-mask:linear-gradient(#0000,#000 40%,#000 60%,#0000);mask:linear-gradient(#0000,#000 40%,#000 60%,#0000)}#ag::-webkit-scrollbar{display:none}
+#ag b{display:grid;place-items:center;height:48px;scroll-snap-align:center;font:400 23px/1 "Lilita One",sans-serif;color:var(--mute);cursor:pointer;user-select:none;-webkit-user-select:none}#ag b.on{font-size:31px;color:var(--ink)}.wheel:has(#ag:focus-visible){box-shadow:0 0 0 3px var(--ball)}
+@media(max-height:480px){#ag{height:144px;padding:48px 0}}
