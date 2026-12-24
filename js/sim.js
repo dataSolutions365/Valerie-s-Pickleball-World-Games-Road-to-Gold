@@ -22,12 +22,13 @@
     constructor(cfg) {
       if (cfg.rules === 'official') cfg = { ...cfg, ...G.OFFICIAL };
       this.cfg = cfg; const w = cfg.world, m = cfg.mod || {}; this.w = w;
+      this.twice = cfg.rules === 'official'; // the real rule: a wheelchair player may let the ball bounce twice
       this.env = { g: m.g || w.g, bounce: m.bounce || w.bounce, grip: m.grip || w.grip, speed: w.speed * (m.speed || 1), wind: (m.wind ?? cfg.wx?.[2] ?? 0) };
       if (['rain', 'storm', 'snow', 'blizzard'].includes(cfg.wx?.[0]) && !m.grip) this.env.grip *= .7;
       this.to = cfg.to || 7; this.scoring = cfg.scoring || 'rally'; this.score = [0, 0]; this.t = 0; this.events = []; this.over = false; this.shots = 0; this.stats = { aces: 0, longRally: 0, perfects: 0, dinks: 0, smashes: 0, lobs: 0, powers: 0, points: 0, slams: 0, dives: 0, tricks: 0, left: 0, right: 0 };
       this.players = cfg.players.map((p, i) => {
         const pad = cfg.even ? G.EVEN_PADDLE : G.paddle(p.look?.paddle).s, sk = p.skills || {}, ai = p.ctl === 'ai', q = clamp(p.skill ?? .5, 0, 1);
-        const mine = (p.serves || []).filter(id => !cfg.even || !G.serveStyle(id).cost), serves = mine.length ? mine : ['classic']; return { serves, style: serves.includes(p.serve) ? p.serve : serves[0], str: ai ? 0 : sk.power || 0, i, team: p.team, ctl: p.ctl, name: p.name, look: p.look, skill: q, x: 0, z: 0, vx: 0, vz: 0, side: 0, stun: 0, slow: 0, item: null, fx: {}, armed: 0, y: 0, vy: 0, mv: null, down: 0, kind: 'drive', in: { x: 0, z: 0 }, plan: null, home: { x: 0, z: 0 },
+        const mine = (p.serves || []).filter(id => !cfg.even || !G.serveStyle(id).cost), serves = mine.length ? mine : ['classic']; return { chair: !!p.look?.chair && p.look.chair !== 'none', serves, style: serves.includes(p.serve) ? p.serve : serves[0], str: ai ? 0 : sk.power || 0, i, team: p.team, ctl: p.ctl, name: p.name, look: p.look, skill: q, x: 0, z: 0, vx: 0, vz: 0, side: 0, stun: 0, slow: 0, item: null, fx: {}, armed: 0, y: 0, vy: 0, mv: null, down: 0, kind: 'drive', in: { x: 0, z: 0 }, plan: null, home: { x: 0, z: 0 },
           spd: ai ? 2.7 + q * 2.7 : 4.5 + (sk.speed || 0) * .13, reach: .95 + pad[3] * .06 + (sk.reach || 0) * .025 + (ai ? .1 : .18), power: pad[0] * .5 + (sk.power || 0) * .2 + (ai ? q * 3 : 0), control: clamp(.3 + pad[1] * .09 + (sk.control || 0) * .03 + (ai ? (q - .4) * .3 : 0), 0, .95), spin: pad[2] };
       });
       for (const T of [0, 1]) this.team(T).forEach((p, k) => p.side = k);
@@ -40,6 +41,8 @@
     team(T) { return this.players.filter(p => p.team === T); }
     emit(e, d) { this.events.push({ e, ...d }); }
     sgn(T) { return T === 0 ? 1 : -1; }
+    // How many bounces this player may let the ball take before hitting it.
+    maxB(p) { return this.twice && p.chair ? 2 : 1; }
     windNow() { const w = this.env.wind; if (!w) return 0; const id = this.cfg.wx?.[0]; return w * (id === 'breeze' || id === 'solar' ? .8 + .2 * Math.sin(this.t * .7) : Math.sin(this.t * .37 + 1) + .35 * Math.sin(this.t * 1.3)); }
 
     // ---------- point set-up ----------
@@ -109,8 +112,8 @@
     }
     // Copy of the flight, used for the landing ring and for AI planning.
     predict() {
-      const b = { ...this.ball, wob: this.ball.wob && { ...this.ball.wob } }, w = this.windNow(), e = this.env, path = []; let land = null;
-      for (let t = 0, n = 0; t < 4 && b.bounces < 2; t += 1 / 60, n++) { this.move(b, 1 / 60, w, e); if (b.y <= R && b.vy < 0) { b.bounces++; if (!land) land = { x: b.x, z: b.z, t }; this.rebound(b, e); } if (n % 2 === 0) path.push({ t, x: b.x, y: b.y, z: b.z, b: b.bounces }); }
+      const b = { ...this.ball, wob: this.ball.wob && { ...this.ball.wob } }, w = this.windNow(), e = this.env, path = [], lim = Math.max(...this.team(1 - this.ball.last).map(p => this.maxB(p))) + 1; let land = null;
+      for (let t = 0, n = 0; t < 4 && b.bounces < lim; t += 1 / 60, n++) { this.move(b, 1 / 60, w, e); if (b.y <= R && b.vy < 0) { b.bounces++; if (!land) land = { x: b.x, z: b.z, t }; this.rebound(b, e); } if (n % 2 === 0) path.push({ t, x: b.x, y: b.y, z: b.z, b: b.bounces }); }
       this.path = path; this.pathT = this.t; this.landing = land;
     }
     move(b, dt, w, e) { b.vy -= e.g * dt; b.vx += ((b.bounces ? 0 : b.ax) + w) * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.wob && !b.bounces) { const o = b.wob, w0 = Math.sin(6.2832 * o.t / o.T); o.t += dt; b.x += o.a * (Math.sin(6.2832 * Math.min(1, o.t / o.T)) - w0); } }
@@ -121,7 +124,7 @@
 
     // Is it legal for this player to strike right now?
     legal(p, volley = this.ball.bounces === 0) {
-      const b = this.ball; if (!b.live || b.last === p.team || Math.sign(b.z) !== this.sgn(p.team) || b.bounces > 1) return 'no';
+      const b = this.ball; if (!b.live || b.last === p.team || Math.sign(b.z) !== this.sgn(p.team) || b.bounces > this.maxB(p)) return 'no';
       if (volley && b.hits < 3) return 'two'; if (volley && Math.abs(p.z) < K + .02 && Math.abs(p.x) < HW + .1 || volley && p.mv?.kit) return 'kitchen'; return 'ok';
     }
 
@@ -145,7 +148,7 @@
       if (this.doubles && this.ball.hits === 1 && p.side !== this.server.side) return null;
       const half = this.doubles ? this.sgn(p.team) * (p.side === 0 ? 1 : -1) : 0, spd = p.spd * this.env.speed, s = this.sgn(p.team), b = this.ball, react = p.ctl === 'ai' ? .34 - p.skill * .28 : .06; let best = null;
       for (const q of this.path) {
-        if (Math.sign(q.z) !== s || q.b > 1 || q.y < .22 || q.y > 2.15 || Math.abs(q.z) > HL + 4) continue; const volley = q.b === 0; if (volley && b.hits < 3) continue;
+        if (Math.sign(q.z) !== s || q.b > this.maxB(p) || q.y < .22 || q.y > 2.15 || Math.abs(q.z) > HL + 4) continue; const volley = q.b === 0; if (volley && b.hits < 3) continue;
         let pz = q.z + s * .18; if (volley && Math.abs(pz) < K + .15) { if (Math.abs(q.z) < K - .8) continue; pz = s * (K + .15); }
         const off = (q.x > p.x ? -1 : 1) * .45, px = q.x + off, need = Math.max(0, Math.hypot(px - p.x, pz - p.z) - .35) / spd + react, late = need - q.t, cost = q.t * .5 + Math.abs(q.y - .95) * .45 + (late > 0 ? 4 + late * 6 : 0) + (volley && p.skill < .3 ? .4 : 0) + (half ? Math.min(2, Math.max(0, -q.x * half) * 1.2) + need * .15 : 0);
         if (!best || cost < best.cost) best = { cost, x: px, z: pz, t: this.t + q.t, y: q.y, rush: clamp(1 + late * 1.6, 0, 1), volley };
@@ -153,6 +156,12 @@
       return best;
     }
     // Better opponents jump for high balls and now and then play one between the legs.
+    // A computer player in a wheelchair who misses the ball can still turn, chase it and take it after its second bounce.
+    second(p) {
+      if (this.maxB(p) < 2 || Math.random() > .2 + p.skill * .4) return false; const s = this.sgn(p.team), now = this.t - this.pathT, spd = p.spd * this.env.speed;
+      const q = this.path.find(q => q.b === 2 && q.y > .24 && q.t > now + .15 && Math.sign(q.z) === s && Math.max(0, Math.hypot(q.x - p.x, q.z - p.z) - .5) / spd < q.t - now); if (!q) return false;
+      p.plan = { x: q.x + (q.x > p.x ? -.45 : .45), z: q.z + s * .18, t: this.pathT + q.t, y: q.y, rush: .5, cost: 0 }; return true;
+    }
     showOff(p, pl) {
       const s = this.sgn(p.team), b = this.ball, k = p.skill, spd = p.spd * this.env.speed;
       if (b.hits >= 3 && Math.random() < k * .75) for (const q of this.path) { if (q.b || q.y < 1.75 || q.y > 2.6 || Math.sign(q.z) !== s || Math.abs(q.z) > 5.2 || Math.abs(q.z) < K - .4) continue; const x = q.x + (q.x > p.x ? -.4 : .4), z = s * Math.max(K + .15, Math.abs(q.z) + .18); if (q.t > .4 && Math.hypot(x - p.x, z - p.z) / spd + p.react - this.t < q.t - .1) return Object.assign(pl, { x, z, t: this.t + q.t, y: q.y, rush: .2, volley: true, slam: 1 }); }
@@ -171,7 +180,7 @@
       if (this.state !== 'rally' || this.over || p.stun || p.down || p.mv) return { k: '' };
       const b = this.ball, s = this.sgn(p.team), now = this.t - this.pathT, spd = p.spd * this.env.speed * (p.slow ? .5 : 1), reach = p.reach + (p.fx.big ? .55 : 0), quick = s * p.vz > 1.6 || Math.abs(p.vx) > 3.1; let slam, trick, dive, near = false;
       if (b.live && b.last !== p.team) for (const q of this.path || []) {
-        const t = q.t - now; if (t < .02) continue; if (q.b > 1) break; if (Math.sign(q.z) !== s || !q.b && (b.hits < 3 || Math.abs(p.z) < K + .02)) continue; const d = Math.hypot(q.x - p.x, q.z - p.z), o = { t, x: q.x, z: q.z };
+        const t = q.t - now; if (t < .02) continue; if (q.b > this.maxB(p)) break; if (Math.sign(q.z) !== s || !q.b && (b.hits < 3 || Math.abs(p.z) < K + .02)) continue; const d = Math.hypot(q.x - p.x, q.z - p.z), o = { t, x: q.x, z: q.z };
         if (q.y < 2.1 && d < reach * .9 + spd * t * .8) near = true; if (t > .62) continue;
         if (!slam && q.y > 1.4 && q.y < 2.6 && t > .1 && t < .48 && d < reach + .4 && Math.abs(q.z) < 5.4) slam = { k: 'slam', ...o };
         if (!trick && quick && q.b && q.y > .12 && q.y < .9 && t < .42 && d < reach + .2) trick = { k: 'trick', ...o };
@@ -345,10 +354,10 @@
       for (const h of this.haz) { if (h.t === 'slick' && Math.hypot(p.x - h.x, p.z - h.z) < h.r) grip = Math.min(grip, 1.1); if (h.t === 'pad' && Math.hypot(p.x - h.x, p.z - h.z) < h.r) sp *= 1.6; }
       if (mv?.k === 'jump' || mv?.k === 'slam') { grip = mv.k === 'slam' ? 9 : 1.2; if (mv.k === 'slam' && mv.hit === undefined) { const l = Math.max(.08, mv.tp - mv.t), dx = mv.x + Math.sign(p.x - mv.x || 1) * .35 - p.x, dz = mv.z + s * .2 - p.z, k = Math.min(1, 1 / (l * sp || 1)); tx = dx * k; tz = dz * k; const n = Math.hypot(tx, tz); if (n > 1) { tx /= n; tz /= n; } } }
       if (mv?.k === 'dive') { p.vx = tx = mv.vx * mv.sp; p.vz = tz = mv.vz * mv.sp; sp = 1; }
-      const f = 1 - Math.exp(-grip * dt * 1.4); p.vx += (tx * sp - p.vx) * f; p.vz += (tz * sp - p.vz) * f; p.x = clamp(p.x + p.vx * dt, -HW - 2.1, HW + 2.1); p.z += p.vz * dt; p.z = s * clamp(s * p.z, .35, HL + 2.7);
+      const f = 1 - Math.exp(-grip * dt * 1.4); p.vx += (tx * sp - p.vx) * f; p.vz += (tz * sp - p.vz) * f; p.x = clamp(p.x + p.vx * dt, -HW - 2.1, HW + 2.1); p.z += p.vz * dt; p.z = s * clamp(s * p.z, .35, HL + (this.maxB(p) > 1 ? 4.2 : 2.7));
       if (mv && !mv.kit && Math.abs(z0) >= K + .03 && (mv.vol || b.live && b.last !== p.team && !b.bounces)) p.z = s * Math.max(Math.abs(p.z), K + .04); // no volley may carry a player into the kitchen
       if (p.assist && this.state === 'rally' && !b.bounces && b.live && b.last !== p.team && Math.abs(p.z) < K + .1) p.z = s * Math.max(Math.abs(p.z), Math.min(K + .1, Math.abs(p.z) + dt * 3)); // ease out of the kitchen before a volley
-      if (this.haz.length) { this.bumps(p); p.x = clamp(p.x, -HW - 2.1, HW + 2.1); p.z = s * clamp(s * p.z, .35, HL + 2.7); }
+      if (this.haz.length) { this.bumps(p); p.x = clamp(p.x, -HW - 2.1, HW + 2.1); p.z = s * clamp(s * p.z, .35, HL + (this.maxB(p) > 1 ? 4.2 : 2.7)); }
       if (p.item && ai && this.t > p.itemT && this.state === 'rally') this.use(p);
       p.armed = Math.max(0, p.armed - dt);
     }
@@ -367,6 +376,7 @@
           if (b.hits === 1 && !this.serveIn(b.x, b.z)) return this.fault(b.last, Math.abs(b.z) <= K + .03 && Math.abs(b.x) < HW ? 'Serve in the kitchen' : 'Serve out');
           if (b.hits > 1 && !this.inCourt(b.x, b.z)) return this.fault(b.last, 'Out');
           b.bounces = 1; if (b.sp === 'frost') this.patch('frost', b.x, b.z, 1, 10); if (b.sp === 'lava') this.patch('lava', b.x, b.z, .95, 8); this.rebound(b, this.env); this.landing = null;
+        } else if (recv.some(p => b.bounces < this.maxB(p))) { b.bounces++; this.rebound(b, this.env); this.emit('again', { p: recv.find(p => p.chair) }); // may land anywhere, even past the lines
         } else { if (b.hits === 1) { this.emit('ace', { p: b.by }); if (b.by.ctl !== 'ai') this.stats.aces++; } return this.fault(1 - b.last, b.hits === 1 ? 'Ace!' : 'Double bounce', true); }
       }
       if (Math.abs(b.x) > 14 || Math.abs(b.z) > 20) return this.fault(b.bounces ? 1 - b.last : b.last, b.bounces ? 'Winner!' : 'Out', !!b.bounces);
@@ -379,7 +389,7 @@
             else if (left > .05 && !this.cfg.practice && Math.hypot(pl.x - p.x, pl.z - p.z) > p.reach * .6 + p.spd * left) { pl.tried = 1; if (Math.random() < .15 + p.skill * .55) this.leap(p, { k: 'dive', t: left, x: pl.x, z: pl.z }); }
           }
           if (!pl || pl.leave || !can || this.legal(p) !== 'ok') continue; if (this.t < pl.t - .06 && !(b.bounces && b.vy < -3 && b.y < .5)) continue;
-          if (pl.miss) { pl.leave = true; this.emit('whiff', { p }); continue; } if (mv && !b.bounces) mv.vol = 1; this.aiStrike(p); return;
+          if (pl.miss) { if (!this.second(p)) pl.leave = true; this.emit('whiff', { p }); continue; } if (mv && !b.bounces) mv.vol = 1; this.aiStrike(p); return;
         }
         if (p.armed <= 0 || !can) continue; const L = this.legal(p);
         if (L === 'no') continue; if (L !== 'ok') { if (mv && mv.k !== 'jump') continue; if (p.assist) { p.armed = Math.max(p.armed, .12); continue; } p.armed = 0; this.emit('hit', { p, kind: 'drive', q: .3, x: b.x, y: b.y, z: b.z }); return this.fault(p.team, L === 'two' ? 'Must bounce first' : 'Kitchen volley'); }

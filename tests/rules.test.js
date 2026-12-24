@@ -120,3 +120,17 @@ test('with No powers every paddle plays the same and bought serves are off, with
   assert.equal(new Set(G.PADDLES.map(p => stats(p.id, true))).size, 1); assert(new Set(G.PADDLES.map(p => stats(p.id, false))).size > 5);
   const serves = even => new G.Match({ world: G.world('arena'), even, players: [{ ...ai(0, .5), serves: ['drop', 'slice'], serve: 'drop' }, ai(1, .5)] }).players[0]; assert.deepEqual(serves(true).serves, ['slice']); assert.equal(serves(true).style, 'slice'); assert.equal(serves(false).style, 'drop');
 });
+
+test('wheelchair players: two bounces in Official games only, and the same speed and reach as anyone', () => {
+  const chair = { ...ai(0, .6), look: { paddle: 'classic', chair: 'sport' } }, mk = rules => new G.Match({ world: G.world('arena'), players: [chair, ai(1, .6)], to: 11, scoring: 'side', firstServe: 0, rules, wx: G.world('arena').wx[0] });
+  for (const [rules, n] of [['official', 2], ['quick', 1]]) {
+    const m = mk(rules), [a, b] = m.players; for (const k of ['spd', 'reach', 'power', 'control']) assert.equal(a[k], b[k]); assert.equal(m.maxB(a), n); assert.equal(m.maxB(b), 1);
+    // A dead drop nobody reaches: count the bounces before the rally ends.
+    for (const T of [0, 1]) { const s = T ? -1 : 1; m.setupPoint(); m.state = 'rally'; m.events.length = 0; Object.assign(m.ball, { live: true, served: true, last: 1 - T, by: m.players[1 - T], bounces: 0, hits: 4, x: 0, y: 1, z: s * 6, vx: 0, vy: 0, vz: s, ax: 0 }); m.players[T].stun = 9; m.predict(); let end; while (!end) { m.step(1 / 120); end = m.events.find(e => e.e === 'point'); } assert.equal(m.events.filter(e => e.e === 'bounce').length, (T ? 1 : n) + 1); assert.equal(end.team, 1 - T); m.players[T].stun = 0; }
+  }
+  const m = mk('official'), p = m.players[0]; Object.assign(m.ball, { live: true, last: 1, bounces: 2, hits: 4, x: 0, y: .5, z: 6 }); assert.equal(m.legal(p), 'ok'); m.ball.bounces = 3; assert.equal(m.legal(p), 'no');
+  // Someone at the controls takes a ball that has already bounced twice, and it goes back over the net.
+  const h = mk('official'), q = h.players[0]; q.ctl = 'me'; h.state = 'rally'; Object.assign(h.ball, { live: true, served: true, last: 1, by: h.players[1], bounces: 0, hits: 4, x: .3, y: 1.4, z: 4, vx: 0, vy: 0, vz: 1.6, ax: 0 }); Object.assign(q, { x: 0, z: 6 }); h.predict(); let hit, twice; for (let i = 0; i < 600 && !hit; i++) { h.step(1 / 120); if (h.ball.bounces === 2) twice = 1; if (twice && !q.armed) h.press(q, 'drive'); hit = h.events.find(e => e.e === 'hit'); } assert(twice && hit && h.ball.last === 0 && h.ball.vz < 0);
+  let used = 0; const g = mk('official'); while (!g.over && g.t < 9000) { g.step(1 / 120); for (const e of g.events) if (e.e === 'again') used++; g.events.length = 0; } assert(g.over && used);
+  assert(G.FOE_CHAIR.every(n => G.WORLDS.some(w => w.foes.includes(n)) && G.foeLook(n, 'beach').chair === 'sport')); assert(G.PARTNERS.some(q => G.FOE_CHAIR.includes(q.n)));
+});

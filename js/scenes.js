@@ -15,7 +15,8 @@
      
       if (this.mode === 'court') { const q = t * .16; cam.position.set(Math.sin(q) * 11, 8, Math.cos(q) * 13); cam.lookAt(0, 0, 0); c.root.visible = this.ball.visible = false; return; }
       const by = Math.abs(Math.sin(t * 2.6)); this.ball.visible = !dn; this.ball.position.set(.95, .12 + by * 1.1, 4.7); this.ball.rotation.x = t * 3; if (!this.showPad && !dn && this.t0 > 3 && Math.floor(t / 5) !== this.lastS) { this.lastS = Math.floor(t / 5); c.swing(G.pick(['drive', 'lob', 'smash'])); }
-      const far = dn && this.a < .9; cam.position.set(Math.sin(t * .12) * .5, far ? 1.9 : 1.65, far ? 14.4 : 10.2); cam.lookAt(0, far ? .75 : .98, 4.4);
+      const far = (dn || c.parts.chair && G.ui?.panelOpen) && this.a < .9; // a phone shows little above the menu, so step back to fit the dance, or the wheelchair
+      cam.position.set(Math.sin(t * .12) * .5, far ? 1.9 : 1.65, far ? 14.4 : 10.2); cam.lookAt(0, far ? .75 : .98, 4.4);
     }
   };
   G.CeremonyView = class {
@@ -23,9 +24,14 @@
     constructor(o) {
       this.o = o; const w = o.world; Object.assign(this, G.newScene(G.buildWorld(w, { weather: 'sprinkle' }))); this.world.userData.court.visible = false; const s = this.scene, hs = [1.15, .8, .5], xs = [0, -1.75, 1.75], cs = ['#ffc531', '#cfd8e4', '#c9803f']; this.t0 = 0;
       const carpet = mesh(new T.PlaneGeometry(2.6, 16), M('#c4263a'), 0, .03, 5, false); carpet.rotation.x = -1.571; carpet.receiveShadow = true; const pad = mesh(S.cyl(5.4, 5.7, .3, 40), M('#1457d9'), 0, .02, 0); pad.receiveShadow = true; s.add(carpet, pad);
-      this.pc = o.podium.slice(0, 3).map((p, i) => { const b = mesh(S.box(1.6, hs[i], 1.5), M('#ffffff'), xs[i], hs[i] / 2 + .15, 0); b.receiveShadow = true; s.add(b, mesh(S.box(1.64, .1, 1.54), M(cs[i], { glow: .25 }), xs[i], hs[i] + .12, 0)); const n = mesh(new T.PlaneGeometry(.7, .4 + 0), new T.MeshBasicMaterial({ map: this.num(i + 1, cs[i]), transparent: true }), xs[i], hs[i] * .5 + .12, .77, false); s.add(n); const c = G.buildChar({ ...p.look, medal: cs[i] }); c.root.position.set(xs[i], hs[i] + .17, 0); c.root.visible = false; s.add(c.root); return c; });
+      this.pc = o.podium.slice(0, 3).map((p, i) => { const b = mesh(S.box(1.6, hs[i], 1.5), M('#ffffff'), xs[i], hs[i] / 2 + .15, 0); b.receiveShadow = true; s.add(b, mesh(S.box(1.64, .1, 1.54), M(cs[i], { glow: .25 }), xs[i], hs[i] + .12, 0)); const n = mesh(new T.PlaneGeometry(.7, .4 + 0), new T.MeshBasicMaterial({ map: this.num(i + 1, cs[i]), transparent: true }), xs[i], hs[i] * .5 + .12, .77, false); s.add(n); const c = G.buildChar({ ...p.look, medal: cs[i] }); c.root.position.set(xs[i], hs[i] + .17, 0); c.root.visible = false; s.add(c.root); if (G.inChair(p.look)) this.ramp(xs[i], hs[i] + .15, cs[i], n); return c; });
       const cup = this.cup = new T.Group(), g = M('#ffc531', { glow: .35 }); cup.add(mesh(S.cyl(.2, .26, .1, 18), M('#1d2440'), 0, .05, 0), mesh(S.cyl(.05, .09, .25, 12), g, 0, .22, 0), mesh(S.cyl(.26, .1, .36, 20), g, 0, .5, 0), mesh(S.sph(.09, 14), M('#e9ff3a', { glow: .5 }), 0, .76, 0)); for (const q of [-1, 1]) { const h = mesh(S.tor(.13, .026), g, .27 * q, .52, 0); cup.add(h); } cup.visible = false; s.add(cup); const real = G.model('trophy', 1.05, .1, '#ffdc7a'), basic = cup.children.slice(); cup.add(real); real.onReady = () => cup.remove(...basic);
       this.burst = new G.Burst(s, 900); this.next = 1; G.sfx('cheer');
+    }
+    // A ramp up the front of the step, for a medal winner in a wheelchair. The place number moves onto it.
+    ramp(x, h, col, num) {
+      const l = h * 1.9, w = .62, g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-w, 0, l, w, 0, l, w, h, 0, -w, h, 0, -w, 0, 0, w, 0, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 0, 3, 1, 5, 2]); const q = g.toNonIndexed(); q.computeVertexNormals(); const o = new T.Group(); o.position.set(x, .05, .76); this.scene.add(o); o.add(mesh(q, M('#eef2fa'), 0, 0, 0)); const a = Math.atan2(h, l), len = Math.hypot(h, l);
+      for (const s of [-1, 1]) { const e = mesh(S.box(.06, .07, len), M(col, { glow: .25 }), s * w, h / 2 + .03, l / 2); e.rotation.x = a; o.add(e); } num.position.set(x, .05 + h * .45 + .03, .76 + l * .55); num.rotation.x = a - Math.PI / 2; num.renderOrder = 1;
     }
     num(n, c) { const k = document.createElement('canvas'); k.width = 112; k.height = 64; const x = k.getContext('2d'); x.fillStyle = c; x.font = '700 60px "Lilita One", sans-serif'; x.textAlign = 'center'; x.fillText(n, 56, 54); return new T.CanvasTexture(k); }
     frame(a) { this.camera.fov = a < .8 ? 58 : 40; }

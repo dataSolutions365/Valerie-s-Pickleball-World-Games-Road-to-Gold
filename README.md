@@ -69,6 +69,7 @@ This plays computer-only games through the real rules engine in every world and 
 | Path | Purpose |
 | --- | --- |
 | `js/data.js` | Worlds, opponents, items, paddles, power-ups, cups, achievements |
+| `js/chair.js` | The sports wheelchair: model, pushing, turning, moves and seated dances. Players in it have the same speed and reach as everyone. In Official games they may take the ball after two bounces (`maxB` in `js/sim.js`), as in the USA Pickleball rules. `G.FOE_CHAIR` in `js/data.js` lists the computer players who use one |
 | `js/sim.js` | Pickleball rules, ball physics, computer players, hazards. `G.SOLID` says how solid each hazard is: the ball bounces off it, and players trip on it or are blocked. No drawing code |
 | `js/dances.js` | Victory dances: the list and how each one moves |
 | `js/songs.js`, `js/audio.js` | The list of songs and where each one plays, then the music player and sound effects |

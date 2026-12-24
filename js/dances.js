@@ -167,11 +167,11 @@
   // Moves a player one frame through their dance. st.beat counts the beats, st.near keeps them on a small spot such as a podium.
   G.danceStep = (P, st, dt, form) => {
     const d = G.danceOf(st.dance); if (st.danced !== d.id) { st.danced = d.id; st.beat = 0; st.on = 0; } st.beat += dt * G.danceSong(d.id).bpm / 60; const heard = G.songBeat?.(d.id); if (heard != null) st.beat += ((heard - st.beat + 1000.5) % 1 - .5) * Math.min(1, dt * 5); st.on = Math.min(1, st.on + dt * 5);
-    const p = pose(); p.back = .19 * form.back(.2) + .05; MOVE[d.id](st.beat, p); const e = 1 - Math.exp(-dt * 24), to = (o, r) => { o.rotation.x += (r[0] - o.rotation.x) * e; o.rotation.y += (r[1] - o.rotation.y) * e; o.rotation.z += (r[2] - o.rotation.z) * e; };
+    const p = pose(); p.back = .19 * form.back(.2) + .05; MOVE[d.id](st.beat, p); if (P.chair) G.seatDance(d.id, st.beat, p); const e = 1 - Math.exp(-dt * 24), to = (o, r) => { o.rotation.x += (r[0] - o.rotation.x) * e; o.rotation.y += (r[1] - o.rotation.y) * e; o.rotation.z += (r[2] - o.rotation.z) * e; };
     for (const [k, s] of [['aL', -1], ['aR', 1]]) { const z = p[k][2] * s; if (z < 1.4) p[k][2] += s * P.spread * (z < .3 ? 1 : .5); to(P[k], p[k]); P[k].scale.y = p.reach; } for (const k of ['eL', 'eR', 'lL', 'lR', 'kL', 'kR', 'torso']) to(P[k], p[k]); to(P.hips, p.hip); p.head[0] -= p.torso[0] * .7; to(P.head, p.head);
     // The lower foot stays on the ground however far the knees bend.
-    const reach = (l, k) => (THIGH * cos(l[0]) + SHIN * cos(l[0] + k[0])) * cos(l[2]) + .08 * abs(sin(l[2])) + .1 * abs(sin(l[0] + k[0])), h = p.hy ? .62 : .005 + Math.max(reach(p.lL, p.kL), reach(p.lR, p.kR)); P.hips.position.y += (h - P.hips.position.y) * e;
-    const R = P.rig, k = R.scale.y, near = st.near ? .25 : 1; R.rotation.order = 'YXZ'; R.rotation.set(p.rx, p.yaw, p.rz); R.position.set(p.x * near * st.on, p.y * k, p.z * near * st.on);
+    const reach = (l, k) => (THIGH * cos(l[0]) + SHIN * cos(l[0] + k[0])) * cos(l[2]) + .08 * abs(sin(l[2])) + .1 * abs(sin(l[0] + k[0])), h = P.chair ? P.chair.seat : p.hy ? .62 : .005 + Math.max(reach(p.lL, p.kL), reach(p.lR, p.kR)); P.hips.position.y += (h - P.hips.position.y) * e;
+    const R = P.rig, k = R.scale.y, near = st.near ? .25 : 1; R.rotation.order = 'YXZ'; if (P.chair) G.seatPlace(P, st, p, near); else { R.rotation.set(p.rx, p.yaw, p.rz); R.position.set(p.x * near * st.on, p.y * k, p.z * near * st.on); }
     if (p.hy) { v.set(0, P.hips.position.y * k, 0).applyEuler(R.rotation); R.position.x -= v.x; R.position.y = p.hy * k - v.y; R.position.z -= v.z; }
     P.hold.visible = !!d.pad;
   };

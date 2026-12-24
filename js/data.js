@@ -100,6 +100,7 @@ G.ITEMS = {
   // Body choices only change how a player looks, never how they play.
   bod: [['slim', 'Slim'], ['mid', 'Medium'], ['big', 'Big'], ['xl', 'Extra big']].map(([id, n]) => ({ id, n, cost: 0 })),
   mus: [['0', 'Normal'], ['1', 'Fit'], ['2', 'Strong'], ['3', 'Super strong']].map(([id, n]) => ({ id, n, cost: 0 })),
+  chair: [{ id: 'none', n: 'Standing', cost: 0 }, { id: 'sport', n: 'In a wheelchair', cost: 0 }],
   tall: [['short', 'Short'], ['mid', 'Medium'], ['tall', 'Tall']].map(([id, n]) => ({ id, n, cost: 0 })),
   hair: [['pony', 'Ponytail', 'girl'], ['long', 'Long', 'girl'], ['bob', 'Bob', 'girl'], ['short', 'Short', 'girl'], ['buns', 'Twin buns', 'girl'], ['braids', 'Braids', 'girl'], ['crop', 'Crew cut', 'boy'], ['buzz', 'Buzz cut', 'boy'], ['side', 'Side part', 'boy'], ['quiff', 'Swoop', 'boy'], ['curls', 'Curly top', 'boy'], ['spiky', 'Spiky'], ['afro', 'Afro'], ['bald', 'Bald']].map(([id, n, g]) => ({ id, n, g, cost: 0 })),
   face: [['smile', 'Smile'], ['freckles', 'Freckles'], ['fierce', 'Fierce'], ['lashes', 'Lashes', 'girl']].map(([id, n, g]) => ({ id, n, g, cost: 0 })),
@@ -166,7 +167,7 @@ G.SERVES = [
 ];
 G.serveStyle = id => G.SERVES.find(s => s.id === id) || G.SERVES[0];
 
-G.defaultLook = () => ({ gender: '', skin: '#e3a878', hair: 'pony', hairCol: '#4a2c1a', face: 'smile', top: 'tee', topCol: '#ff5a4f', bottom: 'skirt', botCol: '#ffffff', outfit: 'none', shoeCol: '#d8f03a', hat: 'none', hatCol: '#ffffff', glasses: 'none', extra: 'none', extraCol: '#ffc531', paddle: 'classic', padArt: '', rank: '', group: '', vet: '', bod: 'mid', mus: '0', tall: 'mid', size: 1 });
+G.defaultLook = () => ({ gender: '', skin: '#e3a878', hair: 'pony', hairCol: '#4a2c1a', face: 'smile', top: 'tee', topCol: '#ff5a4f', bottom: 'skirt', botCol: '#ffffff', outfit: 'none', shoeCol: '#d8f03a', hat: 'none', hatCol: '#ffffff', glasses: 'none', extra: 'none', extraCol: '#ffc531', paddle: 'classic', padArt: '', rank: '', group: '', vet: '', bod: 'mid', mus: '0', tall: 'mid', chair: 'none', chairCol: '#ffc531', size: 1 });
 
 // Girls and boys have their own hair and clothes, plus the ones both share.
 G.fits = (look, it) => !it?.g || !look.gender || look.gender === 'none' || it.g === look.gender;
@@ -190,6 +191,8 @@ G.setGender = (look, g, past) => {
 // Everyone else in the game is a girl or a woman.
 G.FOE_BOYS = ['Finn', 'Duke', 'Captain', 'Barley', 'Bram', 'Miller', 'Koa', 'Tariq', 'Rowan', 'Old Man', 'Nils', 'The Yeti', 'Cactus Jack', 'Omar', 'Pharaoh', 'Dax', 'Tomb', 'The Stone', 'Ash', 'Pele', 'Bruno', 'Magnus', 'Max', 'Orbit', 'Cosmo', 'Mateo', 'Kwame', 'Baron', 'Triton', 'King', 'Sir', 'Coach'];
 G.FOE_NONE = ['A.C.E. Unit 9', 'Zorblax the Swift', 'The Twin Suns', 'The First Champion'];
+// These players use a wheelchair wherever you meet them, as opponents or partners. They play exactly as well as everyone else.
+G.FOE_CHAIR = ['Coral Okafor', 'Bram Molenaar', 'Ivy Montoya', 'Anya Petrova', 'Zahra Wells', 'Dax Ruiz', 'Juno Cortex', 'Ingrid Dahl', 'Pearl Nakamura'];
 // Opponents get a repeatable look from their name and world.
 G.foeLook = (name, wid) => {
   const r = G.rng(G.hash(name)), w = G.world(wid) || G.WORLDS[0], wi = w.lv, boss = w.foes[4] === name;
@@ -198,6 +201,7 @@ G.foeLook = (name, wid) => {
   const g = G.FOE_NONE.includes(name) ? 'none' : G.FOE_BOYS.some(n => name.startsWith(n)) ? 'boy' : 'girl', boy = g === 'boy', own = k => G.ITEMS[k].filter(i => i.g === g || !i.g && i.id !== 'bald');
   const l = { gender: g, hair: G.pick(own('hair'), r).id, bod: G.pick(['slim', 'mid', 'mid', 'mid', 'big', 'xl'], r), mus: G.pick(boss ? ['2', '3'] : ['0', '0', '1', '1', '2'], r), tall: G.pick(['short', 'mid', 'mid', 'tall'], r), skin: G.pick(G.SKINS, r), hairCol: G.pick(G.HAIRCOLS, r), face: boss ? 'fierce' : G.pick(own('face'), r).id, top: G.pick(['tee', 'tank', 'polo', 'jersey', 'hoodie'], r), topCol: G.pick(G.COLS, r), bottom: G.pick(boy ? ['shorts', 'shorts', 'joggers', 'cargo'] : ['shorts', 'skirt', 'skirt', 'leggings'], r), botCol: G.pick(G.COLS, r), shoeCol: G.pick(G.COLS, r), hat: boss ? themed : G.pick(hats, r), hatCol: G.pick(G.COLS, r), glasses: G.pick(['none', 'none', 'none', 'round', 'shades', 'goggles'], r), extra: boss ? 'cape' : G.pick(['none', 'none', 'bands', 'scarf'], r), extraCol: G.pick(G.COLS, r), paddle: G.PADDLES[Math.min(11, Math.floor(wi * 1.1 + r() * 2))].id, size: boss ? 1.22 : .95 + r() * .12 };
   const special = { 'Miller McGale': { hair: 'side', hairCol: '#f4f4f4', topCol: '#ffffff', botCol: '#1457d9' }, 'Old Man Oak': { skin: '#7f4b2a', hair: 'afro', hairCol: '#54b848', topCol: '#8a5528', botCol: '#4a2c1a', size: 1.35 }, 'The Stone Guardian': { skin: '#9aa08c', hair: 'bald', top: 'tank', topCol: '#7f8670', botCol: '#ffc531', size: 1.42 }, 'The Yeti': { skin: '#eaf4ff', hair: 'spiky', hairCol: '#ffffff', top: 'hoodie', topCol: '#ffffff', bottom: 'joggers', botCol: '#ffffff', size: 1.4 }, 'A.C.E. Unit 9': { skin: '#9fb0c8', hair: 'bald', top: 'space', topCol: '#3ff0e0', glasses: 'goggles' }, 'Zorblax the Swift': { skin: '#7be07a', hair: 'bald', top: 'space', topCol: '#6a4bd6' }, 'Aurelia Gold': { top: 'gold', skin: '#a86b3f', hair: 'braids', hairCol: '#f0cf7a', bottom: 'skirt', botCol: '#ffffff' }, 'Queen Marzipan': { hairCol: '#ff5f9e', hair: 'long', bottom: 'tutu', botCol: '#ff9ec4' }, 'King Neptune': { skin: '#54c9b8', hairCol: '#2bb7c9', hair: 'curls' }, 'The First Champion': { top: 'gold', extra: 'wings' }, 'Magnus Magma': { skin: '#7a2a24', hairCol: '#ff8a3c', hair: 'spiky', topCol: '#1d2440' }, 'Pharaoh Smash': { topCol: '#ffc531', botCol: '#ffffff', hat: 'crown', hatCol: '#2aa7e0' }, 'Captain Tide': { topCol: '#1457d9', botCol: '#ffffff' } }[name];
+  if (G.FOE_CHAIR.includes(name)) Object.assign(l, { chair: 'sport', chairCol: G.COLS[G.hash(name + 'chair') % G.COLS.length] });
   return G.suitUp(Object.assign(l, special || {}));
 };
 
@@ -209,7 +213,7 @@ G.OFFICIAL = { to: 11, scoring: 'side', hazards: false, powers: false };
 G.POWERS = {
   fire: { n: 'Fireball', c: '#ff6a2a', d: 'Your next shot is blazing fast' },
   big: { n: 'Giant paddle', c: '#ffc531', d: 'Huge reach for 10 seconds' },
-  shoes: { n: 'Turbo shoes', c: '#3fb95a', d: 'Run much faster for 10 seconds' },
+  shoes: { n: 'Turbo speed', c: '#3fb95a', d: 'Move much faster for 10 seconds' },
   ice: { n: 'Deep freeze', c: '#7fd0ff', d: 'Opponents slow down for 5 seconds' },
   curve: { n: 'Banana spin', c: '#d8f03a', d: 'Your next 3 shots curve' },
   shield: { n: 'Second chance', c: '#d6409f', d: 'Your next lost rally is replayed' },

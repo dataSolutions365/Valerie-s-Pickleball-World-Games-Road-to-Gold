@@ -276,7 +276,7 @@
     if (L.extra === 'jetpack') for (const s of [-1, 1]) add(tor0, mesh(cap(.075, .22), M('#d5dbe8'), .09 * s, .24, -.22), mesh(cone(.06, .1, 10), M('#ff8a3c', { glow: .8 }), .09 * s, .02, -.22));
     if (L.extra === 'medal' || L.medal) G.hangMedal(tor0, L.medal || '#ffc531');
     if (P.cape) { P.cape.position.z *= form.back(.42); P.cape.scale.x = form.x(.4); }
-    tor0.userData.front = form.front(.22); bodyFit(hips, [P.lL, P.lR, P.aL, P.aR, P.head, neck, P.cape, ...(P.wings || [])], form, tor0);
+    tor0.userData.front = form.front(.22); bodyFit(hips, [P.lL, P.lR, P.aL, P.aR, P.head, neck, P.cape, ...(P.wings || [])], form, tor0); if (G.inChair(L)) G.buildChair(P, L, form);
 
     const st = { run: Math.random() * 6, sw: 0, swT: 0, kind: 'drive', cheer: 0, stun: 0, fall: 0, lean: 0, jump: 0 };
     return {
@@ -289,15 +289,16 @@
         const ease = 1 - Math.exp(-dt * 16), set = (o, x, y = 0, z = 0) => { o.rotation.x += (x - o.rotation.x) * ease; o.rotation.y += (y - o.rotation.y) * ease; o.rotation.z += (z - o.rotation.z) * ease; };
         if (st.dance) { G.danceStep(P_, st, dt, form); if (P_.tail) P_.tail.rotation.x = -.15 + Math.sin(st.beat * 3.14) * .16; if (P_.cape) P_.cape.rotation.x = .2 + Math.sin(st.beat * 3.14) * .14; if (P_.wings) P_.wings.forEach((w, i) => w.rotation.y = (i ? -1 : 1) * (.35 + Math.sin(st.beat * 3.14) * .35)); return; } if (st.danced) G.danceStop(P_, st);
         const ready = s.ready ? 1 : 0, bend = ready * .32 * (1 - k * .5); st.stun = Math.max(0, st.stun - dt); st.cheer = Math.max(0, st.cheer - dt);
-        if (s.dive) { set(P_.lL, .25, 0, -.12); set(P_.lR, -.1, 0, .12); set(P_.kL, .5); set(P_.kR, .15); set(P_.torso, -.25); P_.hips.position.y += (.62 - P_.hips.position.y) * ease; }
+        if (P_.chair) G.chairBody(P_, st, dt, s, set);
+        else if (s.dive) { set(P_.lL, .25, 0, -.12); set(P_.lR, -.1, 0, .12); set(P_.kL, .5); set(P_.kR, .15); set(P_.torso, -.25); P_.hips.position.y += (.62 - P_.hips.position.y) * ease; }
         else if (s.trick) { set(P_.lL, -.35, 0, -.42); set(P_.lR, -.35, 0, .42); set(P_.kL, .6); set(P_.kR, .6); set(P_.torso, .95); P_.hips.position.y += (.52 - P_.hips.position.y) * ease; }
         else if (s.air && s.leap) { set(P_.lL, .55, 0, -.1); set(P_.lR, -.35, 0, .1); set(P_.kL, 1.5); set(P_.kR, .9); set(P_.torso, -.12); P_.hips.position.y += (.62 - P_.hips.position.y) * ease; }
         else if (s.slide) { set(P_.lL, -1.5); set(P_.lR, -1.35); set(P_.kL, .1); set(P_.kR, .3); P_.hips.position.y += (.2 - P_.hips.position.y) * ease; set(P_.torso, -.7); }
         else if (s.air) { set(P_.lL, -1.1); set(P_.lR, .5); set(P_.kL, 1.2); set(P_.kR, 1); set(P_.torso, .15); P_.hips.position.y += (.62 - P_.hips.position.y) * ease; }
         else { set(P_.lL, sn * .95 * k - bend, 0, -ready * .12); set(P_.lR, -sn * .95 * k - bend, 0, ready * .12); set(P_.kL, Math.max(0, -Math.cos(t)) * 1.1 * k + bend * 2); set(P_.kR, Math.max(0, Math.cos(t)) * 1.1 * k + bend * 2); const y = .62 - bend * .16 + (k ? Math.abs(sn) * .05 * k : Math.sin(t) * .008); P_.hips.position.y += (y - P_.hips.position.y) * Math.min(1, ease * 2); set(P_.torso, k * .16 + bend * .5, sn * .1 * k); }
-        if (st.cheer > 0) { const b = Math.abs(Math.sin(t * 2.2)); set(P_.aL, 0, 0, -2.7 - b * .2); set(P_.aR, 0, 0, 2.7 + b * .2); set(P_.eL, 0); set(P_.eR, 0); P_.rig.position.y = b * .18; }
+        if (st.cheer > 0) { const b = Math.abs(Math.sin(t * 2.2)); set(P_.aL, 0, 0, -2.7 - b * .2); set(P_.aR, 0, 0, 2.7 + b * .2); set(P_.eL, 0); set(P_.eR, 0); if (!P_.chair) P_.rig.position.y = b * .18; }
         else {
-          P_.rig.position.y *= .8;
+          if (!P_.chair) P_.rig.position.y *= .8;
           if (st.sw > 0) { // paddle arm: wind up then whip through
             st.sw -= dt; const q = 1 - Math.max(0, st.sw) / st.swT, a = P_.aL, e = P_.eL, c = q < .3 ? q / .3 : 1, f = q < .3 ? 0 : Math.min(1, (q - .3) / .4), u = 1 - Math.pow(1 - f, 2);
             if (st.kind === 'smash' || st.kind === 'slam') { a.rotation.set(-2.9 + u * 2.6, 0, -.3); e.rotation.set(-.9 * c + u * .8, 0, 0); P_.torso.rotation.x = -.15 + u * .5; }
@@ -309,18 +310,24 @@
             }
             else if (st.kind === 'dink') { a.rotation.set(.1 * c - u * .9, 0, -.2); e.rotation.set(-.3, 0, 0); }
             else { a.rotation.set(-.7, -.9 * c + u * 1.9, -1.1 * c + u * .5); e.rotation.set(-.35, 0, 0); P_.torso.rotation.y = -.7 * c + u * 1.3; }
+            if (P_.chair) G.chairHand(P_, st, 1, dt);
           } else if (s.dive) { set(P_.aL, -2.8, 0, -.15); set(P_.eL, -.1); set(P_.aR, -2.3, 0, .5); set(P_.eR, -.2); }
           else if (s.trick) { set(P_.aL, -1.1, 0, .2); set(P_.eL, -.1); set(P_.aR, -.4, 0, .9); set(P_.eR, -.5); }
           else if (s.air && s.leap) { set(P_.aL, -2.9, 0, -.3); set(P_.eL, -.9); set(P_.aR, -1.9, 0, .5); set(P_.eR, -.2); }
           else if (s.show) { set(P_.aL, -.6, 0, -1.05); set(P_.eL, -1.35); set(P_.aR, 0, 0, .2); set(P_.eR, -.3); }
           else if (s.wave) { set(P_.aR, 0, 0, 2.5 + Math.sin(t * 3) * .3); set(P_.eR, 0, 0, .3); set(P_.aL, -.5, 0, -.25); set(P_.eL, -.7); }
+          else if (P_.chair && s.slide) { G.chairHand(P_, st, -1, dt); G.chairHand(P_, st, 1, dt); }
+          else if (P_.chair && !s.show && !s.wave && !s.trick && !s.air) { // the free hand works its wheel; the paddle hand joins in on the move and is up and ready near the net play
+            G.chairHand(P_, st, 1, dt); if (s.bh && st.pace < .75) { set(P_.aL, -1, 0, .7); set(P_.eL, -.7); } else if (s.ready) { set(P_.aL, -.8, 0, -.24 - P_.spread); set(P_.eL, -1); } else G.chairHand(P_, st, -1, dt);
+          }
           else if (s.bh) { set(P_.aL, -1, 0, .7); set(P_.eL, -.7); set(P_.aR, -1, 0, -.15); set(P_.eR, -.9); P_.torso.rotation.y += (.4 - P_.torso.rotation.y) * ease; }
           else { set(P_.aL, ready ? -.75 : -sn * .7 * k - .15, 0, -.22 - k * .1 - P_.spread); set(P_.eL, ready ? -1 : -.5 - k * .6); set(P_.aR, ready ? -.6 : sn * .7 * k, 0, .22 + k * .1 + P_.spread); set(P_.eR, ready ? -1 : -.25 - k * .9); }
         }
-        if (st.fall > 0) { // feet go up, lands on the back, then gets up again
+        if (P_.chair) G.chairTilt(P_, st, dt, s);
+        else if (st.fall > 0) { // feet go up, lands on the back, then gets up again
           st.fall = Math.max(0, st.fall - dt); const f = Math.min(1, (1.2 - st.fall) / .2, st.fall / .35), q = Math.sin(t * 5) * .25; P_.rig.rotation.x = -1.42 * f; P_.rig.position.y = .14 * f; P_.lL.rotation.x = -1.1 * f + q * f; P_.lR.rotation.x = -.8 * f - q * f; P_.aL.rotation.set(0, 0, -1.5 * f); P_.aR.rotation.set(0, 0, 1.5 * f);
         } else { const g = st.dv = (st.dv || 0) + ((s.dive ? 1 : 0) - (st.dv || 0)) * Math.min(1, dt * (s.dive ? 16 : 9)); P_.rig.rotation.x = 1.38 * g; if (g > .01) { P_.rig.position.y = .2 * g; P_.rig.position.z = -.45 * g; } else P_.rig.position.z = 0; }
-        if (st.trip > 0) { // a toe catches: pitched forward, arms wheeling, then back upright
+        if (!P_.chair && st.trip > 0) { // a toe catches: pitched forward, arms wheeling, then back upright
           st.trip = Math.max(0, st.trip - dt); const f = Math.min(1, (.75 - st.trip) / .14, st.trip / .3), q = t * 17; P_.rig.rotation.x = .85 * f; P_.rig.position.y = .1 * f; P_.lL.rotation.x = -1.15 * f; P_.lR.rotation.x = .75 * f; P_.aL.rotation.set(-1.7 * f + Math.sin(q) * .7 * f, 0, -.7 * f); P_.aR.rotation.set(-1.7 * f - Math.sin(q) * .7 * f, 0, .7 * f);
         }
         if (st.stun > 0) { P_.head.rotation.z = Math.sin(t * 6) * .3; } else { P_.head.rotation.z *= .8; P_.head.rotation.x = s.dive ? -.7 : -P_.torso.rotation.x * .7; P_.head.rotation.y += ((s.look || 0) - P_.head.rotation.y) * ease; }
