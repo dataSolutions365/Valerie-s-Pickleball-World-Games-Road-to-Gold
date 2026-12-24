@@ -6,19 +6,19 @@
 // Keep files small, since players download them: 96 kbps is plenty, and match the loudness of the others (about -16 LUFS).
 (() => {
   G.SONGS = {
-    menu: { n: 'The Final Whistle', f: 'final-whistle' },
+    menu: { n: 'The Final Whistle', f: 'final-whistle', made: 1 },
     worlds: {
-      beach: { n: 'Be Jammin', f: 'beach', len: 85.91095 },
-      meadow: { n: 'Happy Whistling Ukulele', f: 'meadow', len: 73.84048 },
-      jungle: { n: 'Jungle Mission', f: 'jungle', len: 80 },
+      beach: { n: 'Where The Wild Rivers Flow', f: 'wild-rivers', made: 1 },
+      meadow: { n: 'Meadow Dash', f: 'meadow-dash', made: 1 },
+      jungle: { n: 'Canopy Kickoff', f: 'canopy-kickoff', made: 1 },
       forest: { n: 'Still Pickin', f: 'forest', len: 76.8 },
       snow: { n: 'And Just Like That', f: 'snow', len: 77.40687 },
       desert: { n: 'The Desert', f: 'desert', len: 68.57143 },
       ruins: { n: 'Desert Conflict', f: 'ruins', len: 80 },
-      volcano: { n: 'Point of Impact', f: 'point-of-impact' },
-      city: { n: 'Fourth Quarter Surge', f: 'fourth-quarter-surge' },
+      volcano: { n: 'Point of Impact', f: 'point-of-impact', made: 1 },
+      city: { n: 'Fourth Quarter Surge', f: 'fourth-quarter-surge', made: 1 },
       space: { n: 'Chronos', f: 'space', len: 80 },
-      arena: { n: 'Iron Rule', f: 'iron-rule' },
+      arena: { n: 'Iron Rule', f: 'iron-rule', made: 1 },
       candy: { n: 'Wakka Wakka', f: 'candy', len: 76.79694 },
       atlantis: { n: 'Aquatic City Vanished', f: 'atlantis', len: 65.45454 },
       golden: { n: 'Celebration', f: 'golden', len: 80 },
@@ -53,8 +53,11 @@
     ],
     // Not used anywhere yet. The Music page lists them so they can be picked.
     spare: [
-      { n: 'The Final Whistle (blue version)', f: 'final-whistle-blue' },
-      { n: 'Steel and Lightning', f: 'steel-and-lightning' },
+      { n: 'Happy Whistling Ukulele', f: 'meadow', len: 73.84048 },
+      { n: 'Jungle Mission', f: 'jungle', len: 80 },
+      { n: 'The Final Whistle (blue version)', f: 'final-whistle-blue', made: 1 },
+      { n: 'Steel and Lightning', f: 'steel-and-lightning', made: 1 },
+      { n: 'Be Jammin', f: 'beach', len: 85.91095 },
       { n: 'Hit n Smash', f: 'volcano', len: 73.84048 },
       { n: 'Shenzhen Nightlife', f: 'city', len: 75 },
       { n: 'Funshine', f: 'menu', len: 80 },
@@ -71,8 +74,8 @@
       { n: 'Land of Pirates', f: 'land-of-pirates', len: 59.07238 },
     ],
   };
-  // The songs made for this game, shown first on the Music page.
-  G.SONGS.made = [G.SONGS.menu, G.SONGS.spare[0], G.SONGS.worlds.arena, G.SONGS.worlds.city, G.SONGS.worlds.volcano, G.SONGS.spare[1]];
+  // The songs made for this game (`made: 1` above), shown first on the Music page.
+  G.SONGS.made = [G.SONGS.menu, ...Object.values(G.SONGS.worlds), ...G.SONGS.spare].filter(s => s.made);
   // Which song each dance uses.
   const USES = {
     hop: 'hop',

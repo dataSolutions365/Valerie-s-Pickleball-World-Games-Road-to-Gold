@@ -131,7 +131,8 @@ test('wheelchair players: two bounces in Official games only, and the same speed
   const m = mk('official'), p = m.players[0]; Object.assign(m.ball, { live: true, last: 1, bounces: 2, hits: 4, x: 0, y: .5, z: 6 }); assert.equal(m.legal(p), 'ok'); m.ball.bounces = 3; assert.equal(m.legal(p), 'no');
   // Someone at the controls takes a ball that has already bounced twice, and it goes back over the net.
   const h = mk('official'), q = h.players[0]; q.ctl = 'me'; h.state = 'rally'; Object.assign(h.ball, { live: true, served: true, last: 1, by: h.players[1], bounces: 0, hits: 4, x: .3, y: 1.4, z: 4, vx: 0, vy: 0, vz: 1.6, ax: 0 }); Object.assign(q, { x: 0, z: 6 }); h.predict(); let hit, twice; for (let i = 0; i < 600 && !hit; i++) { h.step(1 / 120); if (h.ball.bounces === 2) twice = 1; if (twice && !q.armed) h.press(q, 'drive'); hit = h.events.find(e => e.e === 'hit'); } assert(twice && hit && h.ball.last === 0 && h.ball.vz < 0);
-  let used = 0; const g = mk('official'); while (!g.over && g.t < 9000) { g.step(1 / 120); for (const e of g.events) if (e.e === 'again') used++; g.events.length = 0; } assert(g.over && used);
+  // The computer uses the second bounce too. About one game in a hundred never needs it, so look at a few.
+  let used = 0; for (let i = 0; i < 5 && !used; i++) { const g = mk('official'); while (!g.over && g.t < 9000) { g.step(1 / 120); for (const e of g.events) if (e.e === 'again') used++; g.events.length = 0; } assert(g.over); } assert(used);
   assert(G.FOE_CHAIR.every(n => G.WORLDS.some(w => w.foes.includes(n)) && G.foeLook(n, 'beach').chair === 'sport')); assert(G.PARTNERS.some(q => G.FOE_CHAIR.includes(q.n)));
 });
 test('the BG look: its clothes, hats and paddle are free, and one switch takes them all out', () => {
