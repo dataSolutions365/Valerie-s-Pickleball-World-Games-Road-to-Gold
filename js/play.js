@@ -104,7 +104,7 @@
       if (P.host) timer = setTimeout(() => G.friends.deal(P, { ...c, players: pl.map((q, i) => P.gone.has(i) ? { ...q, ai: true, skill: .5 } : q) }, c.r + 1), 7000);
     };
     if (c.kind === 'match' || c.kind === 'cup') {
-      const cup = c.kind === 'cup', t = me.team, cfg = { world: w, to: cup ? 5 : 7, scoring: 'rally', wx: w.wx[c.wx], hazards: true, powers: true, rules: c.rules, players: pl.map((q, i) => ({ ...q, ctl: i === you ? 'me' : q.ai && P.host ? 'ai' : 'net' })) }; let m, sync;
+      const cup = c.kind === 'cup', t = me.team, cfg = { world: w, even: true, to: cup ? 5 : 7, scoring: 'rally', wx: w.wx[c.wx], hazards: true, powers: true, rules: c.rules, players: pl.map((q, i) => ({ ...q, ctl: i === you ? 'me' : q.ai && P.host ? 'ai' : 'net' })) }; let m, sync;
       if (P.host) { m = new G.Match(cfg); m.players.forEach((p, i) => { p.assist = pl[i].assist; }); m.haz = c.haz; sync = new G.net.HostSync(P, m); } else { m = new G.net.RemoteMatch({ ...cfg, haz: c.haz }, P); sync = new G.net.GuestSync(P); }
       P.onLeft = i => {
         if (ended || m.over) return; const left = others.filter(j => !P.gone.has(j)); if (P.host && left.length) { m.players[i].ctl = 'ai'; m.players[i].plan = null; } if (i && left.length) return G.toast(pl[i].name + ' left', 'The computer is playing for them', 'people');
@@ -138,7 +138,7 @@
       } }));
     } else {
       const d = G.DRILLS.find(x => x.id === 'target');
-      begin(new G.MatchView({ match: G.makeDrill(d, w), world: w, drill: d, title: d.n, online: { board: n => { if (n !== last) P.send({ sc: last = n, all: 1 }); return others.map(i => pl[i].name + ' ' + (res[i] === null ? 'left' : sc[i])).join(' · '); } }, onEnd: v => {
+      begin(new G.MatchView({ match: G.makeDrill(d, w, true), world: w, drill: d, title: d.n, online: { board: n => { if (n !== last) P.send({ sc: last = n, all: 1 }); return others.map(i => pl[i].name + ' ' + (res[i] === null ? 'left' : sc[i])).join(' · '); } }, onEnd: v => {
         const n = v.dr.score, rec = n > S.bestTarget; if (n) { S.bestTarget = Math.max(S.bestTarget, n); G.tally('target', n, true); G.did('target', '', n); G.hs = [{ when: 'all', k: 'target', v: S.bestTarget, best: rec, t: (rec ? '' : 'Your best: ') + S.bestTarget + ' in Target practice' }]; } G.save(); finish(n);
       } }));
     }

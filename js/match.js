@@ -202,9 +202,9 @@
     { id: 'dink', n: 'Kitchen dinks', d: 'Drop soft shots inside the kitchen.', time: 60, coin: 3 },
     { id: 'rally', n: 'Endless rally', d: 'Keep the ball going as long as you can.', time: 90, coin: 1 },
   ];
-  G.makeDrill = (d, world) => {
+  G.makeDrill = (d, world, even = false) => {
     const coach = { team: 1, ctl: 'ai', name: 'Coach Dilly', look: { ...G.foeLook('Coach Dilly', 'beach'), hat: 'visor', hatCol: '#3fb95a', topCol: '#3fb95a', top: 'polo' }, skill: 1 };
-    const m = new G.Match({ world, players: [G.myPlayer(), coach], to: 99, practice: true, firstServe: d.id === 'serve' ? 0 : 1 }); m.players[0].assist = G.S.set.assist;
+    const m = new G.Match({ world, players: [G.myPlayer(), coach], to: 99, practice: true, even, firstServe: d.id === 'serve' ? 0 : 1 }); m.players[0].assist = G.S.set.assist;
     if (d.id === 'serve') { const th = m.think.bind(m); m.think = () => { th(); m.players[1].plan = null; }; }
     const st = m.aiStrike.bind(m); m.aiStrike = p => d.id === 'dink' ? m.hit(p, 'dink', Math.random() * .8 - .4, 0, 1) : d.id === 'rally' ? st(p) : m.hit(p, 'drive', Math.random() - .5, -.6, .9); return m;
   };

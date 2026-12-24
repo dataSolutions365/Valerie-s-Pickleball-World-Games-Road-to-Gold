@@ -143,6 +143,7 @@ G.PADDLES = [
   { id: 'silver2', n: 'Silver Moon', get: ['week', 2], c: ['#dfe6f2', '#6a4bd6'], s: [3, 5, 4, 3] },
   { id: 'silver3', n: 'Silver Storm', get: ['week', 3], c: ['#aebccf', '#10264a'], s: [5, 3, 4, 3] },
 ];
+G.EVEN_PADDLE = [3, 3, 3, 3]; // online, every paddle plays like this, so nobody can buy an edge
 G.paddle = id => G.PADDLES.find(p => p.id === id) || G.PADDLES[0];
 G.STATS = ['Power', 'Control', 'Spin', 'Reach'];
 G.SKILLS = [['speed', 'Speed', 'Run down more balls'], ['power', 'Strength', 'Hit harder swings and faster serves'], ['control', 'Control', 'Miss less when rushed'], ['reach', 'Reach', 'Get to wide shots']];

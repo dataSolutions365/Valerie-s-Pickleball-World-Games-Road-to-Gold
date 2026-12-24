@@ -115,3 +115,7 @@ test('weekly competition: order, ties, the end of a week, and prizes', () => {
     for (let i = 2970; i < 3000; i++) assert.equal(new Set(W.goals('w' + i).map(g => g.n)).size, 4);
   } finally { Date.now = real; }
 });
+test('online every paddle plays the same, and against the computer they differ', () => {
+  const stats = (id, even) => { const p = new G.Match({ world: G.world('arena'), even, players: [{ ...ai(0, .5), ctl: 'me', look: { paddle: id } }, ai(1, .5)] }).players[0]; return [p.reach, p.power, p.control, p.spin].join(); };
+  assert.equal(new Set(G.PADDLES.map(p => stats(p.id, true))).size, 1); assert(new Set(G.PADDLES.map(p => stats(p.id, false))).size > 5);
+});
