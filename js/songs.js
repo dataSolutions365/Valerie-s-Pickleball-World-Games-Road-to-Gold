@@ -13,7 +13,7 @@
       jungle: { n: 'Canopy Kickoff', f: 'canopy-kickoff', made: 1 },
       forest: { n: 'Chasing October Light', f: 'chasing-october-light', made: 1 },
       snow: { n: 'Glacial Sprint', f: 'glacial-sprint', made: 1 },
-      desert: { n: 'The Desert', f: 'desert', len: 68.57143 },
+      desert: { n: 'Across The Golden Line', f: 'across-the-golden-line', made: 1 },
       ruins: { n: 'Desert Conflict', f: 'ruins', len: 80 },
       volcano: { n: 'Point of Impact', f: 'point-of-impact', made: 1 },
       city: { n: 'Fourth Quarter Surge', f: 'fourth-quarter-surge', made: 1 },
@@ -53,6 +53,7 @@
     ],
     // Not used anywhere yet. The Music page lists them so they can be picked.
     spare: [
+      { n: 'The Desert', f: 'desert', len: 68.57143 },
       { n: 'And Just Like That', f: 'snow', len: 77.40687 },
       { n: 'Still Pickin', f: 'forest', len: 76.8 },
       { n: 'Happy Whistling Ukulele', f: 'meadow', len: 73.84048 },
