@@ -48,13 +48,14 @@
 
 <main id="ui"><div id="loading"><h1>Road to Gold</h1><p id="loadmsg">Loading the courts…</p></div></main>
 <section id="title">
-  <img src="art/title.webp" alt="A pickleball player leaps to smash the ball beside a golden trophy, on a golden road through beach, jungle, mountain, volcano, city and space">
-  <div><h1><small>Valerie’s Pickleball World Games</small>Road to Gold</h1><p><button class="btn xl" id="mkacc" hidden>Create account</button><button class="btn blue" id="signin" hidden>Sign in</button><button class="btn xl" id="start" disabled>Loading…</button></p></div>
+  <picture><source media="(max-aspect-ratio:9/10)" srcset="art/title-bg-tall.webp"><img src="art/title-bg.webp" alt="BG Paddleventure presents Road to Gold Adventure. Three players in black and gold: one swinging a paddle in the jungle, one leaping across a rope bridge, one racing down a mountain road in a wheelchair"></picture>
+  <div><p id="hello">Welcome to the games</p><h1><small>Valerie’s Pickleball World Games</small>Road to Gold</h1><p><button class="btn xl" id="mkacc" hidden>Create account</button><button class="btn blue" id="signin" hidden>Sign in</button><button class="btn xl" id="start" disabled>Loading…</button></p></div>
 </section>
 <div id="toasts" aria-live="polite"></div>
 
 <script src="lib/three.min.js"></script>
 <script src="js/data.js"></script>
+<script src="js/brand.js"></script>
 <script src="js/dances.js"></script>
 <script src="js/songs.js"></script>
 <script src="js/ranks.js"></script>

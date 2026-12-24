@@ -106,7 +106,7 @@ G.ITEMS = {
   face: [['smile', 'Smile'], ['freckles', 'Freckles'], ['fierce', 'Fierce'], ['lashes', 'Lashes', 'girl']].map(([id, n, g]) => ({ id, n, g, cost: 0 })),
   // Full outfits, at least one for each world, many rebuilt from Brynny's dress up game. Worn over the top and bottoms. Drawn in art.js.
   outfit: [
-    { id: 'none', n: 'My own clothes', cost: 0 }, { id: 'tracksuit', n: 'Tracksuit', w: 'arena', cost: 0 }, { id: 'hawaiian', n: 'Hawaiian shirt', w: 'beach', cost: 0 }, { id: 'courtdress', g: 'girl', n: 'Court dress', w: 'arena', cost: 0 }, { id: 'courtkit', g: 'boy', n: 'Court kit', w: 'arena', cost: 0 }, { id: 'varsity', g: 'boy', n: 'Varsity jacket', w: 'arena', cost: 180 }, { id: 'suit', g: 'boy', n: 'Sharp suit', w: 'city', cost: 350 },
+    { id: 'none', n: 'My own clothes', cost: 0 }, { id: 'bgtank', brand: 1, n: 'BG tank and shorts', w: 'arena', cost: 0 }, { id: 'bgtee', brand: 1, n: 'BG team shirt', w: 'arena', cost: 0 }, { id: 'bgwhite', brand: 1, n: 'BG white tank', w: 'arena', cost: 0 }, { id: 'bgdress', brand: 1, g: 'girl', n: 'BG court dress', w: 'arena', cost: 0 }, { id: 'tracksuit', n: 'Tracksuit', w: 'arena', cost: 0 }, { id: 'hawaiian', n: 'Hawaiian shirt', w: 'beach', cost: 0 }, { id: 'courtdress', g: 'girl', n: 'Court dress', w: 'arena', cost: 0 }, { id: 'courtkit', g: 'boy', n: 'Court kit', w: 'arena', cost: 0 }, { id: 'varsity', g: 'boy', n: 'Varsity jacket', w: 'arena', cost: 180 }, { id: 'suit', g: 'boy', n: 'Sharp suit', w: 'city', cost: 350 },
     { id: 'island', g: 'girl', n: 'Island dress', w: 'beach', cost: 80 }, { id: 'gingham', g: 'girl', n: 'Gingham dress', w: 'meadow', cost: 120 }, { id: 'overalls', n: 'Garden overalls', w: 'meadow', cost: 120 }, { id: 'utility', n: 'Utility vest', w: 'jungle', cost: 160 },
     { id: 'field', n: 'Field uniform', w: 'jungle', cost: 0 }, { id: 'flight', n: 'Flight suit', w: 'desert', cost: 250 }, { id: 'parade', n: 'Parade uniform', w: 'arena', get: ['rank', 5] },
     { id: 'flannel', n: 'Flannel and jeans', w: 'forest', cost: 180 }, { id: 'fairy', g: 'girl', n: 'Forest fairy', w: 'forest', cost: 200 }, { id: 'puffer', n: 'Puffer jacket', w: 'snow', cost: 220 }, { id: 'skisuit', n: 'Ski suit', w: 'snow', cost: 240 },
@@ -119,12 +119,12 @@ G.ITEMS = {
     { id: 'hoodie', n: 'Hoodie', cost: 350 }, { id: 'tux', n: 'Tuxedo', cost: 900 }, { id: 'space', n: 'Space suit', get: ['world', 'space'] }, { id: 'gold', n: 'Champion gold', get: ['world', 'arena'] }],
   bottom: [{ id: 'shorts', n: 'Shorts', cost: 0 }, { id: 'skirt', g: 'girl', n: 'Skirt', cost: 0 }, { id: 'leggings', g: 'girl', n: 'Leggings', cost: 80 }, { id: 'cargo', g: 'boy', n: 'Cargo shorts', cost: 80 }, { id: 'joggers', n: 'Joggers', cost: 120 }, { id: 'jeans', n: 'Jeans', cost: 150 }, { id: 'tutu', g: 'girl', n: 'Tutu', cost: 400 }],
   hat: [
-    { id: 'none', n: 'No hat', cost: 0 }, { id: 'headband', n: 'Headband', cost: 0 }, { id: 'visor', n: 'Visor', cost: 60 }, { id: 'cap', n: 'Cap', cost: 80 }, { id: 'vetcap', n: 'Veteran cap', cost: 0 }, { id: 'beret', n: 'Beret', cost: 60 }, { id: 'party', n: 'Party hat', cost: 250 },
+    { id: 'none', n: 'No hat', cost: 0 }, { id: 'bgband', brand: 1, n: 'BG headband', cost: 0 }, { id: 'bgcap', brand: 1, n: 'BG cap', cost: 0 }, { id: 'headband', n: 'Headband', cost: 0 }, { id: 'visor', n: 'Visor', cost: 60 }, { id: 'cap', n: 'Cap', cost: 80 }, { id: 'vetcap', n: 'Veteran cap', cost: 0 }, { id: 'beret', n: 'Beret', cost: 60 }, { id: 'party', n: 'Party hat', cost: 250 },
     { id: 'sunhat', n: 'Sun hat', get: ['world', 'beach'] }, { id: 'flowers', g: 'girl', n: 'Flower crown', get: ['world', 'meadow'] }, { id: 'bucket', g: 'boy', n: 'Bucket hat', get: ['world', 'meadow'] }, { id: 'explorer', n: 'Explorer hat', get: ['world', 'jungle'] }, { id: 'acorn', n: 'Acorn cap', get: ['world', 'forest'] }, { id: 'beanie', n: 'Bobble hat', get: ['world', 'snow'] }, { id: 'fedora', n: 'Desert fedora', get: ['world', 'desert'] },
     { id: 'headdress', n: 'Temple headdress', get: ['world', 'ruins'] }, { id: 'horns', n: 'Magma horns', get: ['world', 'volcano'] }, { id: 'antenna', n: 'Neon antenna', get: ['world', 'city'] }, { id: 'helmet', n: 'Space helmet', get: ['world', 'space'] }, { id: 'crown', n: 'Crown', get: ['world', 'arena'] },
     { id: 'laurel', n: 'Laurel wreath', get: ['cup', 'games'] }, { id: 'unicorn', n: 'Unicorn horn', get: ['world', 'candy'] }, { id: 'tiara', g: 'girl', n: 'Coral tiara', get: ['world', 'atlantis'] }, { id: 'captain', g: 'boy', n: 'Captain hat', get: ['world', 'atlantis'] }, { id: 'halo', n: 'Golden halo', get: ['world', 'golden'] }],
   glasses: [{ id: 'none', n: 'No glasses', cost: 0 }, { id: 'round', n: 'Round', cost: 60 }, { id: 'shades', n: 'Shades', cost: 100 }, { id: 'star', n: 'Star glasses', cost: 250 }, { id: 'goggles', n: 'Sport goggles', cost: 180 }],
-  extra: [{ id: 'none', n: 'Nothing', cost: 0 }, { id: 'bands', n: 'Wristbands', cost: 50 }, { id: 'scarf', n: 'Scarf', cost: 90 }, { id: 'backpack', n: 'Backpack', cost: 200 }, { id: 'cape', n: 'Hero cape', cost: 500 }, { id: 'wings', n: 'Champion wings', cost: 1500 }, { id: 'jetpack', n: 'Jetpack', get: ['stars', 60] }, { id: 'medal', n: 'Gold medal', get: ['cup', 'gold'] }],
+  extra: [{ id: 'none', n: 'Nothing', cost: 0 }, { id: 'bgbands', brand: 1, n: 'BG wristbands', cost: 0 }, { id: 'bands', n: 'Wristbands', cost: 50 }, { id: 'scarf', n: 'Scarf', cost: 90 }, { id: 'backpack', n: 'Backpack', cost: 200 }, { id: 'cape', n: 'Hero cape', cost: 500 }, { id: 'wings', n: 'Champion wings', cost: 1500 }, { id: 'jetpack', n: 'Jetpack', get: ['stars', 60] }, { id: 'medal', n: 'Gold medal', get: ['cup', 'gold'] }],
 };
 // Paddles: power, control, spin, reach from 1 to 5
 G.PADDLES = [
@@ -148,6 +148,7 @@ G.PADDLES = [
   { id: 'silver1', n: 'Silver Streak', get: ['week', 1], c: ['#cfd9e8', '#1457d9'], s: [4, 4, 3, 3] },
   { id: 'silver2', n: 'Silver Moon', get: ['week', 2], c: ['#dfe6f2', '#6a4bd6'], s: [3, 5, 4, 3] },
   { id: 'silver3', n: 'Silver Storm', get: ['week', 3], c: ['#aebccf', '#10264a'], s: [5, 3, 4, 3] },
+  { id: 'bg', brand: 1, n: 'BG Paddle', cost: 0, c: ['#1b1b20', '#ffc531'], s: [3, 2, 2, 2] },
 ];
 G.EVEN_PADDLE = [3, 3, 3, 3]; // with No powers every paddle plays like this, so nobody can buy an edge
 G.paddle = id => G.PADDLES.find(p => p.id === id) || G.PADDLES[0];
@@ -175,7 +176,7 @@ G.fits = (look, it) => !it?.g || !look.gender || look.gender === 'none' || it.g 
 G.MATCH = {
   hair: { girl: {}, boy: { pony: 'side', long: 'quiff', bob: 'crop', short: 'crop', buns: 'curls', braids: 'curls' } },
   face: { boy: { lashes: 'smile' } },
-  outfit: { boy: { courtdress: 'courtkit', island: 'hawaiian', gingham: 'overalls', fairy: 'flannel', toga: 'mummy', starry: 'astronaut', ballerina: 'candystripe', mermaid: 'wetsuit', gown: 'royal' }, girl: { courtkit: 'courtdress', varsity: 'gingham', suit: 'starry' } },
+  outfit: { boy: { courtdress: 'courtkit', bgdress: 'bgtank', island: 'hawaiian', gingham: 'overalls', fairy: 'flannel', toga: 'mummy', starry: 'astronaut', ballerina: 'candystripe', mermaid: 'wetsuit', gown: 'royal' }, girl: { courtkit: 'courtdress', varsity: 'gingham', suit: 'starry' } },
   bottom: { boy: { skirt: 'shorts', leggings: 'cargo', tutu: 'jeans' }, girl: { cargo: 'leggings' } },
   hat: { boy: { flowers: 'bucket', tiara: 'captain' }, girl: { bucket: 'flowers', captain: 'tiara' } },
 };

@@ -15,7 +15,7 @@
     constructor(o) {
       const m = this.m = o.match, w = o.world; this.o = o; this.vs = o.viewTeam === 1 ? -1 : 1;
       const wd = G.buildWorld(w, { weather: o.wx?.[0], wind: () => m.windNow ? m.windNow() : 0, custom: o.custom, crowd: o.custom ? o.custom.crowd !== false : true }); Object.assign(this, G.newScene(wd));
-      if (this.vs < 0) wd.userData.dome.rotation.y = Math.PI;
+      if (this.vs < 0) wd.userData.dome.rotation.y = wd.userData.court.userData.marks.rotation.y = Math.PI;
       const s = this.scene; this.chars = m.players.map(p => { const c = G.buildChar(p.look); s.add(c.root); c.root.position.set(p.x, 0, p.z); return c; });
       this.me = m.players.find(p => p.ctl === 'me'); this.p2 = m.players.find(p => p.ctl === 'p2');
       if (this.me) { const r = this.meRing = mesh(new T.RingGeometry(.4, .47, 28), M('#ffffff', { basic: 1, p: { transparent: true, opacity: .75, depthWrite: false } }), 0, .02, 0, false); r.rotation.x = -Math.PI / 2; s.add(r); }

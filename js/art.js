@@ -26,6 +26,7 @@
       const face = canvasTex(128, 144, x => G.paintPad(x, art, rank)); face.encoding = T.sRGBEncoding; const m = new T.MeshLambertMaterial({ map: face, transparent: true }), pl = GG('padface', () => new T.PlaneGeometry(.286, .322));
       add(g, mesh(s, M(art.trim)), mesh(cyl(.022, .026, .16, 8), M('#1d2440'), 0, .03, 0)); for (const q of [1, -1]) { const f = mesh(pl, m, 0, .25, q * .0205, false); if (q < 0) f.rotation.y = Math.PI; g.add(f); } return g;
     }
+    if (id === 'bg' && G.BRAND.on) { const pl = GG('padface', () => new T.PlaneGeometry(.286, .322)); add(g, mesh(s, M('#ffc531', { glow: .15 })), mesh(cyl(.022, .026, .16, 8), M('#17171c'), 0, .03, 0)); for (const q of [1, -1]) { const f = mesh(pl, G.BRAND.mat('paddle'), 0, .25, q * .0205, false); if (q < 0) f.rotation.y = Math.PI; g.add(f); } return g; }
     add(g, mesh(s, M(p.c[0], { glow })), mesh(box(.27, .05, .045), M(p.c[1], { glow }), 0, .25, 0), mesh(cyl(.055, .055, .046, 18), M(p.c[1], { glow }), 0, .17, 0), mesh(cyl(.022, .026, .16, 8), M('#1d2440'), 0, .03, 0));
     g.children[2].rotation.x = Math.PI / 2; return g;
   };
@@ -64,7 +65,15 @@
   const skirt = (P, m, r1, len, folds = 9, deep = .06, bend = .75, y = .06, r0 = .188) => { const o = add(P.hips, mesh(GG('skirt' + [r1, len, folds, deep, bend, r0], () => { const pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(new T.Vector2(r0 + (r1 - r0) * Math.pow(t, bend), -len * t)); } const g = new T.LatheGeometry(pts, 54), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), t = -p.getY(i) / len, k = 1 + Math.cos(Math.atan2(z, x) * folds) * deep * t; p.setX(i, x * k); p.setZ(i, z * k * (.86 + .1 * t)); } g.computeVertexNormals(); return g; }), m, 0, y, 0)); return o; };
   const strap = (D, m, s) => { const o = add(D, mesh(tor(.17, .013, Math.PI), m, .085 * s, .305, 0)); o.rotation.y = Math.PI / 2; o.scale.x = .82; };
   // shoe: worn until the player picks a shoe colour. sleeve: 0 none, 1 short, 2 long. legs: shorts, joggers, leggings or '' for bare legs under a skirt.
+  // BG team clothes: the logo on the chest and back, gold edges, and black BG wristbands. The logo itself comes from brand.js.
+  const crest = (D, w, y, back = 1) => { const m = G.BRAND.mat('logo'); patch(D, m, w, w / 2, 0, y, .2); if (back) patch(D, m, w, w / 2, Math.PI * .2, y, .2); };
+  const hem = (D, m) => band(D, m, .024, .006, .206), wrists = P => both(P, (s, a, e) => { const o = add(e, mesh(GG('wrist', () => new T.CylinderGeometry(.057, .057, .062, 18, 1, true)), G.BRAND.mat('wrist'), 0, -.13, 0)); o.rotation.y = .4 * s; });
+  const bgShorts = (P, m) => both(P, (s, a, e, l) => { add(l, mesh(box(.012, .2, .035), m, .117 * s, -.13, 0)); add(l, mesh(cyl(.1235, .1245, .02, 14), m, 0, -.238, 0)); });
   const WEAR = G.WEAR = {
+    bgtank: () => ({ shoe: '#ffffff', top: M('#101014'), bot: M('#101014'), sleeve: 0, legs: 'shorts', trim(P, D) { const g = gold(); ring(D, g, .137, .014, .432); for (const s of [-1, 1]) { const q = patch(D, g, .018, .3, .155 * s, .17, .199); q.rotation.z = -.1 * s; patch(D, M('#f2f2f4'), .03, .3, .3 * s, .16); } crest(D, .24, .25); bgShorts(P, g); hem(D, g); wrists(P); } }),
+    bgtee: () => ({ shoe: '#ffffff', top: M('#101014'), arm: M('#f2f2f4'), bot: M('#101014'), sleeve: 1, legs: 'shorts', trim(P, D) { const g = gold(), w = M('#f2f2f4'); ring(D, g, .137, .016, .432); for (const s of [-1, 1]) { patch(D, w, .09, .33, .3 * s, .16); patch(D, g, .014, .33, .245 * s, .16, .199); } both(P, (s, a) => add(a, mesh(cyl(.0785, .0795, .018, 14), g, 0, -.1, 0))); crest(D, .26, .25); bgShorts(P, g); hem(D, M('#2a2a31')); wrists(P); } }),
+    bgwhite: () => ({ shoe: '#17171c', top: M('#f4f4f6'), bot: M('#101014'), sleeve: 0, legs: 'shorts', trim(P, D) { const k = M('#101014'); ring(D, k, .137, .015, .432); for (const s of [-1, 1]) { patch(D, k, .05, .33, .3 * s, .16); patch(D, gold(), .012, .33, .265 * s, .16, .199); } crest(D, .26, .24); bgShorts(P, gold()); hem(D, k); wrists(P); } }),
+    bgdress: () => ({ shoe: '#ffc531', top: M('#101014'), bot: M('#101014'), sleeve: 0, legs: '', trim(P, D) { const g = gold(); skirt(P, soft('#ffc531'), .322, .298, 14, .07); skirt(P, soft('#101014'), .318, .272, 14, .07, .75, .064, .19); ring(D, g, .137, .014, .432); for (const s of [-1, 1]) patch(D, g, .03, .32, .29 * s, .16); crest(D, .25, .25); hem(D, g); wrists(P); } }),
     tracksuit: () => ({ shoe: '#ffffff', top: M('#d62839'), bot: M('#d62839'), sleeve: 2, legs: 'joggers', trim(P, D) { collar(D, white()); zip(D); sideStripes(P, white()); patch(D, white(), .07, .02, .085, .27); cuffs(P, white()); } }),
     courtdress: () => ({ shoe: '#1457d9', top: M('#ffffff'), bot: M('#ffffff'), sleeve: 0, legs: '', trim(P, D) { const n = M('#1457d9'); skirt(P, soft('#ffffff'), .315, .29, 16, .07); collar(D, n); for (const s of [-1, 1]) patch(D, n, .05, .32, .28 * s, .16); belt(P, n); } }),
     courtkit: () => ({ shoe: '#1457d9', top: M('#ffffff'), bot: M('#1457d9'), sleeve: 1, legs: 'shorts', trim(P, D) { const n = M('#1457d9'); collar(D, n); patch(D, n, .03, .11, 0, .35); for (const s of [-1, 1]) patch(D, n, .045, .32, .28 * s, .16); both(P, (s, a, e, l) => add(l, mesh(box(.012, .2, .035), white(), .117 * s, -.13, 0))); belt(P, white()); } }),
@@ -161,7 +170,7 @@
     if (k === 'spiky') for (let i = 0; i < 19; i++) { const y = 1 - (i + .3) / 19 * .42, a = i * 2.4, q = Math.sqrt(1 - y * y), d = new T.Vector3(Math.cos(a) * q, y, Math.sin(a) * q); const c = add(H, mesh(cone(.05, .13, 6), hm, d.x * .305, d.y * .3, d.z * .295)); d.y += .5; d.z += .35; c.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); }
   };
   G.buildChar = look => {
-    const L = Object.assign(G.defaultLook(), look), W = WEAR[L.outfit]?.(), root = new T.Group(), rig = grp(root), skin = M(L.skin), dark = M('#1b1718');
+    const L = Object.assign(G.defaultLook(), look), W = (G.BRAND.on || !/^bg/.test(L.outfit)) && WEAR[L.outfit]?.(), root = new T.Group(), rig = grp(root), skin = M(L.skin), dark = M('#1b1718');
     if (W) { L.top = ''; L.bottom = W.legs; }
     const topM = W ? W.top : L.top === 'gold' ? M('#ffc531', { glow: .25 }) : M(L.top === 'tux' ? '#1d2440' : L.topCol), botM = W ? W.bot : M(L.botCol), armM = W?.arm || topM, shoeM = M(W && L.shoeCol === G.defaultLook().shoeCol ? W.shoe || '#ffffff' : L.shoeCol), P = { rig }, girl = L.gender === 'girl', boy = L.gender === 'boy', form = shapeOf(L), wide = 1;
     rig.scale.setScalar((L.size || 1) * ({ short: .92, tall: 1.09 }[L.tall] || 1));
@@ -199,6 +208,7 @@
       add(sh, mesh(cap(.052, .14), sleeve > 1 ? armM : skin, 0, -.09, 0)); add(sh, mesh(sph(sleeve ? .068 : .06, 12), sleeve ? armM : skin)); if (form.bulge && !(W && sleeve > 1)) add(sh, mesh(sph(.049, 14), sleeve > 1 ? armM : skin, 0, -.095, .004 + form.bulge * .003)).scale.set(1 + form.bulge * .05, 1.75, 1 + form.bulge * .08); if (sleeve === 1) add(sh, mesh(cyl(.066, .078, .13, 12), armM, 0, -.04, 0));
       add(el, mesh(cap(.046, .12), sleeve > 1 ? armM : skin, 0, -.08, 0), mesh(sph(.062, 12), skin, 0, -.19, 0));
       if (L.extra === 'bands') add(el, mesh(cyl(.058, .058, .05, 12), M(L.extraCol), 0, -.13, 0));
+      if (L.extra === 'bgbands' && G.BRAND.on && !/^bg/.test(L.outfit)) add(el, mesh(GG('wrist', () => new T.CylinderGeometry(.057, .057, .062, 18, 1, true)), G.BRAND.mat('wrist'), 0, -.13, 0)).rotation.y = .4 * s;
       P[s < 0 ? 'aL' : 'aR'] = sh; P[s < 0 ? 'eL' : 'eR'] = el;
     }
     if (W) { W.trim(P, D); lay(root); }
@@ -239,6 +249,8 @@
     const bill = m => { const b = mesh(GG('bill', () => new T.CylinderGeometry(.24, .24, .02, 20, 1, false, -Math.PI / 2, Math.PI)), m, 0, .02, .2); b.scale.z = .9; return b; };
     ({
       headband: () => add(hat, mesh(cyl(.283, .29, .06, 24, true), M(L.hatCol, { p: { side: T.DoubleSide } }), 0, .02, 0)),
+      bgband: () => { if (!G.BRAND.on) return; add(hat, mesh(cyl(.284, .291, .075, 28, true), M('#17171c', { p: { side: T.DoubleSide } }), 0, .02, 0), mesh(cyl(.2845, .285, .01, 28, true), M('#ffc531'), 0, .056, 0), mesh(cyl(.2905, .2925, .01, 28, true), M('#ffc531'), 0, -.016, 0)); add(hat, mesh(GG('bandlogo', () => new T.CylinderGeometry(.287, .294, .07, 10, 1, true, -.24, .48)), G.BRAND.mat('logo'), 0, .02, 0, false)); },
+      bgcap: () => { if (!G.BRAND.on) return; add(hat, dome(M('#17171c')), bill(M('#ffc531')), mesh(sph(.025, 8), M('#ffc531'), 0, .3, 0)); add(hat, mesh(GG('capfront', () => new T.CylinderGeometry(.262, .3, .16, 20, 1, true, -.75, 1.5)), M('#17171c'), 0, .1, .003, false), mesh(GG('caplogo', () => new T.CylinderGeometry(.262, .3, .15, 14, 1, true, -.54, 1.08)), G.BRAND.mat('logo'), 0, .105, .01, false)); },
       visor: () => add(hat, mesh(cyl(.29, .294, .06, 24, true), M(L.hatCol, { p: { side: T.DoubleSide } }), 0, .02, 0), bill(hc)),
       cap: () => add(hat, dome(hc), bill(M(shade(L.hatCol, .8))), mesh(sph(.025, 8), hc, 0, .3, 0)),
       vetcap: () => { const n = M('#141a2c'), t = tex('vetcap', 256, 96, x => { x.clearRect(0, 0, 256, 96); x.fillStyle = '#ffc531'; x.font = '800 44px Figtree, Arial, sans-serif'; x.textAlign = 'center'; x.fillText('VETERAN', 128, 44); [['#d62839', 58], ['#ffffff', 68], ['#1457d9', 78]].forEach(([c, y]) => { x.fillStyle = c; x.fillRect(38, y, 180, 8); }); }); add(hat, dome(n), bill(M('#0c1120')), mesh(sph(.025, 8), M('#ffc531'), 0, .3, 0)); const f = add(hat, mesh(GG('capfront', () => new T.CylinderGeometry(.262, .3, .16, 20, 1, true, -.75, 1.5)), new T.MeshBasicMaterial({ map: t, transparent: true }), 0, .1, .008, false)); f.renderOrder = 1; },
@@ -357,6 +369,8 @@
     const nt = netTex(); nt.wrapS = nt.wrapT = T.RepeatWrapping; const tx = nt.clone(); tx.needsUpdate = true; tx.repeat.set(5, 1);
     const net = mesh(new T.PlaneGeometry(HW * 2 + .5, .8), new T.MeshBasicMaterial({ map: tx, color: o.net, transparent: true, side: T.DoubleSide, depthWrite: false }), 0, .46, 0, false), tape = mesh(box(HW * 2 + .5, .06, .03), M('#ffffff'), 0, .88, 0); g.add(net, tape);
     for (const s of [-1, 1]) g.add(mesh(cyl(.045, .045, .98, 10), M(o.post || '#1d2440'), s * (HW + .28), .49, 0), mesh(sph(.07, 10), M('#ffc531', { glow: o.night ? .6 : 0 }), s * (HW + .28), 1, 0));
+    // The logo on the apron: behind the far baseline and beside the near half, away from the lines and the ball's path. A match turns the group to face its player.
+    const marks = g.userData.marks = grp(g); G.BRAND.onFloor(marks, 0, -HL - 1.6, 5); for (const s of [-1, 1]) G.BRAND.onFloor(marks, s * (HW + 1.35), 3.4, 2);
     g.userData.net = net; return g;
   };
 
@@ -398,7 +412,7 @@
     lamp: () => [[cyl(.06, .08, 3.6, 7), M('#0f1230'), 0, 1.8, 0], [box(.9, .1, .2), M('#3ff0e0', { glow: 1 }), .35, 3.6, 0], [cyl(.3, .36, .18, 8), M('#e0379a', { glow: .8 }), 0, .1, 0]],
     crater: () => [[tor(1.5, .35, 6.2832, 18), fl('#9c9eac'), 0, 0, 0, 1, 1, .5, 1.571], [cyl(1.35, 1.35, .05, 18), fl('#6d6f7d'), 0, .02, 0]],
     crystal: () => [[cone(.35, 2, 5), fl('#7fd6d0', { glow: .35 }), 0, 1, 0], [cone(.25, 1.3, 5), fl('#9a7bff', { glow: .35 }), .4, .6, .1, 1, 1, 1, 0, 0, -.35], [cone(.22, 1.1, 5), fl('#7fd6d0', { glow: .35 }), -.35, .5, .1, 1, 1, 1, 0, 0, .4]],
-    flag: () => [[cyl(.05, .05, 5, 7), M('#ffffff'), 0, 2.5, 0], [box(1.5, .9, .04), M('#ffc531'), .8, 4.4, 0], [box(1.5, .3, .05), M('#ff5a4f'), .8, 4.4, 0]],
+    flag: () => G.BRAND.on ? [[cyl(.05, .05, 5, 7), M('#ffffff'), 0, 2.5, 0], [box(1.9, .95, .04), M('#17171c'), 1, 4.4, 0], [GG('flagface', () => new T.PlaneGeometry(1.9, .95)), G.BRAND.mat('flag'), 1, 4.4, .025], [GG('flagface'), G.BRAND.mat('flag'), 1, 4.4, -.025, 1, 1, 1, 0, Math.PI]] : [[cyl(.05, .05, 5, 7), M('#ffffff'), 0, 2.5, 0], [box(1.5, .9, .04), M('#ffc531'), .8, 4.4, 0], [box(1.5, .3, .05), M('#ff5a4f'), .8, 4.4, 0]],
     lolly: () => [[cyl(.09, .09, 3, 8), M('#ffffff'), 0, 1.5, 0], [cyl(1, 1, .28, 24), M('#ff5f9e'), 0, 3.6, 0, 1, 1, 1, 1.571], [tor(.62, .12), M('#ffffff'), 0, 3.6, .12], [tor(.26, .1), M('#ffffff'), 0, 3.6, .12]],
     cane: () => [...Array.from({ length: 8 }, (_, i) => [cyl(.16, .16, .36, 10), M(i % 2 ? '#ff5a4f' : '#ffffff'), 0, .18 + i * .36, 0]), [tor(.45, .16, Math.PI, 14), M('#ff5a4f'), .45, 2.9, 0]],
     gumdrop: () => [[sph(.8, 14), M('#7fe0c8', { p: { transparent: true, opacity: .92 } }), 0, .3, 0], [sph(.55, 14), M('#ffc531'), 1.1, .2, .5], [sph(.45, 14), M('#b57be0'), -.9, .15, .7]],
@@ -495,6 +509,7 @@
     // court and crowd
     if (o.court !== false) {
       const cs = o.custom || {}; const ct = G.buildCourt({ court: cs.court || w.court, kitchen: cs.kitchen || w.kitchen, line: cs.line || '#ffffff', apron: cs.apron || w.apron, net: cs.net || '#ffffff', night: w.night }); g.add(ct); g.userData.court = ct;
+      if (G.BRAND.on) for (const [x, z] of [[-6.5, -9.9], [5.2, -9.9], [-6.5, 9.9], [5.2, 9.9]]) { const f = G.BRAND.flag(); f.root.position.set(x, 0, z); g.add(f.root); ticks.push(f.tick); }
       if (o.crowd !== false) {
         const big = w.id === 'arena', n = big ? 420 : 72, cr = G.buildCrowd(n, big ? (i, q) => { const row = 1 + Math.floor(q() * 6), an = Math.PI + q() * Math.PI + (q() - .5) * .9, rr = 18 + row * 2; return [Math.cos(an) * rr, row * 1.3, Math.sin(an) * rr * 1.25]; } : (i, q) => { const s = i % 2 ? 1 : -1, row = i % 3; return [s * (7.1 + row * .8), .15 + row * .5, -5.5 + Math.floor(i / 6) * .95 + q() * .3]; }, 9); g.add(cr); g.userData.crowd = cr; ticks.push((t, dt) => cr.userData.tick(t, dt));
         if (!big) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) g.add(mesh(box(.8, .5 + k * .5, 12.4), M(k % 2 ? shade(w.apron, .75) : shade(w.apron, .9)), s * (7.1 + k * .8), (.5 + k * .5) / 2 - .1, .2, false));

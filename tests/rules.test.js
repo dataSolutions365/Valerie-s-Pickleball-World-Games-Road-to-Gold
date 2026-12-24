@@ -134,3 +134,9 @@ test('wheelchair players: two bounces in Official games only, and the same speed
   let used = 0; const g = mk('official'); while (!g.over && g.t < 9000) { g.step(1 / 120); for (const e of g.events) if (e.e === 'again') used++; g.events.length = 0; } assert(g.over && used);
   assert(G.FOE_CHAIR.every(n => G.WORLDS.some(w => w.foes.includes(n)) && G.foeLook(n, 'beach').chair === 'sport')); assert(G.PARTNERS.some(q => G.FOE_CHAIR.includes(q.n)));
 });
+test('the BG look: its clothes, hats and paddle are free, and one switch takes them all out', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../js/brand.js'), 'utf8'), keep = { ITEMS: { ...G.ITEMS }, PADDLES: G.PADDLES }, marked = () => [...Object.values(G.ITEMS).flat(), ...G.PADDLES].filter(i => i.brand);
+  (0, eval)(src); assert.equal(G.BRAND.on, true); assert.equal(marked().length, 8); assert(marked().every(i => i.cost === 0 && !i.get));
+  const sum = id => G.paddle(id).s.reduce((a, b) => a + b); assert.equal(sum('bg'), sum('classic')); // free, so no stronger than the starter paddle
+  const off = src.replace('on: true', 'on: false'); assert.notEqual(off, src); (0, eval)(off); assert.equal(marked().length, 0); assert.equal(G.paddle('bg').id, 'classic'); Object.assign(G, keep); (0, eval)(src);
+});

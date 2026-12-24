@@ -13,14 +13,26 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;ba
 
 #loading{margin:auto;text-align:center;color:#fff}#loading h1{font-size:44px;color:var(--gold)}
 
-/* ---- title screen: player and trophy sit at 34-68% across the picture ---- */
-#title{position:fixed;inset:0;z-index:40;background:#10264a;transition:opacity .35s}#title.off{opacity:0;pointer-events:none}
-#title img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
-#title div{position:absolute;left:calc(4vw + var(--l));bottom:calc(6vh + var(--b));width:33vw;display:grid;gap:18px}
-#title h1{font-size:clamp(38px,6.6vw,104px);line-height:.95;color:var(--gold);filter:drop-shadow(0 3px 0 #10264a) drop-shadow(0 6px 14px #10264acc)}
-#title small{display:block;text-wrap:balance;font-size:.36em;line-height:1.1;color:#fff;margin-bottom:8px}#title p{display:flex;flex-wrap:wrap;gap:12px;width:100%;max-width:360px;margin:0}#title .btn{flex:1 0 100%}#title.choose #signin,#title.choose #start{flex:1 1 0;min-width:0;min-height:52px;padding:0 6px;font:800 17px/1.1 Figtree,sans-serif}#title.choose #start{background:#fff;box-shadow:0 4px 0 #b9cbe4;color:var(--ink)}
-#title .btn:disabled{opacity:.85}
-@media(max-aspect-ratio:9/10){#title img{height:66%;object-position:51% 50%;-webkit-mask:linear-gradient(#000 82%,#0000);mask:linear-gradient(#000 82%,#0000)}#title div{left:24px;right:24px;width:auto;text-align:center;justify-items:center;bottom:calc(5vh + var(--b))}#title h1{font-size:min(15.5vw,11vh)}}
+/* ---- title screen: the picture carries the title, so only a welcome line and the buttons sit on it ---- */
+#title{position:fixed;inset:0;z-index:40;background:linear-gradient(#0a2036,#0d0f18 70%);transition:opacity .35s}#title.off{opacity:0;pointer-events:none}
+#title img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+#title>div{position:absolute;left:0;right:0;bottom:0;padding:34px calc(16px + var(--r)) calc(14px + var(--b)) calc(16px + var(--l));display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px 22px;background:linear-gradient(#0d0f1800,#0d0f18e6 55%)}
+#hello{margin:0;font:400 clamp(20px,2.4vw,34px)/1.1 "Lilita One",sans-serif;color:#fff;overflow-wrap:anywhere}#title p:not(#hello){display:flex;gap:10px;margin:0}
+#title .btn{min-width:150px}#title.choose #start{background:#fff;box-shadow:0 4px 0 #b9cbe4;color:var(--ink)}#title .btn:disabled{opacity:.85}
+#title.choose .btn{font:800 17px/1.1 Figtree,sans-serif;min-height:50px;min-width:140px;padding:0 14px}
+/* squarer screens, such as a tablet on its side, show the whole picture with the buttons below */
+@media(max-aspect-ratio:8/5){#title img{object-fit:contain}#title>div{padding-bottom:calc(5vh + var(--b))}}
+/* upright phones and tablets have their own picture */
+@media(max-aspect-ratio:9/10){#title img{height:calc(100% - 100px - var(--b))}#title>div{flex-direction:column;background:none;padding-top:0;padding-bottom:calc(12px + var(--b));gap:8px}#title p:not(#hello){width:100%;max-width:460px;flex-wrap:wrap}#title p .btn{flex:1 0 100%;min-width:0}#title.choose p .btn{flex:1 1 0;min-width:0;padding:0 6px}}
+@media(max-aspect-ratio:9/10) and (min-aspect-ratio:53/100){#title.choose p .btn{font-size:15px;min-height:46px}#hello{font-size:19px}}
+@media(max-aspect-ratio:53/100){#title>div{top:149.4vw;gap:14px;padding-bottom:calc(3vh + var(--b))}#hello{font-size:27px}#title.choose #mkacc{flex:1 0 100%;font-size:20px;min-height:56px}}
+#title:not(.plain) h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* the earlier title screen, used when the branding is switched off in js/brand.js */
+#title.plain img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+#title.plain #hello{display:none}#title.plain>div{position:absolute;right:auto;padding:0;background:none;left:calc(4vw + var(--l));bottom:calc(6vh + var(--b));width:33vw;display:grid;gap:18px}
+#title.plain h1{font-size:clamp(38px,6.6vw,104px);line-height:.95;color:var(--gold);filter:drop-shadow(0 3px 0 #10264a) drop-shadow(0 6px 14px #10264acc)}
+#title.plain small{display:block;text-wrap:balance;font-size:.36em;line-height:1.1;color:#fff;margin-bottom:8px}#title.plain p:not(#hello){display:flex;flex-wrap:wrap;gap:12px;width:100%;max-width:360px;margin:0}#title.plain .btn{flex:1 0 100%}#title.plain.choose #signin,#title.plain.choose #start{flex:1 1 0;min-width:0;min-height:52px;padding:0 6px;font:800 17px/1.1 Figtree,sans-serif}#title.plain.choose #start{background:#fff;box-shadow:0 4px 0 #b9cbe4;color:var(--ink)}
+@media(max-aspect-ratio:9/10){#title.plain img{height:66%;object-position:51% 50%;-webkit-mask:linear-gradient(#000 82%,#0000);mask:linear-gradient(#000 82%,#0000)}#title.plain>div{left:24px;right:24px;width:auto;text-align:center;justify-items:center;bottom:calc(5vh + var(--b))}#title.plain h1{font-size:min(15.5vw,11vh)}}
 
 /* ---- menu shell ---- */
 .shell{width:min(60%,780px);height:100%;display:flex;flex-direction:column;padding:calc(14px + var(--t)) 0 calc(14px + var(--b)) calc(18px + var(--l))}
