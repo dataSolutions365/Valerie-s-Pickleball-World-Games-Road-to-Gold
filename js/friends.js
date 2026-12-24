@@ -6,6 +6,9 @@
   F.MAX = 3; // how many players one challenge can invite
   const game = k => F.GAMES.find(g => g[0] === k) || F.GAMES[0], place = i => i.kind === 'target' ? '' : ' in ' + (G.world(i.w)?.name || 'the World Games');
 
+  // What the challenger chose, in words, for everyone who has to say yes.
+  F.terms = o => o.kind === 'course' ? '' : (o.kind === 'match' && o.rules === 'official' ? 'Official rules · ' : '') + (o.powers ? 'Powers: paddle strengths count' : 'No powers: every paddle plays the same');
+
   // ---------- being online ----------
   // One small note per player, refreshed every two minutes while the game is on screen. Switching apps or locking the
   // phone marks it 'away', and it drops off the list a few minutes later. Closing the game removes it.
@@ -50,14 +53,14 @@
       if (joining?.id === id) { if (d.room && !joining.room) { joining.room = d.room; joining.go(d.room); } continue; }
       if (d.state !== 'sent') { inbox.delete(id); continue; } if (Date.now() - (d.at?.toMillis?.() || 0) > 12e4 || !G.world(d.w)) continue;
       if (F.party) { answer(id, 'busy'); continue; } if (no[d.from] > 1) { answer(id, 'no'); continue; }
-      inbox.set(id, { id, from: d.from, name: G.cleanName(d.name), kind: d.kind, w: d.w, n: G.clamp(+d.n || 2, 2, 4), t: Date.now() });
+      inbox.set(id, { id, from: d.from, name: G.cleanName(d.name), kind: d.kind, w: d.w, n: G.clamp(+d.n || 2, 2, 4), powers: d.pw === true, rules: d.of === true ? 'official' : 'quick', t: Date.now() });
     }
     showCard();
   };
   function showCard() {
     const v = [...inbox.values()].find(i => Date.now() - i.t < WAIT); if (v && card?.v === v) return; card?.el.remove(); clearTimeout(card?.timer); card = null; if (!v || F.party) return;
     const el = document.createElement('div'), playing = G.input.active || G.stage.paused; el.id = 'invite'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-label', 'Challenge from ' + v.name);
-    el.innerHTML = `<div><b>${esc(v.name)} challenges you!</b><span>${esc(game(v.kind)[1] + place(v))}${v.n > 2 ? ' · ' + v.n + ' players' : ''}${playing ? '. Accepting ends the game you are in.' : ''}</span></div><div class="row"><button class="btn green" data-y>Accept</button><button class="btn plain" data-n>Decline</button></div>`;
+    el.innerHTML = `<div><b>${esc(v.name)} challenges you!</b><span>${esc(game(v.kind)[1] + place(v))}${v.n > 2 ? ' · ' + v.n + ' players' : ''}${playing ? '. Accepting ends the game you are in.' : ''}</span>${v.kind === 'course' ? '' : `<span class="terms ${v.powers ? 'pw' : ''}">${G.ic(v.powers ? 'bolt' : 'shield')}${F.terms(v)}</span>`}</div><div class="row"><button class="btn green" data-y>Accept</button><button class="btn plain" data-n>Decline</button></div>`;
     el.querySelector('[data-y]').onclick = () => accept(v); el.querySelector('[data-n]').onclick = () => { no[v.from] = (no[v.from] || 0) + 1; inbox.delete(v.id); answer(v.id, 'no'); showCard(); };
     document.body.append(el); G.sfx('unlock'); card = { v, el, timer: setTimeout(() => { inbox.delete(v.id); showCard(); }, WAIT) };
   }
@@ -85,7 +88,7 @@
     sending = { stop };
     const draw = () => {
       if (over) return; const ready = T.filter(p => p.st === 'in'), wait = T.some(p => p.st === 'wait' || p.st === 'yes'); if (ready.length && !wait) return begin(ready);
-      ui().modal({ title: ready.length || wait ? 'Challenge sent' : 'No game this time', text: game(o.kind)[1] + place(o), html: `<div class="list">${T.map(p => `<div class="item"><i class="num">${esc(p.name[0])}</i><div><b>${esc(p.name)}</b><span>${word[p.st]}</span></div></div>`).join('')}</div>`, over: true, yes: ready.length ? 'Start now' : wait ? '' : 'Try again', go: () => ready.length ? begin(ready) : (stop(), F.send(o)), noLabel: wait ? 'Cancel' : 'Close', no: () => { stop(); ui().closeModal(); } });
+      ui().modal({ title: ready.length || wait ? 'Challenge sent' : 'No game this time', text: game(o.kind)[1] + place(o) + (o.kind === 'course' ? '' : '. ' + F.terms(o)), html: `<div class="list">${T.map(p => `<div class="item"><i class="num">${esc(p.name[0])}</i><div><b>${esc(p.name)}</b><span>${word[p.st]}</span></div></div>`).join('')}</div>`, over: true, yes: ready.length ? 'Start now' : wait ? '' : 'Try again', go: () => ready.length ? begin(ready) : (stop(), F.send(o)), noLabel: wait ? 'Cancel' : 'Close', no: () => { stop(); ui().closeModal(); } });
     };
     const set = (p, st) => { if (over || p.st === st) return; p.st = st; if (st === 'no' || st === 'busy' || st === 'none' || st === 'bad') { p.off?.(); if (p.L) { p.L.onDrop = null; p.L.cancel?.(); p.L.drop(); p.L = null; } } draw(); };
     const begin = got => {
@@ -93,13 +96,13 @@
       const fill = t => { const f = G.foe(w.foes.find(n => !pl.some(p => p.name === n)), w.id, .5, t); pl.push({ name: f.name, look: f.look, skills: {}, serves: f.serves, serve: 'classic', team: t, ai: true, skill: f.skill }); };
       if (o.kind === 'cup') while (pl.length < 4) fill(1);
       if (o.kind === 'match' && pl.length > 2) { const m = pl.findIndex(p => p.uid === o.mate); if (m > 0) pl[m].team = 0; else if (pl.length === 4) pl[1].team = 0; for (const t of [0, 1]) if (pl.filter(p => p.team === t).length < 2) fill(t); }
-      F.deal(P, { kind: o.kind, w: o.w, rules: o.rules, players: pl, friends: true });
+      F.deal(P, { kind: o.kind, w: o.w, rules: o.rules, powers: o.powers, players: pl, friends: true });
     };
     draw(); timer = setTimeout(() => T.forEach(p => p.st === 'wait' && set(p, 'none')), WAIT);
     try { await net.start(); } catch (e) { T.forEach(p => set(p, 'bad')); return; }
     await Promise.all(T.map(async p => {
       p.id = net.user.uid + '_' + p.uid; const ref = net.db.doc('invites/' + p.id);
-      try { await slow(ref.set({ from: net.user.uid, to: p.uid, name: G.cleanName(S.name), kind: o.kind, w: o.w, n: T.length + 1, state: 'sent', room: '', at: now() })); } catch (e) { p.id = ''; return set(p, 'none'); }
+      try { await slow(ref.set({ from: net.user.uid, to: p.uid, name: G.cleanName(S.name), kind: o.kind, w: o.w, n: T.length + 1, state: 'sent', room: '', pw: o.kind !== 'course' && !!o.powers, of: o.kind === 'match' && o.rules === 'official', at: now() })); } catch (e) { p.id = ''; return set(p, 'none'); }
       if (over) return ref.delete().catch(() => { });
       p.off = ref.onSnapshot(async s => {
         const st = s.data()?.state; if (over || p.busy) return; if (!s.exists && p.st === 'wait') return set(p, 'none'); if (st === 'no' || st === 'busy') return set(p, st); if (st !== 'yes') return;
@@ -111,26 +114,26 @@
   // The host sets up a game, tells everyone, and starts. In a tournament this runs once per round, with new partners.
   F.deal = (P, o, r = 0) => {
     const w = G.world(o.w), cup = o.kind === 'cup', rules = o.kind === 'match' && o.rules === 'official' ? 'official' : 'quick', wx = o.friends ? Math.floor(Math.random() * w.wx.length) : 0, players = o.players.map(({ t, ...p }, i) => cup ? { ...p, team: i === 0 || i === r + 1 ? 0 : 1 } : p);
-    const haz = o.kind === 'match' || cup ? new G.Match({ world: w, players: players.map(p => ({ ...p, ctl: 'ai' })), wx: w.wx[wx], hazards: true, rules }).haz : [], c = { t: 'start', kind: o.kind, rules, w: w.id, wx, haz, r, friends: !!o.friends, players };
+    const haz = o.kind === 'match' || cup ? new G.Match({ world: w, players: players.map(p => ({ ...p, ctl: 'ai' })), wx: w.wx[wx], hazards: true, rules }).haz : [], c = { t: 'start', kind: o.kind, rules, powers: !!o.powers, w: w.id, wx, haz, r, friends: !!o.friends, players };
     P.links.forEach((L, k) => L.send({ ...c, you: k + 1 })); G.play.together(P, { ...net.cleanStart({ ...c, you: 0 }), haz });
   };
   // Games made with a code start the same way, once the friend has joined.
   F.code = L => {
-    F.party = true; tick(); const P = new net.Party([L], !!L.host); if (L.host) return F.deal(P, { kind: 'match', w: 'arena', rules: S.set.rules, players: [{ ...net.hello(), team: 0 }, { ...L.peer, team: 1 }] });
+    F.party = true; tick(); const P = new net.Party([L], !!L.host); if (L.host) return F.deal(P, { kind: 'match', w: 'arena', rules: L.set?.rules, powers: L.set?.powers, players: [{ ...net.hello(), team: 0 }, { ...L.peer, team: 1 }] });
     P.onLeft = () => { F.done(); G.toast('Connection lost', '', 'people'); ui().show('multi'); }; P.onMsg = d => { const c = d.t === 'start' && net.cleanStart(d); if (c) G.play.together(P, c); };
   };
   F.done = () => { F.party = false; setTimeout(tick, 50); };
   // "Play again" after a game sends the same challenge to the same people.
-  F.again = (c, you) => { const to = c.players.filter((p, i) => i !== you && !p.ai && p.uid).map(p => ({ uid: p.uid, name: p.name })), me = c.players[you], mate = c.players.find((p, i) => i !== you && p.team === me.team && !p.ai); ui().show('online'); F.send({ to, kind: c.kind, w: c.w, rules: c.rules, mate: mate?.uid || '' }); };
+  F.again = (c, you) => { const to = c.players.filter((p, i) => i !== you && !p.ai && p.uid).map(p => ({ uid: p.uid, name: p.name })), me = c.players[you], mate = c.players.find((p, i) => i !== you && p.team === me.team && !p.ai); ui().show('online'); F.send({ to, kind: c.kind, w: c.w, rules: c.rules, powers: c.powers, mate: mate?.uid || '' }); };
 
   // ---------- choosing the game ----------
   F.ask = (p, all = []) => {
     let kind = 'match', w = 'beach', picked = [p], mate = ''; const open = G.WORLDS.filter(x => G.worldOpen(x.id)); w = open[0].id;
     const draw = () => {
       const more = all.filter(x => !x.busy && x.uid !== p.uid), names = picked.length > 1 ? picked.length + ' players' : p.name;
-      ui().modal({ title: 'Challenge ' + names, over: true, yes: 'Send challenge', no: () => ui().closeModal(), go: () => { ui().closeModal(); F.send({ to: picked, kind, w: kind === 'target' ? 'beach' : w, rules: S.set.rules, mate }); },
+      ui().modal({ title: 'Challenge ' + names, over: true, yes: 'Send challenge', no: () => ui().closeModal(), go: () => { ui().closeModal(); F.send({ to: picked, kind, w: kind === 'target' ? 'beach' : w, rules: S.set.rules, powers: S.set.powers, mate }); },
         html: `<div class="list picks">${F.GAMES.map(([k, n, i]) => `<button class="item ${k === kind ? 'on' : ''}" data-k="${k}" aria-pressed="${k === kind}"><i class="num">${G.ic(i)}</i><div><b>${n}</b><span>${k === 'match' ? (picked.length > 1 ? '2 on 2, first to ' : 'First to ') + ui().firstTo(7) : k === 'course' ? 'Same course at the same time, fastest wins' : k === 'cup' ? 'Three short matches, a new partner each time' : 'Same time on the clock, best score wins'}</span></div></button>`).join('')}</div>${kind === 'target' ? '' : `<label class="f"><span>${kind === 'course' ? 'Course' : 'World'}</span><select id="fw">${open.map(x => `<option value="${x.id}" ${x.id === w ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>`}
-        ${kind === 'match' ? ui().rulesPick() : ''}
+        ${kind === 'match' ? ui().rulesPick() : ''}${kind === 'course' ? '' : ui().powersPick()}
         ${F.MAX > 1 && more.length ? `<div class="f"><span>Add more players</span><div class="row">${more.map(x => `<button class="chip ${picked.some(q => q.uid === x.uid) ? 'on' : ''}" data-add="${x.uid}" aria-pressed="${picked.some(q => q.uid === x.uid)}">${esc(x.name)}</button>`).join('')}</div></div>` : ''}
         ${kind === 'match' && picked.length > 1 ? `<label class="f"><span>Your partner</span><select id="fm">${picked.map(x => `<option value="${x.uid}" ${x.uid === mate ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}${picked.length === 2 ? `<option value="" ${mate ? '' : 'selected'}>Computer player</option>` : ''}</select></label>` : ''}`,
         wire: d => { const $$ = s => [...d.querySelectorAll(s)]; ui().rulesWire(d); $$('[data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; draw(); }); const a = d.querySelector('#fw'), m = d.querySelector('#fm'); if (a) a.onchange = () => w = a.value; if (m) { mate = m.value; m.onchange = () => mate = m.value; } $$('[data-add]').forEach(b => b.onclick = () => { const x = more.find(q => q.uid === b.dataset.add), i = picked.findIndex(q => q.uid === x.uid); if (i > 0) { picked.splice(i, 1); if (mate === x.uid) mate = ''; } else if (picked.length < F.MAX) picked.push(x); else G.toast('Four players at most', 'That is you and three friends', 'people'); draw(); }); } });

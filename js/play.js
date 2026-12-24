@@ -104,13 +104,13 @@
       if (P.host) timer = setTimeout(() => G.friends.deal(P, { ...c, players: pl.map((q, i) => P.gone.has(i) ? { ...q, ai: true, skill: .5 } : q) }, c.r + 1), 7000);
     };
     if (c.kind === 'match' || c.kind === 'cup') {
-      const cup = c.kind === 'cup', t = me.team, cfg = { world: w, even: true, to: cup ? 5 : 7, scoring: 'rally', wx: w.wx[c.wx], hazards: true, powers: true, rules: c.rules, players: pl.map((q, i) => ({ ...q, ctl: i === you ? 'me' : q.ai && P.host ? 'ai' : 'net' })) }; let m, sync;
+      const cup = c.kind === 'cup', t = me.team, cfg = { world: w, even: !c.powers, to: cup ? 5 : 7, scoring: 'rally', wx: w.wx[c.wx], hazards: true, powers: true, rules: c.rules, players: pl.map((q, i) => ({ ...q, ctl: i === you ? 'me' : q.ai && P.host ? 'ai' : 'net' })) }; let m, sync;
       if (P.host) { m = new G.Match(cfg); m.players.forEach((p, i) => { p.assist = pl[i].assist; }); m.haz = c.haz; sync = new G.net.HostSync(P, m); } else { m = new G.net.RemoteMatch({ ...cfg, haz: c.haz }, P); sync = new G.net.GuestSync(P); }
       P.onLeft = i => {
         if (ended || m.over) return; const left = others.filter(j => !P.gone.has(j)); if (P.host && left.length) { m.players[i].ctl = 'ai'; m.players[i].plan = null; } if (i && left.length) return G.toast(pl[i].name + ' left', 'The computer is playing for them', 'people');
         leave(); end(); ui().result({ title: 'Connection lost', score: m.score.join(' – '), sub: pl[i].name + ' left the game.', home: out });
       };
-      return begin(new G.MatchView({ match: m, world: w, wx: w.wx[c.wx], viewTeam: t, online: sync, cup, title: cup ? 'Match ' + (c.r + 1) + ' of 3' : c.rules === 'official' ? 'Online match · Official rules' : 'Online match', onEnd: () => {
+      return begin(new G.MatchView({ match: m, world: w, wx: w.wx[c.wx], viewTeam: t, online: sync, cup, title: (cup ? 'Match ' + (c.r + 1) + ' of 3' : c.rules === 'official' ? 'Online match · Official rules' : 'Online match') + (c.powers ? ' · Powers' : ' · No powers'), onEnd: () => {
         const win = m.winner === t; if (!cup) end(); leave(); G.did(win ? 'online' : 'play', w.id); G.bump('played'); if (win) G.bump('wins'); G.hs = win ? [wonToday()] : []; if (cup) return standings(m); G.train.together(c); const names = pl.filter(q => q.team !== t).map(q => q.name).join(' and ');
         ui().result({ title: win ? 'You win!' : names + (pl.length > 2 ? ' win' : ' wins'), score: (t ? m.score.slice().reverse() : m.score).join(' – '), ...pay(win), again, home: out });
       } }));
@@ -138,7 +138,7 @@
       } }));
     } else {
       const d = G.DRILLS.find(x => x.id === 'target');
-      begin(new G.MatchView({ match: G.makeDrill(d, w, true), world: w, drill: d, title: d.n, online: { board: n => { if (n !== last) P.send({ sc: last = n, all: 1 }); return others.map(i => pl[i].name + ' ' + (res[i] === null ? 'left' : sc[i])).join(' · '); } }, onEnd: v => {
+      begin(new G.MatchView({ match: G.makeDrill(d, w, !c.powers), world: w, drill: d, title: d.n, online: { board: n => { if (n !== last) P.send({ sc: last = n, all: 1 }); return others.map(i => pl[i].name + ' ' + (res[i] === null ? 'left' : sc[i])).join(' · '); } }, onEnd: v => {
         const n = v.dr.score, rec = n > S.bestTarget; if (n) { S.bestTarget = Math.max(S.bestTarget, n); G.tally('target', n, true); G.did('target', '', n); G.hs = [{ when: 'all', k: 'target', v: S.bestTarget, best: rec, t: (rec ? '' : 'Your best: ') + S.bestTarget + ' in Target practice' }]; } G.save(); finish(n);
       } }));
     }

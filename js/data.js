@@ -139,11 +139,16 @@ G.PADDLES = [
   { id: 'comet', n: 'Comet Tail', get: ['cup', 'silver'], c: ['#6a4bd6', '#ffc531'], s: [4, 4, 3, 4] },
   { id: 'gold', n: 'Road to Gold', get: ['cup', 'games'], c: ['#ffc531', '#fff2b8'], s: [5, 5, 4, 4] },
   { id: 'lolly', n: 'Lollipop', get: ['world', 'candy'], c: ['#ff5f9e', '#7fe0c8'], s: [4, 5, 5, 3] },
+  { id: 'turbo', n: 'Turbo Twist', cost: 1200, c: ['#17a398', '#ffc531'], s: [3, 3, 5, 4] },
+  { id: 'heavy', n: 'Heavy Hitter', cost: 1500, c: ['#5a2d82', '#ff8a3c'], s: [5, 3, 3, 4] },
+  { id: 'thunder', n: 'Thunder Tap', get: ['stat', 'wins', 10], c: ['#ffc531', '#1d2440'], s: [4, 3, 3, 2] },
+  { id: 'cyclone', n: 'Cyclone', get: ['stat', 'wins', 30], c: ['#2aa7e0', '#d8f03a'], s: [3, 4, 5, 3] },
+  { id: 'titan', n: 'Titan', get: ['stat', 'wins', 75], c: ['#8f1d2c', '#cfd9e8'], s: [5, 4, 4, 3] },
   { id: 'silver1', n: 'Silver Streak', get: ['week', 1], c: ['#cfd9e8', '#1457d9'], s: [4, 4, 3, 3] },
   { id: 'silver2', n: 'Silver Moon', get: ['week', 2], c: ['#dfe6f2', '#6a4bd6'], s: [3, 5, 4, 3] },
   { id: 'silver3', n: 'Silver Storm', get: ['week', 3], c: ['#aebccf', '#10264a'], s: [5, 3, 4, 3] },
 ];
-G.EVEN_PADDLE = [3, 3, 3, 3]; // online, every paddle plays like this, so nobody can buy an edge
+G.EVEN_PADDLE = [3, 3, 3, 3]; // with No powers every paddle plays like this, so nobody can buy an edge
 G.paddle = id => G.PADDLES.find(p => p.id === id) || G.PADDLES[0];
 G.STATS = ['Power', 'Control', 'Spin', 'Reach'];
 G.SKILLS = [['speed', 'Speed', 'Run down more balls'], ['power', 'Strength', 'Hit harder swings and faster serves'], ['control', 'Control', 'Miss less when rushed'], ['reach', 'Reach', 'Get to wide shots']];

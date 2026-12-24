@@ -67,13 +67,15 @@
     drop() { if (this.dead) return; this.dead = true; try { this.pc.close(); } catch (e) { } this.onDrop?.(); }
     close() { this.onDrop = null; this.send({ t: 'bye' }); setTimeout(() => this.drop(), 150); }
   }
-  net.host = async onCode => {
+  net.host = async (onCode, o = {}) => {
     await net.start(); const pc = new RTCPeerConnection(ICE), L = new Link(pc); L.bind(pc.createDataChannel('fast', { ordered: false, maxRetransmits: 0 })); L.bind(pc.createDataChannel('sure')); await pc.setLocalDescription(await pc.createOffer()); await gathered(pc);
-    const code = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => ABC[b % 32]).join(''), ref = db.doc('rooms/' + code); await slow(ref.set({ host: net.user.uid, guest: null, offer: pc.localDescription.sdp, answer: null, at: firebase.firestore.FieldValue.serverTimestamp() })); onCode(code);
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => ABC[b % 32]).join(''), ref = db.doc('rooms/' + code); await slow(ref.set({ host: net.user.uid, guest: null, offer: pc.localDescription.sdp, answer: null, ...o, at: firebase.firestore.FieldValue.serverTimestamp() })); onCode(code);
     const off = ref.onSnapshot(s => { const d = s.data(); if (d?.answer && !pc.currentRemoteDescription && !L.got) { L.got = true; pc.setRemoteDescription({ type: 'answer', sdp: d.answer }).catch(() => L.drop()); } }, () => L.drop()); L.cancel = () => { off(); ref.delete().catch(() => { }); }; L.host = true; return L;
   };
-  net.join = async code => {
+  // ask: gets what the host chose, and answers whether this player still wants in.
+  net.join = async (code, ask) => {
     await net.start(); code = code.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 5) throw Object.assign(new Error(), { say: 'Codes have 5 letters or numbers.' }); const ref = db.doc('rooms/' + code), s = await slow(ref.get()); const d = s.data(); if (!s.exists || d.guest || d.at && Date.now() - d.at.toMillis() > 18e5) throw Object.assign(new Error(), { say: 'No open game with that code. Ask your friend for a new one.' });
+    if (ask && !await ask({ powers: d.pw === true, official: d.of === true })) return null;
     const pc = new RTCPeerConnection(ICE), L = new Link(pc); pc.ondatachannel = e => L.bind(e.channel); await pc.setRemoteDescription({ type: 'offer', sdp: d.offer }); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc); await slow(ref.update({ guest: net.user.uid, answer: pc.localDescription.sdp })); L.cancel = () => { }; return L;
   };
 
@@ -103,7 +105,7 @@
   // What the host sends to begin. Checked here too, since it comes from another player's device.
   net.cleanStart = d => {
     const w = G.world(d?.w); if (!w || !['match', 'course', 'target', 'cup'].includes(d.kind) || !Array.isArray(d.players) || d.players.length < 2 || d.players.length > 4 || d.kind === 'cup' && d.players.length < 4) return null; const num = (v, a) => G.clamp(+v || 0, -a, a);
-    return { kind: d.kind, w: w.id, wx: G.clamp(Math.floor(+d.wx) || 0, 0, w.wx.length - 1), you: G.clamp(Math.floor(+d.you) || 0, 0, d.players.length - 1), friends: !!d.friends, rules: d.kind === 'match' && d.rules === 'official' ? 'official' : 'quick', r: G.clamp(Math.floor(+d.r) || 0, 0, 2),
+    return { kind: d.kind, w: w.id, wx: G.clamp(Math.floor(+d.wx) || 0, 0, w.wx.length - 1), you: G.clamp(Math.floor(+d.you) || 0, 0, d.players.length - 1), friends: !!d.friends, rules: d.kind === 'match' && d.rules === 'official' ? 'official' : 'quick', powers: d.kind !== 'course' && d.powers === true, r: G.clamp(Math.floor(+d.r) || 0, 0, 2),
       players: d.players.map(p => ({ uid: String(p?.uid || '').slice(0, 40), name: G.cleanName(p?.name), look: cleanLook(p?.look), skills: cleanSkills(p?.skills), serves: G.SERVES.map(s => s.id).filter(id => Array.isArray(p?.serves) && p.serves.includes(id)), serve: String(p?.serve), assist: !!p?.assist, team: p?.team ? 1 : 0, ai: !!p?.ai, skill: G.clamp(+p?.skill || 0, 0, 1) })),
       haz: (Array.isArray(d.haz) ? d.haz : []).slice(0, 16).filter(h => ['roam', 'air', 'vent', 'slick', 'pad'].includes(h?.t) && (h.model === undefined || HAZ.includes(h.model))).map(h => ({ t: h.t, model: h.model, x: num(h.x, 9), z: num(h.z, 9), y: num(h.y, 9), y0: num(h.y0, 9), vx: num(h.vx, 9), vz: num(h.vz, 9), r: num(h.r, 3), every: num(h.every, 30), ph: num(h.ph, 60), state: num(h.state, 9), cd: 0 })) };
   };

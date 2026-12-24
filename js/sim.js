@@ -18,7 +18,7 @@
   const { clamp } = G, rand = (a = 1) => (Math.random() * 2 - 1) * a;
 
   class Match {
-    // cfg: { world, players:[{team,ctl,look,name,skill?,paddle?,skills?}], to, scoring:'rally'|'side', wx, hazards, powers, mod, skill, rules:'quick'|'official', even: every paddle plays the same }
+    // cfg: { world, players:[{team,ctl,look,name,skill?,paddle?,skills?}], to, scoring:'rally'|'side', wx, hazards, powers, mod, skill, rules:'quick'|'official', even: no powers, so every paddle plays the same and serves sold for coins are off }
     constructor(cfg) {
       if (cfg.rules === 'official') cfg = { ...cfg, ...G.OFFICIAL };
       this.cfg = cfg; const w = cfg.world, m = cfg.mod || {}; this.w = w;
@@ -27,7 +27,7 @@
       this.to = cfg.to || 7; this.scoring = cfg.scoring || 'rally'; this.score = [0, 0]; this.t = 0; this.events = []; this.over = false; this.shots = 0; this.stats = { aces: 0, longRally: 0, perfects: 0, dinks: 0, smashes: 0, lobs: 0, powers: 0, points: 0, slams: 0, dives: 0, tricks: 0, left: 0, right: 0 };
       this.players = cfg.players.map((p, i) => {
         const pad = cfg.even ? G.EVEN_PADDLE : G.paddle(p.look?.paddle).s, sk = p.skills || {}, ai = p.ctl === 'ai', q = clamp(p.skill ?? .5, 0, 1);
-        const serves = p.serves?.length ? p.serves : ['classic']; return { serves, style: serves.includes(p.serve) ? p.serve : serves[0], str: ai ? 0 : sk.power || 0, i, team: p.team, ctl: p.ctl, name: p.name, look: p.look, skill: q, x: 0, z: 0, vx: 0, vz: 0, side: 0, stun: 0, slow: 0, item: null, fx: {}, armed: 0, y: 0, vy: 0, mv: null, down: 0, kind: 'drive', in: { x: 0, z: 0 }, plan: null, home: { x: 0, z: 0 },
+        const mine = (p.serves || []).filter(id => !cfg.even || !G.serveStyle(id).cost), serves = mine.length ? mine : ['classic']; return { serves, style: serves.includes(p.serve) ? p.serve : serves[0], str: ai ? 0 : sk.power || 0, i, team: p.team, ctl: p.ctl, name: p.name, look: p.look, skill: q, x: 0, z: 0, vx: 0, vz: 0, side: 0, stun: 0, slow: 0, item: null, fx: {}, armed: 0, y: 0, vy: 0, mv: null, down: 0, kind: 'drive', in: { x: 0, z: 0 }, plan: null, home: { x: 0, z: 0 },
           spd: ai ? 2.7 + q * 2.7 : 4.5 + (sk.speed || 0) * .13, reach: .95 + pad[3] * .06 + (sk.reach || 0) * .025 + (ai ? .1 : .18), power: pad[0] * .5 + (sk.power || 0) * .2 + (ai ? q * 3 : 0), control: clamp(.3 + pad[1] * .09 + (sk.control || 0) * .03 + (ai ? (q - .4) * .3 : 0), 0, .95), spin: pad[2] };
       });
       for (const T of [0, 1]) this.team(T).forEach((p, k) => p.side = k);

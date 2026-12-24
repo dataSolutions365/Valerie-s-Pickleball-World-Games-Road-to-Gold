@@ -6,6 +6,7 @@ service cloud.firestore {
     function count(v, max) { return v is int && v >= 0 && v <= max; }
     function word(v) { return v is string && v.size() > 0 && v.size() <= 14; }
     function got(d, k, max) { return !(k in d) || count(d[k], max); }
+    function yn(d, k) { return !(k in d) || d[k] is bool; }
     function badge(d) { return got(d, 'tg', 5) && got(d, 'rk', 10) && got(d, 'vb', 2); }
     function lap(t, w) { return !(w in t) || (t[w] is number && t[w] >= 5 && t[w] <= 1000); }
     function laps(t) {
@@ -83,7 +84,7 @@ service cloud.firestore {
     match /invites/{id} {
       function mine() { return request.auth != null && (id.split('_')[0] == request.auth.uid || id.split('_')[1] == request.auth.uid); }
       function sent(d) {
-        return d.keys().hasOnly(['from', 'to', 'name', 'kind', 'w', 'n', 'state', 'room', 'at']) && d.from == request.auth.uid && d.to is string && d.to != d.from
+        return d.keys().hasOnly(['from', 'to', 'name', 'kind', 'w', 'n', 'state', 'room', 'at', 'pw', 'of']) && yn(d, 'pw') && yn(d, 'of') && d.from == request.auth.uid && d.to is string && d.to != d.from
           && id == d.from + '_' + d.to && word(d.name) && d.kind in ['match', 'course', 'target', 'cup'] && word(d.w) && d.n is int && d.n >= 2 && d.n <= 4
           && d.state == 'sent' && d.room == '' && d.at == request.time;
       }
@@ -128,7 +129,7 @@ service cloud.firestore {
     match /rooms/{code} {
       allow get: if request.auth != null;
       allow create: if request.auth != null && code.matches('^[A-Z2-9]{5}$')
-        && request.resource.data.keys().hasOnly(['host', 'guest', 'offer', 'answer', 'at'])
+        && request.resource.data.keys().hasOnly(['host', 'guest', 'offer', 'answer', 'at', 'pw', 'of']) && yn(request.resource.data, 'pw') && yn(request.resource.data, 'of')
         && request.resource.data.host == request.auth.uid
         && request.resource.data.guest == null && request.resource.data.answer == null
         && request.resource.data.offer is string && request.resource.data.offer.size() < 20000

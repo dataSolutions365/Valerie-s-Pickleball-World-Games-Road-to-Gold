@@ -6,7 +6,7 @@
     v: 1, at: 0, name: 'Player', named: false, styled: false, look: G.defaultLook(), past: {}, coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
     career: {}, adv: {}, cups: {}, bestCourse: {}, times: {}, per: { old: [] }, act: null, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' }, week: { wait: [], medals: [0, 0, 0], pads: 0, free: 0, goal: { id: '', done: [] }, news: null }, train: { on: false, at: 0, sign: 0, base: {}, done: {}, bad: {} }, real: '',
     serve: 'classic', team: { name: 'Golden Dinks', col: '#ffc531', emblem: 'star', partner: 'Mateo Cruz' }, courts: [], bestTarget: 0, bestDink: 0,
-    set: { sound: 70, music: 40, assist: true, scoring: 'rally', rules: 'quick', diff: 'normal', quality: 'auto', side: 'right', shake: true, share: true, online: true },
+    set: { sound: 70, music: 40, assist: true, scoring: 'rally', rules: 'quick', powers: false, diff: 'normal', quality: 'auto', side: 'right', shake: true, share: true, online: true },
   });
   const merge = (a, b) => { for (const k in b) { if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) merge(a[k], b[k]); else if (b[k] !== undefined) a[k] = b[k]; } return a; };
   let S = fresh();
@@ -44,6 +44,7 @@
     const s = S.stats; s[stat] = mode === 'max' ? Math.max(s[stat] || 0, n) : (s[stat] || 0) + n;
     for (const a of G.ACH) if (a.stat === stat && !S.ach[a.id] && s[stat] >= a.goal) { S.ach[a.id] = G.today(); S.coins += a.coins; G.toast?.(a.n, a.d + ' · ' + a.coins + ' coins', 'trophy'); G.sfx?.('unlock'); }
     if (['played', 'wins', 'stars', 'cups'].includes(stat)) { G.checkRank(); G.checkTrophies(); }
+    if (stat === 'wins') for (const p of G.PADDLES) if (p.get?.[0] === 'stat' && p.get[2] === s.wins) { G.toast?.('New power paddle: ' + p.n, 'Won for ' + s.wins + ' matches. It is in the Locker', 'bolt'); G.sfx?.('unlock'); }
     checkDaily(); G.save();
   };
   G.daily = () => { const t = G.today(), D = S.daily; if (D.date !== t) { S.daily = { date: t, base: { ...S.stats }, done: [], match: false }; } return S.daily; };
@@ -84,7 +85,7 @@
 
   // ---- items ----
   G.ruleMet = get => get[0] === 'world' ? G.beaten(get[1]) : get[0] === 'cup' ? !!S.cups[get[1]]?.gold : get[0] === 'stars' ? G.totalStars() >= get[1] : get[0] === 'level' ? G.levelInfo().level >= get[1] : get[0] === 'rank' ? G.rank() >= get[1] : get[0] === 'stat' ? (S.stats[get[1]] || 0) >= get[2] : get[0] === 'week' ? S.week.pads >= get[1] : false;
-  G.ruleText = get => get[0] === 'week' ? 'Come 2nd in a weekly competition' + (get[1] > 1 ? ', ' + get[1] + ' times' : '') : get[0] === 'world' ? 'Beat the champion of ' + G.world(get[1]).name : get[0] === 'cup' ? 'Win the ' + G.CUPS.find(c => c.id === get[1]).n : get[0] === 'level' ? 'Reach level ' + get[1] : get[0] === 'rank' ? 'Reach the rank of ' + G.RANKS[get[1]].n : get[0] === 'stat' ? 'Serve ' + get[2] + ' ' + get[1] + ' (' + Math.min(get[2], S.stats[get[1]] || 0) + ' so far)' : 'Earn ' + get[1] + ' career stars';
+  G.ruleText = get => get[0] === 'week' ? 'Come 2nd in a weekly competition' + (get[1] > 1 ? ', ' + get[1] + ' times' : '') : get[0] === 'world' ? 'Beat the champion of ' + G.world(get[1]).name : get[0] === 'cup' ? 'Win the ' + G.CUPS.find(c => c.id === get[1]).n : get[0] === 'level' ? 'Reach level ' + get[1] : get[0] === 'rank' ? 'Reach the rank of ' + G.RANKS[get[1]].n : get[0] === 'stat' ? (get[1] === 'wins' ? 'Win ' + get[2] + ' matches' : 'Serve ' + get[2] + ' ' + get[1]) + ' (' + Math.min(get[2], S.stats[get[1]] || 0) + ' so far)' : 'Earn ' + get[1] + ' career stars';
   G.owns = (slot, it) => G.free?.() ? true : it.get ? G.ruleMet(it.get) : !it.cost || !!S.owned[slot + ':' + it.id];
   // Anyone who paid for clothes of the other gender also owns the matching ones, and wears those instead.
   G.matchUp = () => { for (const k in G.MATCH) for (const g in G.MATCH[k]) for (const [a, b] of Object.entries(G.MATCH[k][g])) if (S.owned[k + ':' + a]) S.owned[k + ':' + b] = 1; G.suitUp(S.look); };
