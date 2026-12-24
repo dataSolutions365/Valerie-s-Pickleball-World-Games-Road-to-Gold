@@ -44,6 +44,7 @@
     },
     // Hip hop. When a player turns it on (Music page), matches play these in any world, along with the songs for the menu, Neo Metro and the Grand Arena.
     hiphop: [
+      { n: 'The Final Whistle (blue version)', f: 'final-whistle-blue' },
       { n: 'Rap Deep Groove', f: 'rap-deep-groove', len: 62.60882 },
       { n: 'Rap Funk', f: 'rap-funk', len: 74.66361 },
       { n: 'Hip Hop Driver', f: 'hip-hop-driver', len: 63.29662 },
