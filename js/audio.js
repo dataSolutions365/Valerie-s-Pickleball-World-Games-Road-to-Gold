@@ -61,12 +61,13 @@
     if (!on()) return; const s = want; if (cur && cur.s !== s) { stop(cur, .6); cur = null; } if (!s || cur) return;
     load(s).then(b => { if (want !== s || cur || !on()) return; cur = start(s, b, gr?.now ? 0 : 1, .8); if (at !== 'menu') load(G.danceSong(G.S.look.dance), true).catch(() => { }); }).catch(() => { });
   };
-  // The song for a place, 'menu' or a world's id: the player's own (mysongs.js) or the game's.
-  G.songFor = id => G.ownSongs?.[id] || G.SONGS.worlds[id] || G.SONGS.menu;
-  // Starts the song for a place: a world, 'menu', or nothing. Asking again for the song that is playing changes nothing.
+  // The song for a place, 'menu', a world's id or 'final': the player's own (mysongs.js) or the game's. The final is in the Grand Arena, so a player's own song for the arena plays there too.
+  const own = id => G.ownSongs?.[id === 'final' ? 'arena' : id];
+  G.songFor = id => own(id) || (id === 'final' ? G.SONGS.final : G.SONGS.worlds[id]) || G.SONGS.menu;
+  // Starts the song for a place: a world, 'menu', 'final', or nothing. Asking again for the song that is playing changes nothing.
   // With hip hop turned on, each visit to a world plays the next song of the mix. A player's own song for that world still wins.
   let mix = null, turn = Math.floor(Math.random() * 60);
-  const songAt = () => at && (mix && !G.ownSongs?.[at] ? mix : G.songFor(at));
+  const songAt = () => at && (mix && !own(at) ? mix : G.songFor(at));
   G.music = w => { const to = w ? w.id || w : null; if (to !== at || !mix) mix = to && to !== 'menu' && G.S.set.tunes === 'hiphop' ? G.hipHop()[turn++ % G.hipHop().length] : null; at = to; want = songAt(); if (ctx) play(); };
   G.hipHop = () => [G.SONGS.menu, G.SONGS.worlds.arena, G.SONGS.worlds.city, ...G.SONGS.hiphop];
   G.musicAgain = () => { want = songAt(); if (ctx) play(); }; // after a player's own song is added, removed or loaded

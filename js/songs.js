@@ -20,9 +20,11 @@
       space: { n: 'Apex Over Mare', f: 'apex-over-mare', made: 1 },
       arena: { n: 'Iron Rule', f: 'iron-rule', made: 1 },
       candy: { n: 'Candy Kingdom Rush', f: 'candy-kingdom-rush', made: 1 },
-      atlantis: { n: 'Aquatic City Vanished', f: 'atlantis', len: 65.45454 },
-      golden: { n: 'Celebration', f: 'golden', len: 80 },
+      atlantis: { n: 'Azure Velocity', f: 'azure-velocity', made: 1 },
+      golden: { n: 'Crown of the Peak', f: 'crown-of-the-peak', made: 1 },
     },
+    // The final of the biggest tournament, the Pickleball World Games.
+    final: { n: 'Steel and Lightning', f: 'steel-and-lightning', made: 1 },
     dances: {
       hop: { n: 'Going Bananas', f: 'hop', bpm: 130, len: 29.54073 },
       funk: { n: 'Funkeriffic', f: 'funk', bpm: 112, len: 34.28571 },
@@ -53,6 +55,8 @@
     ],
     // Not used anywhere yet. The Music page lists them so they can be picked.
     spare: [
+      { n: 'Celebration', f: 'golden', len: 80 },
+      { n: 'Aquatic City Vanished', f: 'atlantis', len: 65.45454 },
       { n: 'Wakka Wakka', f: 'candy', len: 76.79694 },
       { n: 'Chronos', f: 'space', len: 80 },
       { n: 'Desert Conflict', f: 'ruins', len: 80 },
@@ -62,7 +66,6 @@
       { n: 'Happy Whistling Ukulele', f: 'meadow', len: 73.84048 },
       { n: 'Jungle Mission', f: 'jungle', len: 80 },
       { n: 'The Final Whistle (blue version)', f: 'final-whistle-blue', made: 1 },
-      { n: 'Steel and Lightning', f: 'steel-and-lightning', made: 1 },
       { n: 'Be Jammin', f: 'beach', len: 85.91095 },
       { n: 'Hit n Smash', f: 'volcano', len: 73.84048 },
       { n: 'Shenzhen Nightlife', f: 'city', len: 75 },
@@ -81,7 +84,7 @@
     ],
   };
   // The songs made for this game (`made: 1` above), shown first on the Music page.
-  G.SONGS.made = [G.SONGS.menu, ...Object.values(G.SONGS.worlds), ...G.SONGS.spare].filter(s => s.made);
+  G.SONGS.made = [G.SONGS.menu, ...Object.values(G.SONGS.worlds), G.SONGS.final, ...G.SONGS.spare].filter(s => s.made);
   // Which song each dance uses.
   const USES = {
     hop: 'hop',

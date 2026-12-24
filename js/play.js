@@ -14,7 +14,7 @@
     G.input.local2 = !!(o.versus || o.coop);
     const m = new G.Match({ world: o.world, players: pl, to: o.to || 7, scoring: S.set.scoring, wx: o.wx, hazards: o.haz, powers: o.powers ?? o.haz, mod: o.mod, rules: o.rules }); m.players.forEach(p => { if (p.ctl !== 'ai') p.assist = S.set.assist; });
     play.retry = () => play.match(o); play.quit = o.quit || (() => ui().show('menu'));
-    enter(new G.MatchView({ match: m, world: o.world, wx: o.wx, custom: o.custom, title: o.title, onEnd: () => { leave(); const win = m.winner === 0; if (!o.versus) commit(m, win, o); o.onEnd(win, m); } })); G.music(o.world); G.tipOnce?.(); if (o.rules === 'official') G.train.hit('official');
+    enter(new G.MatchView({ match: m, world: o.world, wx: o.wx, custom: o.custom, title: o.title, onEnd: () => { leave(); const win = m.winner === 0; if (!o.versus) commit(m, win, o); o.onEnd(win, m); } })); G.music(o.song || o.world); G.tipOnce?.(); if (o.rules === 'official') G.train.hit('official');
   };
   const wonToday = () => { const n = G.period('d').wins; return { when: 'd', k: 'wins', v: n, t: n + (n === 1 ? ' match' : ' matches') + ' won today' }; };
   function commit(m, win, o) {
@@ -60,7 +60,7 @@
   const seedOf = (c, e) => e === null ? .5 : c.skills[c.R[0].findIndex(x => x && x[0] === e[0]) - 1];
   play.cupMatch = () => {
     const c = S.cup, cup = G.CUPS.find(x => x.id === c.id), foe = c.R[c.round][1], final = c.round === 2, w = G.world(final || cup.id === 'games' ? cup.w : foe[1]), home = () => ui().show('cup'), sk = G.clamp(seedOf(c, foe) + c.round * .05, 0, 1);
-    play.match({ world: w, fw: foe[1], foes: c.doubles ? [foe[0], G.world(foe[1]).foes.find(n => n !== foe[0])] : [foe[0]], doubles: c.doubles, to: cup.to, skill: sk, wx: w.wx[final ? 0 : 1], haz: cup.id !== 'games' && c.round > 0, rules: c.rules, title: cup.n + ' · ' + ['Quarter-final', 'Semi-final', 'Final'][c.round], quit: home, onEnd: (win, m) => {
+    play.match({ world: w, fw: foe[1], foes: c.doubles ? [foe[0], G.world(foe[1]).foes.find(n => n !== foe[0])] : [foe[0]], doubles: c.doubles, to: cup.to, skill: sk, wx: w.wx[final ? 0 : 1], haz: cup.id !== 'games' && c.round > 0, rules: c.rules, song: final && cup.id === 'games' ? 'final' : null, title: cup.n + ' · ' + ['Quarter-final', 'Semi-final', 'Final'][c.round], quit: home, onEnd: (win, m) => {
       G.train.hit('cup'); const r = reward(win, m, sk), cur = c.R[c.round], nx = [win ? null : foe], sc = [m.score.join('–')]; for (let i = 2; i < cur.length; i += 2) { const a = cur[i], b = cur[i + 1], pa = .5 + (seedOf(c, a) - seedOf(c, b)) * 2.4, aw = Math.random() < pa, lo = Math.floor(Math.random() * (m.to - 1)); nx.push(aw ? a : b); sc.push(aw ? m.to + '–' + lo : lo + '–' + m.to); } c.scores[c.round] = sc; c.R.push(nx); c.round++;
       const place = win ? (final ? 'gold' : '') : final ? 'silver' : c.round === 2 ? 'bronze' : 'out';
       if (!place) { G.save(); return ui().result({ title: 'Through!', score: m.score.join(' – '), coins: r.coins, xp: r.xp, lines: lines(m), sub: final ? '' : 'Next up: ' + ['', 'the semi-final', 'the final'][c.round], next: () => ui().show('cup'), nextLabel: 'See the bracket', home }); }
