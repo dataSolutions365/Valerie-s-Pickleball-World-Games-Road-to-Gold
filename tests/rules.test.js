@@ -163,3 +163,4 @@ test('weekly points and the Road to Gold: what a win is worth, and where the bal
     assert.deepEqual([go(1, 1, 0, null).from, go(3, 3, 0, 0).from, go(3, 3, 0, 0).to], [4, 4, 3]); assert.equal(R.words(R.plan(rows(3, 3).filter(r => r.me), me, { score: 0 }, 1, null))[0], 'You are on the road in 1st!'); assert(R.words(R.plan([], { score: 0, wins: 0, played: 1 }, { score: 0 }, 0, null))[0].includes('empty'));
   } finally { Date.now = real; for (const k of Object.keys(G)) if (!(k in keep)) delete G[k]; Object.assign(G, keep); }
 });
+test('age groups: only under 13 counts as a child', () => { assert.deepEqual([1, 12, 13, 15, 16, 17, 18, 90].map(G.ageGroup), ['under 13', 'under 13', '13-15', '13-15', '16-17', '16-17', '18+', '18+']); });

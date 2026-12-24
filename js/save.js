@@ -19,7 +19,15 @@
   G.adopt = other => { const f = merge(fresh(), other); f.named = f.named || !['Valerie', 'Player'].includes(f.name); for (const k in S) delete S[k]; Object.assign(S, f); G.matchUp?.(); G.checkRank(); G.checkTrophies(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
   // The guest's save while someone is signed in: read it, or pass a save to store and null to clear.
   G.guestSlot = (...a) => { const k = KEY + '-guest'; try { if (!a.length) return JSON.parse(localStorage.getItem(k)); a[0] ? localStorage.setItem(k, JSON.stringify(a[0])) : localStorage.removeItem(k); } catch (e) { } return null; };
-  G.resetSave = () => { const f = fresh(); for (const k in S) delete S[k]; Object.assign(S, f); G.save(); };
+  // ---- age ----
+  // Everyone answers once, before anything goes online. From 13 up, the age group and the date they answered go in their save.
+  // Under 13, only those two words are kept, on this device and apart from the save, so they can never reach the server or sit
+  // beside a name. net.start in net.js refuses to connect for them, which keeps every online feature off.
+  const KID = 'valerie-pickleball-age', UNDER = 'under 13'; let kid = false; try { kid = localStorage.getItem(KID) === UNDER; } catch (e) { }
+  G.kid = () => kid; G.ageKnown = () => kid || G.AGES.includes(S.age?.g);
+  // saveNow, not save: this must not make an old copy on this device look newer than the account's save.
+  G.setAge = n => { const g = G.ageGroup(n); if (g === UNDER) { kid = true; delete S.age; try { localStorage.setItem(KID, UNDER); } catch (e) { } } else S.age = { g, on: G.today() }; G.saveNow(); };
+  G.resetSave = () => { const f = fresh(); if (S.age) f.age = S.age; for (const k in S) delete S[k]; Object.assign(S, f); G.save(); };
   addEventListener('pagehide', () => G.saveNow());
 
   // ---- levels ----

@@ -87,6 +87,17 @@ This plays computer-only games through the real rules engine in every world and 
 | `art/` | Title picture, the picture shown when the link is shared, and one picture per world in `art/worlds/` |
 | `lib/`, `fonts/` | three.js, Firebase and fonts, stored here so nothing loads from other sites |
 
+## Age question and deleting an account
+
+The title screen asks everyone's age once, before anything connects. The age itself is never kept.
+
+- **13 and over:** the age group (13-15, 16-17 or 18+) and the date they answered are part of their save, as `S.age`.
+- **Under 13:** only the words "under 13" are kept, in their own browser storage key on that device. `net.start` in `js/net.js` refuses to connect, so there are no accounts, online play, high scores, error notes or training results. Names come from a list. Existing progress stays on the device, and an account they already had is left as it was. The answer can't be changed inside the game.
+
+Any new feature that talks to a server must go through `net.start`, and be hidden when `G.kid()` is true.
+
+Deleting an account (Settings) asks for the password or a new Google sign-in first. Then `net.erase` removes the save, high scores, activity, online note, training results, error notes, challenges and match rooms, and last the account. If the game stores anything new online, add it to `traces` in `js/net.js`.
+
 ## Firebase
 
 The game uses the Firebase project `valerie-pickleball-world-games` for leaderboards, optional accounts with cloud saves (offered on the title screen and from the user icon on the main menu; guest progress stays on the device, signed-in progress stays with the account, and a new account takes the guest's progress with it), and connecting online matches. Everything else works offline.

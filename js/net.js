@@ -6,26 +6,28 @@
   const S = G.S, net = G.net = { ready: false, user: null }; let boot = null, db, auth;
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('offline')); document.head.append(s); });
   const slow = (p, ms = 15000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
-  net.start = () => boot = boot || (async () => {
+  // Nothing connects until the age question is answered, and never for players under 13.
+  net.start = () => G.kid() || !G.ageKnown() ? Promise.reject(Object.assign(new Error('age'), { code: G.kid() ? 'age/under' : 'age/ask' })) : boot = boot || (async () => {
     for (const f of ['app', 'auth', 'firestore']) await script('lib/firebase-' + f + '-compat.js');
     if (!firebase.apps.length) firebase.initializeApp(CFG); auth = firebase.auth(); db = net.db = firebase.firestore();
     await slow(new Promise(r => { const off = auth.onAuthStateChanged(u => { net.user = u; off(); r(); }); }));
     if (!net.user) net.user = (await slow(auth.signInAnonymously())).user; net.ready = true; S.online = true;
-    if (net.user.isAnonymous && owner()) { own(''); switchTo(G.guestSlot()); G.guestSlot(null); } // the sign-in ran out: back to the guest's save
+    if (net.user.isAnonymous && owner()) { own(''); switchTo(G.guestSlot(), true); G.guestSlot(null); } // the sign-in ran out: back to the guest's save
     return net;
   })().catch(e => { boot = null; throw e; });
-  net.why = e => ({ 'auth/email-already-in-use': 'That email already has an account. Choose Sign in instead' + (net.GOOGLE ? ', or Continue with Google if you used it before.' : '.'), 'auth/invalid-email': 'That email address does not look right.', 'auth/weak-password': 'Use at least 6 characters for the password.', 'auth/wrong-password': 'Email or password is not right.', 'auth/user-not-found': 'Email or password is not right.', 'auth/invalid-credential': 'Email or password is not right.', 'auth/invalid-login-credentials': 'Email or password is not right.', 'auth/too-many-requests': 'Too many tries. Wait a few minutes.', 'auth/requires-recent-login': 'Sign in again first, then delete.', 'google/cancelled': 'Google sign-in was cancelled.', 'google/lost': 'That sign-in took too long or came back to a different window. Try again.', 'google/failed': 'Google could not sign you in. Try again.', 'auth/user-disabled': 'This account is switched off.', 'permission-denied': 'The game server refused that. Try again later.' })[e?.code] || 'Could not reach the game server. Check your connection and try again.';
+  net.why = e => ({ 'auth/email-already-in-use': 'That email already has an account. Choose Sign in instead' + (net.GOOGLE ? ', or Continue with Google if you used it before.' : '.'), 'auth/invalid-email': 'That email address does not look right.', 'auth/weak-password': 'Use at least 6 characters for the password.', 'auth/wrong-password': 'Email or password is not right.', 'auth/user-not-found': 'Email or password is not right.', 'auth/invalid-credential': 'Email or password is not right.', 'auth/invalid-login-credentials': 'Email or password is not right.', 'auth/too-many-requests': 'Too many tries. Wait a few minutes.', 'auth/requires-recent-login': 'Sign in again first, then delete.', 'auth/user-mismatch': 'That is a different Google account. Choose the one this account uses.', 'age/ask': 'Answer the age question first.', 'age/under': 'Online play is for players 13 and over.', 'google/cancelled': 'Google sign-in was cancelled.', 'google/lost': 'That sign-in took too long or came back to a different window. Try again.', 'google/failed': 'Google could not sign you in. Try again.', 'auth/user-disabled': 'This account is switched off.', 'permission-denied': 'The game server refused that. Try again later.' })[e?.code] || 'Could not reach the game server. Check your connection and try again.';
 
   // ---------- accounts and cloud saves ----------
   net.account = () => net.user && !net.user.isAnonymous ? net.user.email : '';
   // Which account the save on this device belongs to. Known before Firebase has loaded.
   const OWN = 'valerie-pickleball-account', owner = () => { try { return localStorage.getItem(OWN) || ''; } catch (e) { return ''; } }, own = id => { try { id ? localStorage.setItem(OWN, id) : localStorage.removeItem(OWN); } catch (e) { } };
-  net.signedIn = () => net.ready ? !!net.account() : !!owner();
+  net.signedIn = () => !G.kid() && (net.ready ? !!net.account() : !!owner());
   const pack = () => ({ data: JSON.stringify(S), at: S.at || Date.now() }), slot = () => db.doc('saves/' + net.user.uid);
   const newer = (a, b) => (a.xp || 0) !== (b.xp || 0) ? (a.xp || 0) > (b.xp || 0) : (a.at || 0) > (b.at || 0);
   // Guest progress belongs to the device, signed-in progress to the account. While someone is signed in the guest's
   // save waits in its own slot. A new account takes the guest's progress with it, and the next guest starts fresh.
-  const switchTo = o => { G.adopt(o || {}); S.online = true; net.forgetSent(); G.saveNow(); };
+  // keep: the same person carries on, so an answer to the age question that the new save lacks comes along.
+  const switchTo = (o, keep) => { const age = S.age; G.adopt(o || {}); if (keep && !G.ageKnown()) S.age = age; S.online = true; net.forgetSent(); G.saveNow(); };
   net.signUp = async (email, pw) => { await net.start(); const c = firebase.auth.EmailAuthProvider.credential(email, pw); net.user = (await (net.user?.isAnonymous ? net.user.linkWithCredential(c) : auth.createUserWithEmailAndPassword(email, pw))).user; own(net.user.uid); G.guestSlot(null); await slow(slot().set(pack())).catch(() => G.cloudSave()); };
   net.signIn = async (email, pw) => {
     await net.start(); net.hold = true;
@@ -42,8 +44,9 @@
   // The game's address must be on that client's list of redirect addresses. Sign in with Apple can sit beside it later.
   net.GOOGLE = '949841705582-gv9o9lc47jn400p77ivh6ss616s047sh.apps.googleusercontent.com';
   const HOP = 'valerie-pickleball-google', hex = a => [...a].map(b => b.toString(16).padStart(2, '0')).join(''), rnd = () => hex(crypto.getRandomValues(new Uint8Array(24)));
-  net.google = async () => {
-    const hop = { state: rnd(), nonce: rnd(), at: Date.now(), q: location.search }, hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(hop.nonce));
+  // erase: the trip is to prove who it is before the account is deleted.
+  net.google = async erase => {
+    const hop = { erase: !!erase, state: rnd(), nonce: rnd(), at: Date.now(), q: location.search }, hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(hop.nonce));
     localStorage.setItem(HOP, JSON.stringify(hop)); G.saveNow();
     location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: net.GOOGLE, redirect_uri: location.origin + '/', response_type: 'id_token', scope: 'openid email', state: hop.state, nonce: hex(new Uint8Array(hash)), prompt: 'select_account' }));
   };
@@ -52,14 +55,15 @@
     const h = new URLSearchParams(location.hash.slice(1)); if (!h.has('state') || !(h.has('id_token') || h.has('error'))) return null;
     let hop = null; try { hop = JSON.parse(localStorage.getItem(HOP)); localStorage.removeItem(HOP); } catch (e) { }
     history.replaceState(null, '', location.pathname + (hop?.q || ''));
-    if (!hop || hop.state !== h.get('state') || Date.now() - hop.at > 9e5) return { code: 'google/lost' };
-    return h.has('error') ? { code: h.get('error') === 'access_denied' ? 'google/cancelled' : 'google/failed' } : { token: h.get('id_token'), nonce: hop.nonce };
+    if (!hop || hop.state !== h.get('state') || Date.now() - hop.at > 9e5) return { code: 'google/lost', erase: hop?.erase };
+    return h.has('error') ? { erase: hop.erase, code: h.get('error') === 'access_denied' ? 'google/cancelled' : 'google/failed' } : { erase: hop.erase, token: h.get('id_token'), nonce: hop.nonce };
   })();
+  const proof = b => new firebase.auth.OAuthProvider('google.com').credential({ idToken: b.token, rawNonce: b.nonce });
   // Returns true for a new account, which keeps the guest's progress, and false for one that already existed.
   net.finish = async () => {
     const b = net.back; net.back = null; if (b.code) throw b; await net.start(); net.hold = true;
     try {
-      let c = new firebase.auth.OAuthProvider('google.com').credential({ idToken: b.token, rawNonce: b.nonce });
+      let c = proof(b);
       if (net.user.isAnonymous) {
         try { net.user = (await net.user.linkWithCredential(c)).user; own(net.user.uid); G.guestSlot(null); net.hold = false; await slow(slot().set(pack())).catch(() => G.cloudSave()); return true; }
         catch (e) { if (!['auth/credential-already-in-use', 'auth/email-already-in-use'].includes(e.code)) throw e; c = e.credential || c; }
@@ -71,13 +75,35 @@
   // Loads the account's save. Returns true if what is on screen changed.
   net.pull = async () => {
     const mine = owner() === net.user.uid; net.hold = true; const d = await slow(slot().get({ source: 'server' })).catch(e => { net.hold = !mine; throw e; }); let o = null; if (d.exists) try { o = JSON.parse(d.data().data); } catch (e) { }
-    const swap = !mine || (o && newer(o, S)); if (!mine && !owner()) G.guestSlot(S); if (swap) switchTo(o); own(net.user.uid); net.hold = false; if (!o || !swap) await slow(slot().set(pack())).catch(() => G.cloudSave()); return !!swap;
+    const swap = !mine || (o && newer(o, S)); if (!mine && !owner()) G.guestSlot(S); if (swap) switchTo(o, true); own(net.user.uid); net.hold = false; if (!o || !swap) await slow(slot().set(pack())).catch(() => G.cloudSave()); return !!swap;
   };
-  const guest = async () => { try { await auth.signOut(); net.user = (await slow(auth.signInAnonymously())).user; } catch (e) { net.user = null; net.ready = false; boot = null; } net.hold = false; };
+  const down = async () => { net.user = null; net.ready = false; boot = null; try { await firebase.app().delete(); } catch (e) { } };
+  const guest = async () => { try { await auth.signOut(); if (!G.ageKnown()) { await down(); net.hold = false; return; } net.user = (await slow(auth.signInAnonymously())).user; } catch (e) { net.user = null; net.ready = false; boot = null; } net.hold = false; };
   net.MAIL = 'noreply@' + CFG.authDomain; // who the reset email comes from
   net.reset = async email => { await net.start(); await auth.sendPasswordResetEmail(email); };
   net.signOut = async () => { await net.start(); await net.away?.(); if (net.account()) await slow(slot().set(pack())); clearTimeout(ct); ct = 0; net.hold = true; own(''); switchTo(G.guestSlot()); G.guestSlot(null); await guest(); };
-  net.erase = async () => { await net.start(); await net.away?.(); const u = net.user, had = !!net.account(); clearTimeout(ct); clearTimeout(bt); S.train.on = false; await db.doc('saves/' + u.uid).delete(); await db.doc('testers/' + u.uid).delete(); await net.unpost(); await u.delete(); own(''); if (had) { switchTo(G.guestSlot()); G.guestSlot(null); } net.user = null; net.ready = false; S.online = false; boot = null; try { await firebase.app().delete(); } catch (e) { } S.set.share = S.set.online = false; G.saveNow(); };
+  // ---------- deleting everything saved online ----------
+  // The server only deletes an account soon after its owner signed in, so they prove it is them first: with their password,
+  // or with another trip to Google. That comes before anything is removed, so a wrong password leaves the account whole.
+  net.ways = () => (net.user?.providerData || []).map(p => p.providerId);
+  net.eraseWith = async pw => { await net.start(); await net.user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(net.user.email, pw)); await net.erase(); };
+  net.finishErase = async () => { const b = net.back; net.back = null; if (b.code) throw b; await net.start(); if (!net.account()) throw { code: 'google/lost' }; await net.user.reauthenticateWithCredential(proof(b)); await net.erase(); };
+  // Every note this player can have on the server. Score rows are worked out from the day the account was made,
+  // because a save from another device may not know about all of them.
+  const traces = async u => {
+    const id = u.uid, day = t => Math.floor((t - 216e5) / 864e5), ids = new Set([S.per.d?.id, S.per.w?.id, ...S.per.old].filter(Boolean)), first = day(Date.parse(u.metadata.creationTime) || Date.now()) - 1;
+    for (let d = first; d <= day(Date.now()) + 1; d++) ids.add('d' + d).add('w' + Math.floor((d - 4) / 7));
+    const found = await Promise.all([['rooms', 'host'], ['rooms', 'guest'], ['invites', 'from'], ['invites', 'to']].map(([c, f]) => slow(db.collection(c).where(f, '==', id).get({ source: 'server' }))));
+    return [...new Set([...['saves', 'testers', 'boards', 'activity', 'online'].map(c => c + '/' + id), ...Array.from({ length: 20 }, (_, n) => 'errors/' + id + '_' + n), ...[...ids].map(p => 'periods/' + p + '/rows/' + id), ...found.flatMap(q => q.docs.map(d => d.ref.path))])];
+  };
+  net.erase = async () => {
+    await net.start(); await net.away?.(); const u = net.user, had = !!net.account(); clearTimeout(ct); clearTimeout(bt); ct = bt = 0; net.hold = true; // hold: nothing new is sent meanwhile
+    try {
+      const all = await traces(u); for (let i = 0; i < all.length; i += 400) { const b = db.batch(); for (const p of all.slice(i, i + 400)) b.delete(db.doc(p)); await slow(b.commit()); }
+      await u.delete().catch(e => { if (had || e.code !== 'auth/requires-recent-login') throw e; return auth.signOut(); }); // an old guest id holds nothing by now
+    } catch (e) { net.hold = false; throw e; }
+    own(''); if (had) { switchTo(G.guestSlot()); G.guestSlot(null); } S.train.on = S.online = S.set.share = S.set.online = false; net.forgetSent(); await down(); net.hold = false; G.saveNow();
+  };
   let ct = 0, bt = 0;
   G.cloudFlush = async () => { clearTimeout(ct); ct = 0; if (net.ready && !net.hold && net.account()) await db.doc('saves/' + net.user.uid).set(pack()).catch(() => { }); };
   G.cloudSave = () => { if (!net.ready) return; if (net.account() && !ct) ct = setTimeout(G.cloudFlush, 12000); if (!bt) bt = setTimeout(() => { bt = 0; net.post().catch(() => { }); }, 3000); };

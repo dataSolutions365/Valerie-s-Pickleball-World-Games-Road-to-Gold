@@ -5,7 +5,7 @@
   let run = null;
   R.clear = () => { run = null; };
   // Called when a match ends, before its result is counted.
-  R.arm = () => { run = S.set.share && S.named && !G.free() ? { before: G.week.me() } : null; };
+  R.arm = () => { run = !G.kid() && S.set.share && S.named && !G.free() ? { before: G.week.me() } : null; };
   R.beat = s => { if (run) run.stake = s; };
   R.lost = uids => { if (run) run.lost = uids; };
   // Starts reading the places as the result screen opens. The road waits at most this long after a button is pressed.

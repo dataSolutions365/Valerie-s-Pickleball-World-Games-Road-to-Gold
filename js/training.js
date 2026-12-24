@@ -5,7 +5,7 @@
   // Words between stars are buttons or labels, shown in bold. hand: the player ticks it. opt: not needed to finish.
   const GROUPS = [['start', 'Get started'], ['world', 'Around the worlds'], ['yours', 'Make it yours'], ['online', 'Play online'], ['eye', 'Look and listen']];
   const TASKS = [
-    { id: 'player', g: 'start', t: 'Make your player', want: 'Your name is in the title and your player looks how you made them.', steps: ['Open the game and tap *Create account* or *Play as guest*.', 'Type a player name. Use one the person running the test will know.', 'Pick a gender, body, hair and clothes, then tap *Done*.'] },
+    { id: 'player', g: 'start', t: 'Make your player', want: 'Your name is in the title and your player looks how you made them.', steps: ['Open the game, tap *Play* and scroll to your age.', 'Tap *Create account* or *Play as guest*. Players under 13 go straight on.', 'Type or pick a player name. Use one the person running the test will know.', 'Pick a gender, body, hair and clothes, then tap *Done*.'] },
     { id: 'match', g: 'start', t: 'Play your first match', want: 'The score goes up after each rally, and a result screen shows at the end.', steps: ['On the main menu, tap *Career*, then *Sunny Shores*, then *Opening match*.', 'To serve, hold *Swing* (Space on a keyboard) and let go while the marker is in the green.', 'Play until someone wins. It counts even if you lose.'] },
     { id: 'shots', g: 'start', t: 'Hit a dink and a lob', want: 'A dink drops softly over the net. A lob goes high.', steps: ['Start any match.', 'As the ball reaches you, tap *Dink* (K on a keyboard).', 'On another ball, tap *Lob* (L on a keyboard).', 'Finish the match so it counts.'] },
     { id: 'aim', g: 'start', t: 'Hit to the left and to the right', want: 'The ball goes to the side you hold, where the bright ring shows.', steps: ['Start any match.', 'As the ball comes to you, hold the stick or an arrow key to the left, then tap *Swing*.', 'On another ball, hold right as you swing.', 'Finish the match so it counts.'] },
@@ -22,7 +22,7 @@
     { id: 'dance', g: 'yours', t: 'Pick a victory dance', want: 'Your player does the dance in the Locker, and again when you win a match.', steps: ['On the main menu, tap *Locker*, then *Dances*.', 'Tap a dance to watch it. Four are free, and the rest cost coins.', 'Tap *Use* or the price to make it yours.'] },
     { id: 'skill', g: 'yours', t: 'Spend a skill point', want: 'The bar for that skill grows.', steps: ['Play until you reach level 2. One or two matches is enough.', 'On the main menu, tap the *Level* button at the top.', 'Tap *+1* next to a skill.'] },
     { id: 'scores', g: 'yours', t: 'Check the high scores', want: 'Your name is on the list for today.', steps: ['On the main menu, tap *High scores*.', 'Tap *Today* and look for your name.'] },
-    { id: 'account', g: 'yours', opt: 1, t: 'Create an account or sign in', want: 'Your name shows next to the user icon, and your progress is still there.', steps: ['On the main menu, tap *Sign in* at the top.', 'Tap *Create account* and type an email and a password. Under 13? Ask a parent to use theirs.'] },
+    { id: 'account', g: 'yours', opt: 1, t: 'Create an account or sign in', want: 'Your name shows next to the user icon, and your progress is still there.', steps: ['On the main menu, tap *Sign in* at the top.', 'Tap *Create account* and type an email and a password. Accounts are for players 13 and over.'] },
     { id: 'online', g: 'online', t: 'Find a friend online', want: 'Your friend’s name is in the list.', steps: ['Ask a friend to open the game on their own phone or computer and stay on the main menu.', 'On your main menu, tap *Who’s online*.', 'Look for their player name. It can take a few seconds.'] },
     { id: 'challenge', g: 'online', t: 'Challenge a friend to a match', want: 'You both see the same match, and it stays smooth.', steps: ['Tap *Who’s online*, then your friend’s name.', 'Choose *Pickleball match* and a world, then tap *Send challenge*.', 'Your friend taps *Accept* within 45 seconds.', 'Play the match to the end.'] },
     { id: 'race', g: 'online', t: 'Race or aim against a friend', want: 'You both see who won.', steps: ['Tap *Who’s online*, then your friend’s name.', 'Choose *Obstacle course* or *Target practice*, then tap *Send challenge*.', 'Your friend taps *Accept*. Both of you finish the game.'] },
@@ -37,9 +37,11 @@
   const TR = { GROUPS, TASKS, PROBLEMS, bold }; if (typeof window !== 'undefined') window.TRAINING = TR; if (typeof G === 'undefined' || !G.S) return;
 
   // ---------- the player's own checklist ----------
-  const S = G.S, net = G.net, need = TASKS.filter(t => !t.opt), T = G.train = TR, device = () => G.input?.touch ? 'phone' : 'computer';
-  T.task = id => TASKS.find(t => t.id === id); T.count = () => need.filter(t => S.train.done[t.id]).length; T.total = need.length; T.reward = 300;
-  T.settled = t => !!(S.train.done[t.id] || S.train.bad[t.id]); T.ready = () => need.every(T.settled); T.next = () => TASKS.find(t => !t.opt && !T.settled(t));
+  const S = G.S, net = G.net, T = G.train = TR, device = () => G.input?.touch ? 'phone' : 'computer';
+  // Players under 13 have no account, high scores or online play, so those tasks are left out for them.
+  T.list = () => G.kid() ? TASKS.filter(t => t.g !== 'online' && !['account', 'scores'].includes(t.id)) : TASKS; const need = () => T.list().filter(t => !t.opt); Object.defineProperty(T, 'total', { get: () => need().length });
+  T.task = id => TASKS.find(t => t.id === id); T.count = () => need().filter(t => S.train.done[t.id]).length; T.reward = 300;
+  T.settled = t => !!(S.train.done[t.id] || S.train.bad[t.id]); T.ready = () => need().every(T.settled); T.next = () => T.list().find(t => !t.opt && !T.settled(t));
   T.begin = () => { S.train.on = true; S.train.at = S.train.at || Date.now(); S.train.base = { dinks: S.stats.dinks || 0, lobs: S.stats.lobs || 0, powers: S.stats.powers || 0, slams: S.stats.slams || 0, dives: S.stats.dives || 0, tricks: S.stats.tricks || 0, left: S.stats.left || 0, right: S.stats.right || 0 }; if (S.named) T.hit('player', true); if (net.account()) T.hit('account', true); G.save(); T.send(); };
   T.hit = (id, quiet) => {
     if (!S.train.on || S.train.done[id]) return; S.train.done[id] = Date.now(); if (S.train.bad[id]) delete S.train.bad[id]; G.save(); T.send(); if (quiet) return;
@@ -52,7 +54,7 @@
   T.sign = () => { const first = !S.train.sign; S.train.sign = Date.now(); if (first) G.addCoins(T.reward); G.save(); return T.send(true); };
   let timer = 0, sent = '';
   T.send = async now => {
-    clearTimeout(timer); if (!S.train.on || !S.named) return; if (!now) { timer = setTimeout(() => T.send(true).catch(() => { }), 2500); return; }
+    clearTimeout(timer); if (G.kid() || !S.train.on || !S.named) return; if (!now) { timer = setTimeout(() => T.send(true).catch(() => { }), 2500); return; }
     await net.start(); if (net.hold) return T.send(); const R = S.train, only = (o, ok) => Object.fromEntries(Object.entries(o).filter(([k, v]) => T.task(k) && ok(v))), row = { name: G.cleanName(S.name), device: device(), start: R.at || 0, sign: R.sign || 0, done: only(R.done, v => typeof v === 'number'), bad: only(R.bad, v => PROBLEMS.some(p => p[0] === v)) };
     const k = net.user.uid + JSON.stringify(row); if (k === sent) return; await net.db.doc('testers/' + net.user.uid).set({ ...row, at: firebase.firestore.FieldValue.serverTimestamp() }); sent = k;
   };

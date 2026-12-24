@@ -276,3 +276,8 @@ G.dailyFor = date => {
 G.EMBLEMS = ['star', 'bolt', 'flame', 'wave', 'leaf', 'crown', 'heart', 'moon'];
 G.PARTNERS = [['Mateo Cruz', 'arena', 'beach', .45, 'All-rounder'], ['Yuki Tanabe', 'snow', 'beach', .4, 'Dink expert'], ['Coral Okafor', 'beach', 'beach', .5, 'Serves big'], ['Luna Adeyemi', 'jungle', 'jungle', .58, 'Quick feet'], ['Tuuli Virtanen', 'snow', 'snow', .64, 'Never slips'], ['Zahra Wells', 'desert', 'desert', .7, 'Power hitter'], ['Cinder Vale', 'volcano', 'volcano', .76, 'Loves a smash'], ['Echo Tran', 'city', 'city', .82, 'Reads the game'], ['Cosmo Rossi', 'space', 'space', .88, 'Lob artist'], ['Aurelia Gold', 'arena', 'arena', .96, 'World champion']]
   .map(([n, w, after, skill, d]) => ({ n, w, after, skill, d })); // after: beat this world to recruit; first three are free
+
+// ---------- age groups ----------
+// What the age question turns into. The age itself is never kept. See G.setAge in save.js.
+G.AGES = ['13-15', '16-17', '18+'];
+G.ageGroup = n => n < 13 ? 'under 13' : n < 16 ? '13-15' : n < 18 ? '16-17' : '18+';
