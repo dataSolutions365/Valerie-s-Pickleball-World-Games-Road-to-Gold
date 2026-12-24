@@ -19,7 +19,7 @@
     const all = net.row(); if (some(all)) put('boards/' + uid, all);
     for (const w of ['d', 'w']) { const { id: pid, ...row } = G.period(w); if (some(row)) put('periods/' + pid + '/rows/' + uid, row); }
     if (S.act) { const { t, ...a } = S.act, k = JSON.stringify([S.name, S.act]); if (sent.act !== k && Date.now() - t < 864e5) { next.act = k; const { name, at } = who(); b.set(db.doc('activity/' + uid), { name, at, ...a }); n++; } }
-    const old = S.per.old.slice(); for (const p of old) { b.delete(db.doc('periods/' + p + '/rows/' + uid)); n++; }
+    const old = S.per.old.filter(p => p[0] !== 'w' || +p.slice(1) < +G.periodId('w').slice(1) - 6); for (const p of old) { b.delete(db.doc('periods/' + p + '/rows/' + uid)); n++; }
     if (!n) return; await b.commit(); Object.assign(sent, next); if (old.length) { S.per.old = S.per.old.filter(p => !old.includes(p)); G.save(); }
   };
   // Takes this player off every list.

@@ -4,7 +4,7 @@
   const KEY = 'valerie-pickleball-v1';
   const fresh = () => ({
     v: 1, at: 0, name: 'Player', named: false, styled: false, look: G.defaultLook(), past: {}, coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
-    career: {}, adv: {}, cups: {}, bestCourse: {}, times: {}, per: { old: [] }, act: null, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' }, train: { on: false, at: 0, sign: 0, base: {}, done: {}, bad: {} }, real: '',
+    career: {}, adv: {}, cups: {}, bestCourse: {}, times: {}, per: { old: [] }, act: null, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' }, week: { wait: [], medals: [0, 0, 0], pads: 0, free: 0, goal: { id: '', done: [] }, news: null }, train: { on: false, at: 0, sign: 0, base: {}, done: {}, bad: {} }, real: '',
     serve: 'classic', team: { name: 'Golden Dinks', col: '#ffc531', emblem: 'star', partner: 'Mateo Cruz' }, courts: [], bestTarget: 0, bestDink: 0,
     set: { sound: 70, music: 40, assist: true, scoring: 'rally', rules: 'quick', diff: 'normal', quality: 'auto', side: 'right', shake: true, share: true, online: true },
   });
@@ -31,8 +31,11 @@
   // ---- stats drive achievements and daily challenges ----
   // Tallies for today and this week. Days turn over at midnight US Central (UTC-6) for everyone, weeks on Monday.
   G.periodId = w => { const d = Math.floor((Date.now() - 216e5) / 864e5); return w === 'd' ? 'd' + d : 'w' + Math.floor((d - 4) / 7); };
-  G.period = w => { const id = G.periodId(w), p = S.per[w]; if (p?.id === id) return p; if (p) S.per.old = [...S.per.old, p.id].slice(-10); return S.per[w] = { id, wins: 0, played: 0, stars: 0, rally: 0, aces: 0, target: 0, golds: 0, times: {} }; };
-  G.tally = (k, n, max) => { for (const w of ['d', 'w']) { const p = G.period(w); p[k] = max ? Math.max(p[k], n) : p[k] + n; } };
+  G.period = w => { const id = G.periodId(w), p = S.per[w]; if (p?.id === id) return p;
+    // Finished weeks stay on the server for a while, so that everyone who comes back later can still see who won.
+    if (p) { const old = [...S.per.old, p.id], wk = q => q[0] === 'w'; S.per.old = [...old.filter(wk).slice(-8), ...old.filter(q => !wk(q)).slice(-10)]; if (w === 'w' && p.wins) S.week.wait = [...S.week.wait, { id: p.id, wins: p.wins }].slice(-6); }
+    return S.per[w] = { id, wins: 0, played: 0, stars: 0, rally: 0, aces: 0, target: 0, golds: 0, times: {} }; };
+  G.tally = (k, n, max) => { for (const w of ['d', 'w']) { const p = G.period(w); p[k] = max ? Math.max(p[k], n) : p[k] + n; } G.week?.check(); };
   G.courseTime = (wid, t) => { const best = o => { if (!o[wid] || t < o[wid]) { o[wid] = t; return true; } }; best(G.period('d').times); best(G.period('w').times); return !!best(S.times); };
   G.did = (what, w = '', n = 0) => { S.act = { what, w, n, t: Date.now() }; };
   const TALLY = { stars: 'stars', wins: 'wins', played: 'played', aces: 'aces', longRally: 'rally', courseGolds: 'golds' };
@@ -80,8 +83,8 @@
   function announce(before) { G.WORLDS.forEach((w, i) => { if (!before[i] && G.worldOpen(w.id)) { G.toast?.((w.secret ? 'Secret world: ' : 'New world: ') + w.name, 'Now open in Career and Adventure', 'globe'); G.sfx?.('unlock'); } }); G.save(); }
 
   // ---- items ----
-  G.ruleMet = get => get[0] === 'world' ? G.beaten(get[1]) : get[0] === 'cup' ? !!S.cups[get[1]]?.gold : get[0] === 'stars' ? G.totalStars() >= get[1] : get[0] === 'level' ? G.levelInfo().level >= get[1] : get[0] === 'rank' ? G.rank() >= get[1] : get[0] === 'stat' ? (S.stats[get[1]] || 0) >= get[2] : false;
-  G.ruleText = get => get[0] === 'world' ? 'Beat the champion of ' + G.world(get[1]).name : get[0] === 'cup' ? 'Win the ' + G.CUPS.find(c => c.id === get[1]).n : get[0] === 'level' ? 'Reach level ' + get[1] : get[0] === 'rank' ? 'Reach the rank of ' + G.RANKS[get[1]].n : get[0] === 'stat' ? 'Serve ' + get[2] + ' ' + get[1] + ' (' + Math.min(get[2], S.stats[get[1]] || 0) + ' so far)' : 'Earn ' + get[1] + ' career stars';
+  G.ruleMet = get => get[0] === 'world' ? G.beaten(get[1]) : get[0] === 'cup' ? !!S.cups[get[1]]?.gold : get[0] === 'stars' ? G.totalStars() >= get[1] : get[0] === 'level' ? G.levelInfo().level >= get[1] : get[0] === 'rank' ? G.rank() >= get[1] : get[0] === 'stat' ? (S.stats[get[1]] || 0) >= get[2] : get[0] === 'week' ? S.week.pads >= get[1] : false;
+  G.ruleText = get => get[0] === 'week' ? 'Come 2nd in a weekly competition' + (get[1] > 1 ? ', ' + get[1] + ' times' : '') : get[0] === 'world' ? 'Beat the champion of ' + G.world(get[1]).name : get[0] === 'cup' ? 'Win the ' + G.CUPS.find(c => c.id === get[1]).n : get[0] === 'level' ? 'Reach level ' + get[1] : get[0] === 'rank' ? 'Reach the rank of ' + G.RANKS[get[1]].n : get[0] === 'stat' ? 'Serve ' + get[2] + ' ' + get[1] + ' (' + Math.min(get[2], S.stats[get[1]] || 0) + ' so far)' : 'Earn ' + get[1] + ' career stars';
   G.owns = (slot, it) => G.free?.() ? true : it.get ? G.ruleMet(it.get) : !it.cost || !!S.owned[slot + ':' + it.id];
   // Anyone who paid for clothes of the other gender also owns the matching ones, and wears those instead.
   G.matchUp = () => { for (const k in G.MATCH) for (const g in G.MATCH[k]) for (const [a, b] of Object.entries(G.MATCH[k][g])) if (S.owned[k + ':' + a]) S.owned[k + ':' + b] = 1; G.suitUp(S.look); };

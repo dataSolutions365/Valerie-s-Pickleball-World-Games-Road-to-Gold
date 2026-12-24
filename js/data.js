@@ -139,6 +139,9 @@ G.PADDLES = [
   { id: 'comet', n: 'Comet Tail', get: ['cup', 'silver'], c: ['#6a4bd6', '#ffc531'], s: [4, 4, 3, 4] },
   { id: 'gold', n: 'Road to Gold', get: ['cup', 'games'], c: ['#ffc531', '#fff2b8'], s: [5, 5, 4, 4] },
   { id: 'lolly', n: 'Lollipop', get: ['world', 'candy'], c: ['#ff5f9e', '#7fe0c8'], s: [4, 5, 5, 3] },
+  { id: 'silver1', n: 'Silver Streak', get: ['week', 1], c: ['#cfd9e8', '#1457d9'], s: [4, 4, 3, 3] },
+  { id: 'silver2', n: 'Silver Moon', get: ['week', 2], c: ['#dfe6f2', '#6a4bd6'], s: [3, 5, 4, 3] },
+  { id: 'silver3', n: 'Silver Storm', get: ['week', 3], c: ['#aebccf', '#10264a'], s: [5, 3, 4, 3] },
 ];
 G.paddle = id => G.PADDLES.find(p => p.id === id) || G.PADDLES[0];
 G.STATS = ['Power', 'Control', 'Spin', 'Reach'];

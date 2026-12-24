@@ -31,6 +31,7 @@
     ...G.WORLDS.map(w => ({ id: 'w-' + w.id, n: w.name, d: 'Beat the champion of ' + w.name, secret: w.secret, w: w.id, bg: w.court, p: PIC[w.id], got: () => G.beaten(w.id) })),
     ...G.CUPS.map(c => ({ id: 'c-' + c.id, n: c.n, d: 'Win the ' + c.n, bg: '#1457d9', ink: c.c, p: [G.GROUPS[3].d[0][0]], got: () => !!S().cups[c.id]?.gold })),
     { id: 'x-worlds', n: 'World champion', d: 'Beat the champion of every world', bg: '#8f1d2c', ink: '#ffc531', p: PIC.golden, got: all }, { id: 'x-runs', n: 'Course champion', d: 'Win a gold medal on every obstacle course', bg: '#1f7a45', ink: '#ffc531', p: PIC.arena, got: runs },
+    ...[['week-1', 'Gold week', '1st', '#c98a00'], ['week-2', 'Silver week', '2nd', '#6d7f9b'], ['week-3', 'Bronze week', '3rd', '#a65a24']].map(([id, n, d, bg], i) => ({ id, n, d: 'Come ' + d + ' in a weekly competition', bg, p: [G.GROUPS[3].d[0][0]], got: () => S().week.medals[i] > 0 })),
   ];
   function S() { return G.S; }
   G.winIcon = (b, on) => `<svg viewBox="0 0 48 48" class="win" aria-hidden="true"><path d="M24 1l6 4 7-.500 2.600 6.600L46 15l-1.500 7L47 28.500l-5.500 4.500-1.500 7-7.200.500L27 46l-6.500-3-7 .500-2.600-6.600L4 33l2-7-3-6.500L8.500 15l1.500-7 7.200-.500z" style="fill:${on ? '#ffc531' : '#b9c6da'}"/><circle cx="24.500" cy="24" r="16.500" style="fill:${on ? b.bg : '#8696ae'}"/><g transform="translate(13.500 12.500) scale(.95)" style="fill:${on ? b.ink || '#fff' : '#d5deeb'}">${b.p.map(p => `<path d="${p}"/>`).join('')}</g></svg>`;

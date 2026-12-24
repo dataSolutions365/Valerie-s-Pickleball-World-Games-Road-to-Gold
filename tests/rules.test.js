@@ -70,7 +70,7 @@ test('trophy groups count past wins, and match what the rules accept', () => {
   S.career.beach = [3, 3, 1, 1, 1]; S.career.jungle = [1, 2, 0, 0, 0]; S.cups.bronze = { gold: 9, silver: 1, bronze: 0 }; S.cups.silver = { gold: 0, silver: 4, bronze: 0 };
   assert.deepEqual(G.trophies(S), { champs: 1, courses: 1, cups: 3, all: 5 }); assert.equal(G.GROUPS[G.group(5)].n, 'Silver'); assert.equal(G.GROUPS[G.group(4)].n, 'Bronze');
   assert(G.GROUPS.at(-1).need <= G.WORLDS.length * 2 + G.CUPS.length * G.CUP_MAX); assert(fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8').includes(`got(d, 'tg', ${G.GROUPS.length - 1})`));
-  assert.equal(G.badgeRead({ tg: 3, rk: 2 }).group, '3'); assert.equal(G.badgeRead({ tg: 9 }).group, ''); assert.equal(G.badgeRead({}).group, ''); assert.equal(G.groupIcon(undefined), ''); assert.equal(new Set(G.WINS.map(w => w.id)).size, 20); assert(G.WINS.every(w => w.p.every(p => typeof p === 'string' && !p.includes('NaN')) && w.bg));
+  assert.equal(G.badgeRead({ tg: 3, rk: 2 }).group, '3'); assert.equal(G.badgeRead({ tg: 9 }).group, ''); assert.equal(G.badgeRead({}).group, ''); assert.equal(G.groupIcon(undefined), ''); assert.equal(new Set(G.WINS.map(w => w.id)).size, 23); assert(G.WINS.every(w => w.p.every(p => typeof p === 'string' && !p.includes('NaN')) && w.bg));
 });
 
 test('holding a side sends the ball there, and never pulls the player off the ball', () => {
@@ -100,4 +100,18 @@ test('doubles: a computer partner plays the balls on their own side', () => {
     }
   }
   assert(theirs > 60 && hit / theirs > .7, hit + ' of ' + theirs);
+});
+test('weekly competition: order, ties, the end of a week, and prizes', () => {
+  const real = Date.now; let now = Date.UTC(2026, 11, 28, 5, 59, 0); Date.now = () => now;
+  try {
+    const S = G.S = { week: { wait: [], medals: [0, 0, 0], pads: 0, free: 0, goal: { id: '', done: [] }, news: null }, set: {}, owned: {}, coins: 0, per: {} }, got = [];
+    Object.assign(G, { net: {}, periodId: w => { const d = Math.floor((Date.now() - 216e5) / 864e5); return w === 'd' ? 'd' + d : 'w' + Math.floor((d - 4) / 7); }, addCoins: n => got.push(n), checkTrophies() { }, save() { }, owns: () => false });
+    (0, eval)(fs.readFileSync(path.join(__dirname, '../js/week.js'), 'utf8')); const W = G.week, id = W.id();
+    assert.equal(W.end() - now, 60000); assert.equal(W.leftText(), '1 minute'); now += 60000; assert.notEqual(W.id(), id); assert(!W.final(id)); now += 36e5; assert(W.final(id)); assert.equal(W.left().d, 6);
+    const r = W.sort([{ n: 'a', wins: 3, played: 5 }, { n: 'b', wins: 0, played: 9 }, { n: 'c', wins: 3, played: 3 }, { n: 'd', wins: 8, played: 20 }, { n: 'e', wins: 3, played: 5 }, { n: 'f', wins: 1, played: 1 }]);
+    assert.deepEqual(r.map(x => x.n + x.place), ['d1', 'c2', 'a3', 'e3', 'f5']);
+    assert.equal(W.award(4), null); W.award(1); W.award(2); W.award(2); W.award(2); W.award(2); W.award(3); assert.deepEqual(got, [500, 300, 300, 300, 450, 150]); assert.deepEqual([S.week.medals, S.week.pads, S.week.free], [[1, 4, 1], 3, 1]);
+    assert(W.redeem('dance', { id: 'x', cost: 500 })); assert(!W.redeem('dance', { id: 'y', cost: 500 })); assert.equal(W.pads().length, 3); assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 112].map(W.nth).join(' '), '1st 2nd 3rd 4th 11th 12th 13th 21st 112th');
+    for (let i = 2970; i < 3000; i++) assert.equal(new Set(W.goals('w' + i).map(g => g.n)).size, 4);
+  } finally { Date.now = real; }
 });
