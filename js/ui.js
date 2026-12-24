@@ -274,14 +274,17 @@
   const design = () => { ui.show('locker', { first: true }); G.stage.cur.setLook(S.look); };
   // First-time setup: account choice, then a name, then the player's look. Skips whatever is already done.
   let synced = true; const setup = () => { if (!synced || ui.at !== 'menu' || $('.modal') || $('#title:not(.off)')) return; if (!S.named) askName(); else if (!S.styled && !S.xp) design(); else if (G.train.want) { G.train.want = false; ui.show('training'); } };
+  // Leaves for Google's page. The button works again after a moment, in case the person closes that page.
+  const GOOG = $('#goog').innerHTML, google = (b, fail) => { b.disabled = true; setTimeout(() => b.disabled = false, 4000); G.net.google().catch(() => { b.disabled = false; fail('This browser is blocking saved data, which Google sign-in needs.'); }); };
   function account(up) {
     const back = ui.at === 'settings' ? 'settings' : 'menu', done = () => { G.train.hit('account'); ui.show(back); G.stage.cur.setLook(S.look); G.toast(up ? 'Account created' : 'Signed in', up ? 'Your progress now saves online' : 'Your account progress is loaded', 'user'); setup(); };
     ui.modal({
       title: up ? 'Create account' : 'Sign in', text: up ? 'Your progress so far comes with you. Under 13? Ask a parent to use their email.' : 'Your account progress loads when you sign in. Guest progress stays on this device.',
-      html: '<div class="two">' + field('ae', 'Email', 'email', 'autocomplete="email"') + field('ap', up ? 'Password, 6 characters or more' : 'Password', 'password', `autocomplete="${up ? 'new' : 'current'}-password"`) + `</div><div class="row links2">${up ? '' : '<button id="fp">Forgot password</button>'}<button id="sw">${up ? 'I already have an account' : 'Create an account instead'}</button></div>`,
+      html: (G.net.GOOGLE ? `<button class="btn goog wide" id="gg">${GOOG}</button><p class="or">or use an email</p>` : '') + '<div class="two">' + field('ae', 'Email', 'email', 'autocomplete="email"') + field('ap', up ? 'Password, 6 characters or more' : 'Password', 'password', `autocomplete="${up ? 'new' : 'current'}-password"`) + `</div><div class="row links2">${up ? '' : '<button id="fp">Forgot password</button>'}<button id="sw">${up ? 'I already have an account' : 'Create an account instead'}</button></div>`,
       yes: up ? 'Create account' : 'Sign in', over: true, no: () => { ui.closeModal(); setup(); },
       wire: d => {
         $('#sw', d).onclick = () => account(!up); $$('input', d).forEach(i => i.onkeydown = e => { if (e.key === 'Enter') $('[data-x=yes]', d).click(); });
+        const g = $('#gg', d); if (g) g.onclick = () => google(g, ui.modalError);
         const f = $('#fp', d); if (f) f.onclick = async () => { const e = $('#ae', d).value.trim(); if (!e) return ui.modalError('Type your email first.'); f.disabled = true; f.textContent = 'Sending…'; try { await G.net.reset(e); if (f.isConnected) ui.modalError('If ' + e + ' has an account in this game, a reset link is on its way. It comes from ' + G.net.MAIL + ' and often lands in junk or spam. If nothing comes, check that this is the email you signed up with.', true); } catch (x) { if (f.isConnected) ui.modalError(G.net.why(x)); } f.disabled = false; f.textContent = 'Forgot password'; };
       },
       go: async (b, d) => {
@@ -343,8 +346,18 @@
     const go = $('#start'), known = G.net.signedIn(), enter = next => { $$('#title button').forEach(b => b.disabled = true); G.audioStart(); const t = $('#title'); t.classList.add('off'); setTimeout(() => t.remove(), 400); next?.(); };
     go.disabled = false; go.textContent = known ? 'Play' : 'Play as guest'; go.onclick = () => enter(setup); synced = !known; $('#title').classList.toggle('choose', !known); $('#mkacc').hidden = $('#signin').hidden = known;
     $('#mkacc').onclick = () => enter(() => account(true)); $('#signin').onclick = () => enter(() => account(false)); (known ? go : $('#mkacc')).focus({ preventScroll: true });
+    const gg = $('#goog'), say = t => $('#hello').textContent = t; gg.hidden = known || !G.net.GOOGLE; $('#title').classList.toggle('sso', !gg.hidden); gg.onclick = () => google(gg, say);
+    // Back from Google: finish signing in here on the title screen, then Play carries on as usual.
+    const back = G.net.back && (async () => {
+      const bs = $$('#title button'); synced = true; bs.forEach(b => b.disabled = true); say('Signing you in…');
+      try {
+        const fresh = await G.net.finish(); G.train.hit('account'); ui.show('menu'); G.stage.cur.setLook(S.look); $('#title').classList.remove('choose', 'sso'); $('#mkacc').hidden = $('#signin').hidden = gg.hidden = true; go.textContent = 'Play';
+        say(S.named ? 'Welcome, ' + S.name : 'You are signed in'); G.toast(fresh ? 'Account created' : 'Signed in', fresh ? 'Your progress now saves online' : 'Your account progress is loaded', 'user');
+      } catch (e) { say(G.net.why(e)); }
+      bs.forEach(b => b.disabled = false);
+    })();
     const sync = async () => { await G.net.start(); if (G.net.hold || (!known && !G.net.account())) return; if ((!G.net.account() || await G.net.pull()) && ui.at === 'menu' && !$('.modal')) { ui.show('menu'); G.stage.cur.setLook(S.look); } };
-    if (S.online || known) setTimeout(() => sync().catch(() => { }).then(() => { synced = true; setup(); }), 1500);
+    if (!back && (S.online || known)) setTimeout(() => sync().catch(() => { }).then(() => { synced = true; setup(); }), 1500);
     if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude/.test(location.hostname)) { const sw = navigator.serviceWorker, had = !!sw.controller; sw.addEventListener('controllerchange', () => { if (had) { G.newer = 1; newer(); } }); sw.register('sw.js', { updateViaCache: 'none' }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }); })).catch(() => { }); }
   } catch (e) { console.error(e); $('#title')?.remove(); root.innerHTML = '<div id="loading"><h1>Road to Gold</h1><p>This device could not start 3D graphics. Update your browser, or turn on hardware acceleration, then reload.</p></div>'; }
 })();

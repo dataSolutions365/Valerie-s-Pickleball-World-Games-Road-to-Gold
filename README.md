@@ -91,7 +91,7 @@ This plays computer-only games through the real rules engine in every world and 
 
 The game uses the Firebase project `valerie-pickleball-world-games` for leaderboards, optional accounts with cloud saves (offered on the title screen and from the user icon on the main menu; guest progress stays on the device, signed-in progress stays with the account, and a new account takes the guest's progress with it), and connecting online matches. Everything else works offline.
 
-- **Sign-in methods needed:** Anonymous and Email/Password.
+- **Sign-in methods needed:** Anonymous, Email/Password and Google. Google uses the web client id in `net.GOOGLE` (`js/net.js`); leaving it empty hides the Google buttons. The game's address, with its final slash, must be on that client's list of redirect addresses.
 - **Database:** Cloud Firestore, protected by `firestore.rules`. Players can only write their own save, their own leaderboard rows (`boards` for all time, `periods` for today and this week) and their own latest-activity note. After each match `js/road.js` shows the player's move on the Road to Gold; the points for beating stronger players online are at the top of `js/week.js`. The weekly competition (`js/week.js`) reads its places from the weekly rows, which stay for about six weeks after a week ends. Each player's own game works out their place and adds their prize, so nothing runs on a server. `online` holds one short note per player with the game open, refreshed every two minutes. `invites` holds challenges, which only the two players involved can read.
 - **Publish the rules after changing them:** `npx firebase-tools deploy --only firestore:rules`
 

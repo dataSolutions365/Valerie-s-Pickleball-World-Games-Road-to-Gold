@@ -14,7 +14,7 @@
     if (net.user.isAnonymous && owner()) { own(''); switchTo(G.guestSlot()); G.guestSlot(null); } // the sign-in ran out: back to the guest's save
     return net;
   })().catch(e => { boot = null; throw e; });
-  net.why = e => ({ 'auth/email-already-in-use': 'That email already has an account. Choose Sign in instead.', 'auth/invalid-email': 'That email address does not look right.', 'auth/weak-password': 'Use at least 6 characters for the password.', 'auth/wrong-password': 'Email or password is not right.', 'auth/user-not-found': 'Email or password is not right.', 'auth/invalid-credential': 'Email or password is not right.', 'auth/invalid-login-credentials': 'Email or password is not right.', 'auth/too-many-requests': 'Too many tries. Wait a few minutes.', 'auth/requires-recent-login': 'Sign in again first, then delete.', 'permission-denied': 'The game server refused that. Try again later.' })[e?.code] || 'Could not reach the game server. Check your connection and try again.';
+  net.why = e => ({ 'auth/email-already-in-use': 'That email already has an account. Choose Sign in instead' + (net.GOOGLE ? ', or Continue with Google if you used it before.' : '.'), 'auth/invalid-email': 'That email address does not look right.', 'auth/weak-password': 'Use at least 6 characters for the password.', 'auth/wrong-password': 'Email or password is not right.', 'auth/user-not-found': 'Email or password is not right.', 'auth/invalid-credential': 'Email or password is not right.', 'auth/invalid-login-credentials': 'Email or password is not right.', 'auth/too-many-requests': 'Too many tries. Wait a few minutes.', 'auth/requires-recent-login': 'Sign in again first, then delete.', 'google/cancelled': 'Google sign-in was cancelled.', 'google/lost': 'That sign-in took too long or came back to a different window. Try again.', 'google/failed': 'Google could not sign you in. Try again.', 'auth/user-disabled': 'This account is switched off.', 'permission-denied': 'The game server refused that. Try again later.' })[e?.code] || 'Could not reach the game server. Check your connection and try again.';
 
   // ---------- accounts and cloud saves ----------
   net.account = () => net.user && !net.user.isAnonymous ? net.user.email : '';
@@ -33,6 +33,39 @@
       // A guest's leaderboard row can only be removed by that guest, and is posted again when they return.
       await net.away?.(); if (net.user.isAnonymous) await net.unpost().catch(() => { });
       net.user = (await auth.signInWithEmailAndPassword(email, pw)).user; await net.pull();
+    } catch (e) { if (net.account()) await guest(); net.hold = false; G.cloudSave(); throw e; }
+  };
+  // ---------- Sign in with Google ----------
+  // The page goes to Google and comes back with a signed note saying who it is. No pop-up window is used, because
+  // those get lost when the game is opened from an iPhone's Home Screen. Only the email address is asked for.
+  // GOOGLE is the web client id from the Firebase console (Authentication, Sign-in method, Google). Empty hides the buttons.
+  // The game's address must be on that client's list of redirect addresses. Sign in with Apple can sit beside it later.
+  net.GOOGLE = '949841705582-gv9o9lc47jn400p77ivh6ss616s047sh.apps.googleusercontent.com';
+  const HOP = 'valerie-pickleball-google', hex = a => [...a].map(b => b.toString(16).padStart(2, '0')).join(''), rnd = () => hex(crypto.getRandomValues(new Uint8Array(24)));
+  net.google = async () => {
+    const hop = { state: rnd(), nonce: rnd(), at: Date.now(), q: location.search }, hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(hop.nonce));
+    localStorage.setItem(HOP, JSON.stringify(hop)); G.saveNow();
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: net.GOOGLE, redirect_uri: location.origin + '/', response_type: 'id_token', scope: 'openid email', state: hop.state, nonce: hex(new Uint8Array(hash)), prompt: 'select_account' }));
+  };
+  // What Google sent back, read once and taken out of the address straight away.
+  net.back = (() => {
+    const h = new URLSearchParams(location.hash.slice(1)); if (!h.has('state') || !(h.has('id_token') || h.has('error'))) return null;
+    let hop = null; try { hop = JSON.parse(localStorage.getItem(HOP)); localStorage.removeItem(HOP); } catch (e) { }
+    history.replaceState(null, '', location.pathname + (hop?.q || ''));
+    if (!hop || hop.state !== h.get('state') || Date.now() - hop.at > 9e5) return { code: 'google/lost' };
+    return h.has('error') ? { code: h.get('error') === 'access_denied' ? 'google/cancelled' : 'google/failed' } : { token: h.get('id_token'), nonce: hop.nonce };
+  })();
+  // Returns true for a new account, which keeps the guest's progress, and false for one that already existed.
+  net.finish = async () => {
+    const b = net.back; net.back = null; if (b.code) throw b; await net.start(); net.hold = true;
+    try {
+      let c = new firebase.auth.OAuthProvider('google.com').credential({ idToken: b.token, rawNonce: b.nonce });
+      if (net.user.isAnonymous) {
+        try { net.user = (await net.user.linkWithCredential(c)).user; own(net.user.uid); G.guestSlot(null); net.hold = false; await slow(slot().set(pack())).catch(() => G.cloudSave()); return true; }
+        catch (e) { if (!['auth/credential-already-in-use', 'auth/email-already-in-use'].includes(e.code)) throw e; c = e.credential || c; }
+        await net.unpost().catch(() => { });
+      }
+      await net.away?.(); net.user = (await auth.signInWithCredential(c)).user; await net.pull(); return false;
     } catch (e) { if (net.account()) await guest(); net.hold = false; G.cloudSave(); throw e; }
   };
   // Loads the account's save. Returns true if what is on screen changed.
