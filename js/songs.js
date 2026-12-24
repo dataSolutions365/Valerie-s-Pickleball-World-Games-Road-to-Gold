@@ -19,7 +19,7 @@
       city: { n: 'Fourth Quarter Surge', f: 'fourth-quarter-surge', made: 1 },
       space: { n: 'Apex Over Mare', f: 'apex-over-mare', made: 1 },
       arena: { n: 'Iron Rule', f: 'iron-rule', made: 1 },
-      candy: { n: 'Wakka Wakka', f: 'candy', len: 76.79694 },
+      candy: { n: 'Candy Kingdom Rush', f: 'candy-kingdom-rush', made: 1 },
       atlantis: { n: 'Aquatic City Vanished', f: 'atlantis', len: 65.45454 },
       golden: { n: 'Celebration', f: 'golden', len: 80 },
     },
@@ -53,6 +53,7 @@
     ],
     // Not used anywhere yet. The Music page lists them so they can be picked.
     spare: [
+      { n: 'Wakka Wakka', f: 'candy', len: 76.79694 },
       { n: 'Chronos', f: 'space', len: 80 },
       { n: 'Desert Conflict', f: 'ruins', len: 80 },
       { n: 'The Desert', f: 'desert', len: 68.57143 },
