@@ -140,3 +140,6 @@ test('the BG look: its clothes, hats and paddle are free, and one switch takes t
   const sum = id => G.paddle(id).s.reduce((a, b) => a + b); assert.equal(sum('bg'), sum('classic')); // free, so no stronger than the starter paddle
   const off = src.replace('on: true', 'on: false'); assert.notEqual(off, src); (0, eval)(off); assert.equal(marked().length, 0); assert.equal(G.paddle('bg').id, 'classic'); Object.assign(G, keep); (0, eval)(src);
 });
+test('the game has one name everywhere it shows', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), n = G.BRAND.full; assert(read('index.html').includes('<title>' + n + '</title>')); assert(read('index.html').includes('property="og:title" content="' + n + '"')); assert.equal(JSON.parse(read('manifest.webmanifest')).name, n); assert(read('guide.html').includes(n));
+});

@@ -1,4 +1,4 @@
-# Valerie's Pickleball World Games: Road to Gold
+# BG Paddleventure: Road to Gold Adventure
 
 A 3D pickleball game that runs in the browser on phones and computers. It mixes traditional pickleball with Olympic-style medals, obstacle courses and a world to explore.
 
