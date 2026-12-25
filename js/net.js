@@ -6,11 +6,14 @@
   const S = G.S, net = G.net = { ready: false, user: null }; let boot = null, db, auth;
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('offline')); document.head.append(s); });
   const slow = (p, ms = 15000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+  const load = async () => {
+    if (!window.firebase?.firestore) for (const f of ['app', 'auth', 'firestore']) await script('lib/firebase-' + f + '-compat.js');
+    if (!firebase.apps.length) { firebase.initializeApp(CFG); auth = firebase.auth(); db = net.db = firebase.firestore(); }
+    return slow(new Promise(r => { const off = auth.onAuthStateChanged(u => { r(u); setTimeout(() => off()); }); }));
+  };
   // Nothing connects until the age question is answered, and never for players under 13.
   net.start = () => G.kid() || !G.ageKnown() ? Promise.reject(Object.assign(new Error('age'), { code: G.kid() ? 'age/under' : 'age/ask' })) : boot = boot || (async () => {
-    for (const f of ['app', 'auth', 'firestore']) await script('lib/firebase-' + f + '-compat.js');
-    if (!firebase.apps.length) firebase.initializeApp(CFG); auth = firebase.auth(); db = net.db = firebase.firestore();
-    await slow(new Promise(r => { const off = auth.onAuthStateChanged(u => { net.user = u; off(); r(); }); }));
+    net.user = await load();
     if (!net.user) net.user = (await slow(auth.signInAnonymously())).user; net.ready = true; S.online = true;
     if (net.user.isAnonymous && owner()) { own(''); switchTo(G.guestSlot(), true); G.guestSlot(null); } // the sign-in ran out: back to the guest's save
     return net;
@@ -96,11 +99,27 @@
     const found = await Promise.all([['rooms', 'host'], ['rooms', 'guest'], ['invites', 'from'], ['invites', 'to']].map(([c, f]) => slow(db.collection(c).where(f, '==', id).get({ source: 'server' }))));
     return [...new Set([...['saves', 'testers', 'boards', 'activity', 'online'].map(c => c + '/' + id), ...Array.from({ length: 20 }, (_, n) => 'errors/' + id + '_' + n), ...[...ids].map(p => 'periods/' + p + '/rows/' + id), ...found.flatMap(q => q.docs.map(d => d.ref.path))])];
   };
+  const clearTraces = async u => { const all = await traces(u); for (let i = 0; i < all.length; i += 400) { const b = db.batch(); for (const p of all.slice(i, i + 400)) b.delete(db.doc(p)); await slow(b.commit()); } };
+  // For a player who answers under 13: takes away whatever this device had put online before. The progress on the device stays.
+  // This is the only thing that connects for them. It never signs anyone in, and net.ready stays false, so nothing is sent.
+  // If it fails, say without a connection, toWipe stays true and the next visit tries again.
+  net.toWipe = () => G.kid() && !!(owner() || S.online);
+  net.wiped = () => { own(''); S.online = false; G.saveNow(); };
+  // Returns { email, ways } when all that is left is the login itself, which the server only deletes after a fresh sign-in.
+  net.wipe = async prove => {
+    const u = await load(); if (!u) return net.wiped();
+    if (!u.isAnonymous && (await slow(db.doc('staff/' + u.uid).get({ source: 'server' }))).exists) return; // the people who run the game: someone was trying the question out
+    if (prove) await u.reauthenticateWithCredential(prove(u)); await clearTraces(u);
+    try { await u.delete(); } catch (e) { if (e.code !== 'auth/requires-recent-login') throw e; if (!u.isAnonymous) return { email: u.email, ways: u.providerData.map(p => p.providerId) }; await auth.signOut(); }
+    net.wiped();
+  };
+  net.wipeWith = pw => net.wipe(u => firebase.auth.EmailAuthProvider.credential(u.email, pw));
+  net.wipeBack = async () => { const b = net.back; net.back = null; if (b.code) throw b; return net.wipe(() => proof(b)); };
+  net.wipeStop = async () => { await auth.signOut(); net.wiped(); };
   net.erase = async () => {
     await net.start(); await net.away?.(); const u = net.user, had = !!net.account(); clearTimeout(ct); clearTimeout(bt); ct = bt = 0; net.hold = true; // hold: nothing new is sent meanwhile
     try {
-      const all = await traces(u); for (let i = 0; i < all.length; i += 400) { const b = db.batch(); for (const p of all.slice(i, i + 400)) b.delete(db.doc(p)); await slow(b.commit()); }
-      await u.delete().catch(e => { if (had || e.code !== 'auth/requires-recent-login') throw e; return auth.signOut(); }); // an old guest id holds nothing by now
+      await clearTraces(u); await u.delete().catch(e => { if (had || e.code !== 'auth/requires-recent-login') throw e; return auth.signOut(); }); // an old guest id holds nothing by now
     } catch (e) { net.hold = false; throw e; }
     own(''); if (had) { switchTo(G.guestSlot()); G.guestSlot(null); } S.train.on = S.online = S.set.share = S.set.online = false; net.forgetSent(); await down(); net.hold = false; G.saveNow();
   };

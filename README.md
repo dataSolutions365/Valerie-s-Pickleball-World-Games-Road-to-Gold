@@ -92,7 +92,7 @@ This plays computer-only games through the real rules engine in every world and 
 The title screen asks everyone's age once, before anything connects. The age itself is never kept.
 
 - **13 and over:** the age group (13-15, 16-17 or 18+) and the date they answered are part of their save, as `S.age`.
-- **Under 13:** only the words "under 13" are kept, in their own browser storage key on that device. `net.start` in `js/net.js` refuses to connect, so there are no accounts, online play, high scores, error notes or training results. Names come from a list. Existing progress stays on the device, and an account they already had is left as it was. The answer can't be changed inside the game.
+- **Under 13:** only the words "under 13" are kept, in their own browser storage key on that device. `net.start` in `js/net.js` refuses to connect, so there are no accounts, online play, high scores, error notes or training results. Names come from a list. If they had been online before, `net.wipe` removes everything it left there, account included, and keeps the progress on the device. It tries again on the next visit if it fails. An account's login can only be deleted after a fresh sign-in, so the game asks for the password or Google once; if they can't, an empty login stays in Firebase and can be deleted in the console. Admin accounts are skipped. The answer can't be changed inside the game.
 
 Any new feature that talks to a server must go through `net.start`, and be hidden when `G.kid()` is true.
 
