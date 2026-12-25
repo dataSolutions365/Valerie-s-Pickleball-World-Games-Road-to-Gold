@@ -78,7 +78,7 @@
   // Loads the account's save. Returns true if what is on screen changed.
   net.pull = async () => {
     const mine = owner() === net.user.uid; net.hold = true; const d = await slow(slot().get({ source: 'server' })).catch(e => { net.hold = !mine; throw e; }); let o = null; if (d.exists) try { o = JSON.parse(d.data().data); } catch (e) { }
-    const swap = !mine || (o && newer(o, S)); if (!mine && !owner()) G.guestSlot(S); if (swap) switchTo(o, true); own(net.user.uid); net.hold = false; if (!o || !swap) await slow(slot().set(pack())).catch(() => G.cloudSave()); return !!swap;
+    const swap = !mine || (o && newer(o, S)); if (!mine && !owner()) G.guestSlot(S); if (swap) switchTo(o, true); own(net.user.uid); net.hold = false; leftAt(net.user.uid).delete().catch(() => { }); if (!o || !swap) await slow(slot().set(pack())).catch(() => G.cloudSave()); return !!swap;
   };
   const down = async () => { net.user = null; net.ready = false; boot = null; try { await firebase.app().delete(); } catch (e) { } };
   const guest = async () => { try { await auth.signOut(); if (!G.ageKnown()) { await down(); net.hold = false; return; } net.user = (await slow(auth.signInAnonymously())).user; } catch (e) { net.user = null; net.ready = false; boot = null; } net.hold = false; };
@@ -106,11 +106,17 @@
   net.toWipe = () => G.kid() && !!(owner() || S.online);
   net.wiped = () => { own(''); S.online = false; G.saveNow(); };
   // Returns { email, ways } when all that is left is the login itself, which the server only deletes after a fresh sign-in.
+  // That login then goes on the admin's Logins list: an error note with a fixed text, so only admins can read it. It holds
+  // no name, email or age, only the user id it is filed under. Number 19 is kept free for it. Finishing the deletion or using the login again removes it.
+  const LEFT = 'Login to delete', leftAt = id => db.doc('errors/' + id + '_19');
+  const flagLeft = id => slow(leftAt(id).set({ msg: LEFT, where: '', scr: LEFT, device: 'computer', app: 'Other', name: 'Player', at: firebase.firestore.FieldValue.serverTimestamp() }));
+  net.leftovers = async () => (await db.collection('errors').where('scr', '==', LEFT).limit(200).get({ source: 'server' })).docs.map(d => ({ id: d.id, uid: d.id.split('_')[0], t: d.data().at?.toMillis?.() || 0 })).sort((a, b) => b.t - a.t);
+  net.isLeft = e => e.scr === LEFT;
   net.wipe = async prove => {
     const u = await load(); if (!u) return net.wiped();
     if (!u.isAnonymous && (await slow(db.doc('staff/' + u.uid).get({ source: 'server' }))).exists) return; // the people who run the game: someone was trying the question out
     if (prove) await u.reauthenticateWithCredential(prove(u)); await clearTraces(u);
-    try { await u.delete(); } catch (e) { if (e.code !== 'auth/requires-recent-login') throw e; if (!u.isAnonymous) return { email: u.email, ways: u.providerData.map(p => p.providerId) }; await auth.signOut(); }
+    try { await u.delete(); } catch (e) { if (e.code !== 'auth/requires-recent-login') throw e; if (!u.isAnonymous) { await flagLeft(u.uid); return { email: u.email, ways: u.providerData.map(p => p.providerId) }; } await auth.signOut(); }
     net.wiped();
   };
   net.wipeWith = pw => net.wipe(u => firebase.auth.EmailAuthProvider.credential(u.email, pw));

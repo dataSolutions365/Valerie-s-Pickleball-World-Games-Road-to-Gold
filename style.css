@@ -180,3 +180,4 @@ body:not(.touch) #stickzone,body:not(.touch) #btnA,body:not(.touch) #btnB,body:n
 #ag{position:relative;height:240px;padding:96px 0;box-sizing:border-box;overflow-y:scroll;scroll-snap-type:y mandatory;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;outline:none;-webkit-mask:linear-gradient(#0000,#000 40%,#000 60%,#0000);mask:linear-gradient(#0000,#000 40%,#000 60%,#0000)}#ag::-webkit-scrollbar{display:none}
 #ag b{display:grid;place-items:center;height:48px;scroll-snap-align:center;font:400 23px/1 "Lilita One",sans-serif;color:var(--mute);cursor:pointer;user-select:none;-webkit-user-select:none}#ag b.on{font-size:31px;color:var(--ink)}.wheel:has(#ag:focus-visible){box-shadow:0 0 0 3px var(--ball)}
 @media(max-height:480px){#ag{height:144px;padding:48px 0}}
+.item.login{flex-wrap:wrap}.item.login>div{flex:1 1 100%}.item.login b{overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.item.login .btn{flex:1}

@@ -63,9 +63,9 @@
   T.want = /[?&]training\b/.test(location.search);
 
   // ---------- error notes ----------
-  // If the game breaks, a short note says what and where, so it can be fixed. At most 20 per player, 5 per visit, and the same one only once.
+  // If the game breaks, a short note says what and where, so it can be fixed. At most 19 per player, 5 per visit, and the same one only once.
   const seen = new Set(); let queue = [];
-  const flush = () => { if (!net.ready || net.hold || !queue.length) return; const L = queue; queue = []; for (const e of L) { const n = Math.floor(Math.random() * 20); net.db.doc('errors/' + net.user.uid + '_' + n).set({ ...e, name: G.cleanName(S.name), at: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => { }); } };
+  const flush = () => { if (!net.ready || net.hold || !queue.length) return; const L = queue; queue = []; for (const e of L) { const n = Math.floor(Math.random() * 19); net.db.doc('errors/' + net.user.uid + '_' + n).set({ ...e, name: G.cleanName(S.name), at: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => { }); } };
   const short = (s, n) => String(s || '').replace(/https?:\/\/[^\s)]*\//g, '').replace(/\s+/g, ' ').slice(0, n);
   G.report = (msg, where) => {
     msg = short(msg, 200) || 'Unknown error'; where = short(where, 200); if (seen.has(msg) || seen.size >= 5 || /^Script error\.?$/.test(msg)) return; seen.add(msg);
@@ -81,7 +81,7 @@
   let asked = ''; const look = async () => { const id = net.ready && net.account() ? net.user.uid : ''; if (id === asked) return; asked = id; const was = net.admin; net.admin = false; if (id) try { net.admin = (await net.db.doc('staff/' + id).get({ source: 'server' })).exists && net.user?.uid === id; } catch (e) { asked = 'retry'; } if (was !== net.admin && G.ui?.at === 'menu' && !document.querySelector('.modal')) G.ui.coach(); };
   setInterval(look, 3000);
   net.testers = async () => (await net.db.collection('testers').orderBy('at', 'desc').limit(200).get({ source: 'server' })).docs.map(d => ({ id: d.id, ...d.data(), name: G.cleanName(d.data().name), t: d.data().at?.toMillis?.() || Date.now() }));
-  net.errors = async () => (await net.db.collection('errors').orderBy('at', 'desc').limit(100).get({ source: 'server' })).docs.map(d => ({ id: d.id, ...d.data(), name: G.cleanName(d.data().name), t: d.data().at?.toMillis?.() || Date.now() }));
+  net.errors = async () => (await net.db.collection('errors').orderBy('at', 'desc').limit(100).get({ source: 'server' })).docs.map(d => ({ id: d.id, ...d.data(), name: G.cleanName(d.data().name), t: d.data().at?.toMillis?.() || Date.now() })).filter(e => !net.isLeft(e));
   net.remove = (kind, ids) => Promise.all(ids.map(id => net.db.doc(kind + '/' + id).delete()));
   // Testing mode opens everything. It keeps a copy of the real progress and puts it back at the end, and nothing done in it reaches the high scores.
   G.free = () => !!S.real; T.testing = on => { if (on === G.free()) return; if (on) { S.real = JSON.stringify(S); S.coins += 5000; } else { const back = JSON.parse(S.real), tr = S.train; G.adopt(back); S.real = ''; S.train = tr; } G.saveNow(); G.cloudFlush?.(); };
