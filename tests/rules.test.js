@@ -163,4 +163,5 @@ test('weekly points and the Road to Gold: what a win is worth, and where the bal
     assert.deepEqual([go(1, 1, 0, null).from, go(3, 3, 0, 0).from, go(3, 3, 0, 0).to], [4, 4, 3]); assert.equal(R.words(R.plan(rows(3, 3).filter(r => r.me), me, { score: 0 }, 1, null))[0], 'You are on the road in 1st!'); assert(R.words(R.plan([], { score: 0, wins: 0, played: 1 }, { score: 0 }, 0, null))[0].includes('empty'));
   } finally { Date.now = real; for (const k of Object.keys(G)) if (!(k in keep)) delete G[k]; Object.assign(G, keep); }
 });
+test('a birthday counts once its month is over', () => { const at = (b, y, m, d) => G.ageFrom(b, new Date(y, m - 1, d)); assert.deepEqual([at('2014-05', 2027, 5, 31), at('2014-05', 2027, 6, 1), at('2013-12', 2026, 12, 31), at('2013-12', 2027, 1, 1), at('2014-01', 2027, 1, 31), at('2014-01', 2027, 2, 1)], [12, 13, 12, 13, 12, 13]); });
 test('age groups: only under 13 counts as a child', () => { assert.deepEqual([1, 12, 13, 15, 16, 17, 18, 90].map(G.ageGroup), ['under 13', 'under 13', '13-15', '13-15', '16-17', '16-17', '18+', '18+']); });

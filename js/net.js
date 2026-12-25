@@ -103,7 +103,8 @@
   // For a player who answers under 13: takes away whatever this device had put online before. The progress on the device stays.
   // This is the only thing that connects for them. It never signs anyone in, and net.ready stays false, so nothing is sent.
   // If it fails, say without a connection, toWipe stays true and the next visit tries again.
-  net.toWipe = () => G.kid() && !!(owner() || S.online);
+  net.toWipe = () => G.kid() && !G.ageWait() && !!(owner() || S.online);
+  net.grown = !net.toWipe() && G.grow(); // turned 13 since the last visit
   net.wiped = () => { own(''); S.online = false; G.saveNow(); };
   // Returns { email, ways } when all that is left is the login itself, which the server only deletes after a fresh sign-in.
   // That login then goes on the admin's Logins list: an error note with a fixed text, so only admins can read it. It holds

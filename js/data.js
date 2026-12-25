@@ -278,6 +278,8 @@ G.PARTNERS = [['Mateo Cruz', 'arena', 'beach', .45, 'All-rounder'], ['Yuki Tanab
   .map(([n, w, after, skill, d]) => ({ n, w, after, skill, d })); // after: beat this world to recruit; first three are free
 
 // ---------- age groups ----------
-// What the age question turns into. The age itself is never kept. See G.setAge in save.js.
+// What the age question turns into. See G.setAge in save.js.
+// born is a birth month such as '2014-05'. Without the day, a birthday only counts once its whole month is over.
 G.AGES = ['13-15', '16-17', '18+'];
+G.ageFrom = (born, now = new Date()) => { const [y, m] = born.split('-').map(Number); return now.getFullYear() - y - (now.getMonth() + 1 <= m ? 1 : 0); };
 G.ageGroup = n => n < 13 ? 'under 13' : n < 16 ? '13-15' : n < 18 ? '16-17' : '18+';
