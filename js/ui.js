@@ -273,27 +273,37 @@
   };
   // ---------- age ----------
   // Asked once, before anything online starts. The question gives no hint about what an answer changes, and an answer
-  // under 13 stays on the device, so nobody is nudged to type a different one.
-  function askAge(done) {
-    const ask = v => { let n = v; ui.modal({
-      title: 'How old are you?', text: 'We use this to give you the right version of the game.', yes: 'Next', over: true, top: true, go: () => n && sure(n),
-      html: `<div class="wheel"><div id="ag" tabindex="0" role="spinbutton" aria-label="Your age in years" aria-valuemin="1" aria-valuemax="100"><b data-n="0">Scroll</b>${Array.from({ length: 100 }, (_, i) => `<b data-n="${i + 1}">${i + 1}</b>`).join('')}</div></div>`,
-      // Starts on the word Scroll, not on a number, so the wheel never suggests an answer. Swipe, use a mouse wheel or the arrow keys, or tap a number.
+  // under 13 stays on the device, so nobody is nudged to type a different one. The birth month never leaves the device.
+  // again: players who answered under 13 before birth months were asked. It can only set when they turn 13, not undo that answer.
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  // A wheel starts on its own name, not on a value, so it never suggests an answer. Swipe, use a mouse wheel or the arrow keys, or tap a line.
+  const spin = (id, name, L) => `<div class="wheel"><div class="spin" id="${id}" tabindex="0" role="spinbutton" aria-label="${name} you were born" aria-valuemin="1" aria-valuemax="${L.length}">${[name, ...L].map((t, i) => `<b data-n="${i}">${t}</b>`).join('')}</div></div>`;
+  const spinner = (w, start, change, enter) => {
+    const L = [...w.children], H = () => L[0].offsetHeight, to = (i, how) => w.scrollTo({ top: G.clamp(i, 0, L.length - 1) * H(), behavior: how }); let n = start;
+    const read = () => { n = G.clamp(Math.round(w.scrollTop / H()), 0, L.length - 1); L.forEach((b, i) => b.classList.toggle('on', i === n)); if (n) w.setAttribute('aria-valuenow', n); else w.removeAttribute('aria-valuenow'); w.setAttribute('aria-valuetext', n ? L[n].textContent : 'Not chosen yet'); change(n); };
+    w.onscroll = read; w.onclick = e => { const b = e.target.closest('[data-n]'); if (b) to(+b.dataset.n, 'smooth'); };
+    w.onkeydown = e => { const k = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 }[e.key]; if (k) { e.preventDefault(); to(n + k, 'instant'); read(); } else if (e.key === 'Enter') enter(); };
+    to(start, 'instant'); read();
+  };
+  function askAge(done, again) {
+    const now = new Date(), Y = now.getFullYear(), years = Array.from({ length: 100 }, (_, i) => Y - i), born = (m, y) => years[y - 1] + '-' + String(m).padStart(2, '0');
+    const ask = (m, y) => ui.modal({
+      title: 'When were you born?', text: 'We use this to give you the right version of the game.', html: `<div class="wheels">${spin('bm', 'Month', MONTHS)}${spin('by', 'Year', years)}</div>`, yes: 'Next', over: true, top: true, go: () => sure(m, y),
       wire: d => {
-        const w = $('#ag', d), L = [...w.children], next = $('[data-x=yes]', d), H = () => L[0].offsetHeight, to = (i, how) => w.scrollTo({ top: G.clamp(i, 0, 100) * H(), behavior: how });
-        const read = () => { n = G.clamp(Math.round(w.scrollTop / H()), 0, 100); L.forEach((b, i) => b.classList.toggle('on', i === n)); next.disabled = !n; if (n) w.setAttribute('aria-valuenow', n); w.setAttribute('aria-valuetext', n ? n + ' years' : 'Not chosen yet'); };
-        w.onscroll = read; w.onclick = e => { const b = e.target.closest('[data-n]'); if (b) to(+b.dataset.n, 'smooth'); };
-        w.onkeydown = e => { const k = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 }[e.key]; if (k) { e.preventDefault(); to(n + k, 'instant'); read(); } else if (e.key === 'Enter' && n) next.click(); };
-        to(v, 'instant'); read(); w.focus({ preventScroll: true });
+        const next = $('[data-x=yes]', d), check = () => next.disabled = !m || !y || (y === 1 && m > now.getMonth() + 1), enter = () => { if (!next.disabled) next.click(); }, a = $('#bm', d), b = $('#by', d), m0 = m, y0 = y;
+        spinner(a, m0, n => { m = n; check(); }, enter); spinner(b, y0, n => { y = n; check(); }, enter); a.focus({ preventScroll: true });
       },
-    }); };
-    const sure = n => ui.modal({ title: 'You are ' + n + '. Is that right?', yes: 'Yes', noLabel: 'Change it', over: true, top: true, no: () => ask(n), go: () => {
-      G.setAge(n); ui.closeModal(); if (!G.kid()) return done();
-      const had = G.net.toWipe(); wipe(); synced = true; ui.show('menu'); G.stage.cur.setLook(S.look);
-      ui.modal({ title: 'You’re ready to play', text: 'Play every world, course and tournament against the computer, or with someone next to you. Online play, high scores and accounts are for players 13 and over.' + (had ? ' Anything you had saved online is being removed. Your progress is still here on this device.' : ''), yes: 'Play', over: true, top: true, go: () => { ui.closeModal(); done(); } });
+    });
+    const sure = (m, y) => ui.modal({ title: `Born in ${MONTHS[m - 1]} ${years[y - 1]}. Is that right?`, yes: 'Yes', noLabel: 'Change it', over: true, top: true, no: () => ask(m, y), go: () => {
+      const b = born(m, y); G.setAge(b); ui.closeModal(); if (!G.kid()) return done(); const opens = G.ageFrom(b) < 13 ? ' They open on this device the month after you turn 13.' : '';
+      if (again) return ui.modal({ title: 'Thank you', text: opens ? 'Online play, high scores and accounts are for players 13 and over.' + opens : 'This device was set up for a player under 13 before, so it stays that way.', yes: 'Play', over: true, top: true, go: () => { ui.closeModal(); done(); } });
+      const had = G.net.toWipe(), waits = G.ageWait() && G.S.online; wipe(); synced = true; ui.show('menu'); G.stage.cur.setLook(S.look);
+      ui.modal({ title: 'You’re ready to play', text: 'Play every world, course and tournament against the computer, or with someone next to you. Online play, high scores and accounts are for players 13 and over.' + opens + (had ? ' Anything you had saved online is being removed. Your progress is still here on this device.' : waits ? ' What you have saved online stays as it is until then.' : ''), yes: 'Play', over: true, top: true, go: () => { ui.closeModal(); done(); } });
     } });
-    ask(0);
+    ask(0, 0);
   }
+  // Shown once to a player who turned 13 since their last visit.
+  const grown = done => ui.modal({ title: 'Online play is open', text: 'You can now play other people online, join the high scores and make an account. All your progress is still here.', yes: 'Great', over: true, go: () => { ui.closeModal(); done(); } });
   // Removes what an under-13 had online. Usually nobody notices. Only the login of an older account needs one more step.
   async function wipe() {
     if (!G.net.toWipe()) return; let left; try { left = await (G.net.back ? G.net.wipeBack() : G.net.wipe()); } catch (e) { return; } if (!left) return;
@@ -342,7 +352,7 @@
   }
   const design = () => { ui.show('locker', { first: true }); G.stage.cur.setLook(S.look); };
   // First-time setup: account choice, then a name, then the player's look. Skips whatever is already done.
-  let synced = true; const setup = () => { if (!synced || ui.at !== 'menu' || $('.modal') || $('#title:not(.off)')) return; if (!G.ageKnown()) askAge(setup); else if (!S.named) askName(); else if (!S.styled && !S.xp) design(); else if (G.train.want) { G.train.want = false; ui.show('training'); } };
+  let synced = true; const setup = () => { if (!synced || ui.at !== 'menu' || $('.modal') || $('#title:not(.off)')) return; if (!G.ageKnown()) askAge(setup); else if (!G.bornAsked()) askAge(setup, true); else if (G.net.grown) { G.net.grown = false; grown(setup); } else if (!S.named) askName(); else if (!S.styled && !S.xp) design(); else if (G.train.want) { G.train.want = false; ui.show('training'); } };
   // Leaves for Google's page. The button works again after a moment, in case the person closes that page.
   const GOOG = $('#goog').innerHTML, google = (b, fail, erase) => { b.disabled = true; setTimeout(() => b.disabled = false, 4000); G.net.google(erase).catch(() => { b.disabled = false; fail('This browser is blocking saved data, which Google sign-in needs.'); }); };
   function account(up) {

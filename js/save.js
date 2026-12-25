@@ -21,12 +21,22 @@
   G.guestSlot = (...a) => { const k = KEY + '-guest'; try { if (!a.length) return JSON.parse(localStorage.getItem(k)); a[0] ? localStorage.setItem(k, JSON.stringify(a[0])) : localStorage.removeItem(k); } catch (e) { } return null; };
   // ---- age ----
   // Everyone answers once, before anything goes online. From 13 up, the age group and the date they answered go in their save.
-  // Under 13, only those two words are kept, on this device and apart from the save, so they can never reach the server or sit
-  // beside a name. net.start in net.js refuses to connect for them, which keeps every online feature off.
-  const KID = 'valerie-pickleball-age', UNDER = 'under 13'; let kid = false; try { kid = localStorage.getItem(KID) === UNDER; } catch (e) { }
-  G.kid = () => kid; G.ageKnown = () => kid || G.AGES.includes(S.age?.g);
+  // Under 13, those two words and the birth month stay on this device and apart from the save, so they can never reach the
+  // server or sit beside a name. net.start in net.js refuses to connect for them, which keeps every online feature off.
+  // After the month they turn 13, G.grow opens the full game and the birth month is thrown away.
+  // born: '2014-05', '' for answers from before birth months were asked, or 'locked' when a second answer didn't fit the first.
+  // wait: they turn 13 this very month, so what they have online is left alone instead of deleted days too early.
+  const KID = 'valerie-pickleball-age', UNDER = 'under 13'; let kid = false, born = '', wait = false;
+  try { const v = localStorage.getItem(KID) || ''; if (v.startsWith(UNDER)) { kid = true; const w = v.slice(UNDER.length).trim().split(' '); born = w[0]; wait = w[1] === 'wait'; } } catch (e) { }
+  const keep = () => { try { localStorage.setItem(KID, [UNDER, born, wait ? 'wait' : ''].filter(Boolean).join(' ')); } catch (e) { } };
+  G.kid = () => kid; G.ageWait = () => wait; G.bornAsked = () => !kid || !!born; G.ageKnown = () => kid || G.AGES.includes(S.age?.g);
   // saveNow, not save: this must not make an old copy on this device look newer than the account's save.
-  G.setAge = n => { const g = G.ageGroup(n); if (g === UNDER) { kid = true; delete S.age; try { localStorage.setItem(KID, UNDER); } catch (e) { } } else S.age = { g, on: G.today() }; G.saveNow(); };
+  G.setAge = b => {
+    const g = G.ageGroup(G.ageFrom(b)), under = g === UNDER; if (kid) { born = under ? b : 'locked'; return keep(); } // an earlier answer of under 13 stands
+    if (under) { const d = new Date(), [y, m] = b.split('-').map(Number); kid = true; born = b; wait = y + 13 === d.getFullYear() && m === d.getMonth() + 1; delete S.age; keep(); } else S.age = { g, on: G.today() };
+    G.saveNow();
+  };
+  G.grow = () => { if (!kid || !/^\d/.test(born) || G.ageFrom(born) < 13) return false; S.age = { g: G.ageGroup(G.ageFrom(born)), on: G.today() }; kid = wait = false; born = ''; try { localStorage.removeItem(KID); } catch (e) { } G.saveNow(); return true; };
   G.resetSave = () => { const f = fresh(); if (S.age) f.age = S.age; for (const k in S) delete S[k]; Object.assign(S, f); G.save(); };
   addEventListener('pagehide', () => G.saveNow());
 
