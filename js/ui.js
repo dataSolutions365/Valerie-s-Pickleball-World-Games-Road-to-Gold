@@ -282,12 +282,26 @@
       },
     }); };
     const sure = n => ui.modal({ title: 'You are ' + n + '. Is that right?', yes: 'Yes', noLabel: 'Change it', over: true, top: true, no: () => ask(n), go: () => {
-      const had = G.net.signedIn(); G.setAge(n); ui.closeModal(); if (!G.kid()) return done();
-      synced = true; ui.show('menu'); G.stage.cur.setLook(S.look);
-      ui.modal({ title: 'You’re ready to play', text: 'Play every world, course and tournament against the computer, or with someone next to you. Online play, high scores and accounts are for players 13 and over.' + (had ? ' Your progress is still here on this device.' : ''), yes: 'Play', over: true, top: true, go: () => { ui.closeModal(); done(); } });
+      G.setAge(n); ui.closeModal(); if (!G.kid()) return done();
+      const had = G.net.toWipe(); wipe(); synced = true; ui.show('menu'); G.stage.cur.setLook(S.look);
+      ui.modal({ title: 'You’re ready to play', text: 'Play every world, course and tournament against the computer, or with someone next to you. Online play, high scores and accounts are for players 13 and over.' + (had ? ' Anything you had saved online is being removed. Your progress is still here on this device.' : ''), yes: 'Play', over: true, top: true, go: () => { ui.closeModal(); done(); } });
     } });
     ask(0);
   }
+  // Removes what an under-13 had online. Usually nobody notices. Only the login of an older account needs one more step.
+  async function wipe() {
+    if (!G.net.toWipe()) return; let left; try { left = await (G.net.back ? G.net.wipeBack() : G.net.wipe()); } catch (e) { return; } if (!left) return;
+    const wait = setInterval(() => { if (ui.at !== 'menu' || $('.modal') || $('#title:not(.off)')) return; clearInterval(wait); lastStep(left); }, 1000);
+  }
+  const lastStep = ({ email, ways }) => {
+    const pw = ways.includes('password'), goog = ways.includes('google.com') && G.net.GOOGLE, fin = () => { ui.closeModal(); G.toast('Your account is removed', 'Your progress is on this device', 'user'); };
+    ui.modal({
+      title: 'Finish removing your account', text: (pw ? 'Type the password for ' + email + '.' : 'Sign in to Google once more as ' + email + '.') + ' A grown-up can help. Your scores and online progress are already gone.', over: true, noLabel: 'I can’t',
+      html: (pw ? field('dp', 'Password', 'password', 'autocomplete="current-password"') : '') + (goog ? `<button class="btn goog wide" id="dg">${GOOG.replace('Continue with Google', 'Sign in and finish')}</button>` : ''), yes: pw ? 'Finish' : '',
+      no: () => { ui.closeModal(); G.net.wipeStop().catch(() => { }); }, wire: d => { const g = $('#dg', d); if (g) g.onclick = () => google(g, ui.modalError, true); },
+      go: async (b, d) => { const p = $('#dp', d).value; if (!p) return ui.modalError('Type the password first.'); b.disabled = true; try { await G.net.wipeWith(p); fin(); } catch (e) { b.disabled = false; ui.modalError(G.net.why(e)); } },
+    });
+  };
   // Players under 13 pick a name from this list, so they never type anything about themselves.
   const NAMES = ['Ace', 'Banjo', 'Biscuit', 'Blaze', 'Bubbles', 'Champ', 'Coco', 'Comet', 'Cosmo', 'Dash', 'Domino', 'Doodle', 'Echo', 'Flash', 'Gizmo', 'Jet', 'Jazzy', 'Lucky', 'Mango', 'Maple', 'Noodle', 'Nova', 'Pepper', 'Pickles', 'Pixel', 'Rocket', 'Skipper', 'Sparky', 'Star', 'Storm', 'Sunny', 'Tango', 'Tiger', 'Turbo', 'Waffles', 'Ziggy'];
   function pickName(first, at = 0) {
@@ -414,7 +428,7 @@
       const sync = async () => { await G.net.start(); if (G.net.hold || (!known && !G.net.account())) return; if ((!G.net.account() || await G.net.pull()) && ui.at === 'menu' && !$('.modal')) { ui.show('menu'); G.stage.cur.setLook(S.look); } };
       setTimeout(() => sync().catch(() => { }).then(() => { synced = true; setup(); }), 1500);
     };
-    if (G.ageKnown() && !G.kid()) online();
+    if (G.kid()) wipe(); else if (G.ageKnown()) online();
     if ('serviceWorker' in navigator && location.protocol === 'https:' && !/claude/.test(location.hostname)) { const sw = navigator.serviceWorker, had = !!sw.controller; sw.addEventListener('controllerchange', () => { if (had) { G.newer = 1; newer(); } }); sw.register('sw.js', { updateViaCache: 'none' }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }); })).catch(() => { }); }
   } catch (e) { console.error(e); $('#title')?.remove(); root.innerHTML = '<div id="loading"><h1>Road to Gold</h1><p>This device could not start 3D graphics. Update your browser, or turn on hardware acceleration, then reload.</p></div>'; }
 })();
