@@ -37,6 +37,8 @@
     G.saveNow();
   };
   G.grow = () => { if (!kid || !/^\d/.test(born) || G.ageFrom(born) < 13) return false; S.age = { g: G.ageGroup(G.ageFrom(born)), on: G.today() }; kid = wait = false; born = ''; try { localStorage.removeItem(KID); } catch (e) { } G.saveNow(); return true; };
+  // Only after net.isAdmin said yes: forgets the answer, so the question is asked again. Progress stays.
+  G.forgetAge = () => { kid = wait = false; born = ''; delete S.age; try { localStorage.removeItem(KID); } catch (e) { } G.saveNow(); };
   G.resetSave = () => { const f = fresh(); if (S.age) f.age = S.age; for (const k in S) delete S[k]; Object.assign(S, f); G.save(); };
   addEventListener('pagehide', () => G.saveNow());
 

@@ -47,9 +47,9 @@
   // The game's address must be on that client's list of redirect addresses. Sign in with Apple can sit beside it later.
   net.GOOGLE = '949841705582-gv9o9lc47jn400p77ivh6ss616s047sh.apps.googleusercontent.com';
   const HOP = 'valerie-pickleball-google', hex = a => [...a].map(b => b.toString(16).padStart(2, '0')).join(''), rnd = () => hex(crypto.getRandomValues(new Uint8Array(24)));
-  // erase: the trip is to prove who it is before the account is deleted.
+  // erase: the trip is to prove who it is before the account is deleted, or 'fix' before an admin corrects a birth date.
   net.google = async erase => {
-    const hop = { erase: !!erase, state: rnd(), nonce: rnd(), at: Date.now(), q: location.search }, hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(hop.nonce));
+    const hop = { erase: erase || false, state: rnd(), nonce: rnd(), at: Date.now(), q: location.search }, hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(hop.nonce));
     localStorage.setItem(HOP, JSON.stringify(hop)); G.saveNow();
     location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: net.GOOGLE, redirect_uri: location.origin + '/', response_type: 'id_token', scope: 'openid email', state: hop.state, nonce: hex(new Uint8Array(hash)), prompt: 'select_account' }));
   };
@@ -103,6 +103,15 @@
   // For a player who answers under 13: takes away whatever this device had put online before. The progress on the device stays.
   // This is the only thing that connects for them. It never signs anyone in, and net.ready stays false, so nothing is sent.
   // If it fails, say without a connection, toWipe stays true and the next visit tries again.
+  // Is this an admin? Without proof it looks at who is signed in on this device. With proof (a credential) it checks in a
+  // separate, short-lived connection, so the sign-in and save on this device are left alone. Used to correct a birth date.
+  net.isAdmin = async proof => {
+    const u = await load(), staff = async (d, id) => (await slow(d.doc('staff/' + id).get({ source: 'server' }))).exists; if (!proof) return !!u && !u.isAnonymous && staff(db, u.uid);
+    const app = firebase.initializeApp(CFG, 'check'), a2 = app.auth(), d2 = app.firestore();
+    try { await a2.setPersistence('none'); const c = await slow(a2.signInWithCredential(proof)); if (c.additionalUserInfo?.isNewUser) { await c.user.delete(); return false; } return await staff(d2, c.user.uid); } finally { app.delete().catch(() => { }); }
+  };
+  net.isAdminPw = (email, pw) => load().then(() => net.isAdmin(firebase.auth.EmailAuthProvider.credential(email, pw)));
+  net.isAdminBack = async () => { const b = net.back; net.back = null; if (b.code) throw b; await load(); return net.isAdmin(proof(b)); };
   net.toWipe = () => G.kid() && !G.ageWait() && !!(owner() || S.online);
   net.grown = !net.toWipe() && G.grow(); // turned 13 since the last visit
   net.wiped = () => { own(''); S.online = false; G.saveNow(); };
