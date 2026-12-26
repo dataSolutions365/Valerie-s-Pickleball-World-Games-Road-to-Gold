@@ -20,21 +20,43 @@
 
   // ---------- input ----------
   // Two virtual pads. a = main action, b/c = alternates, p = power, j = jump, dive or trick shot, moves in x (right) and z (toward camera).
-  const P = () => ({ x: 0, z: 0, kx: 0, kz: 0, sx: 0, sz: 0, gx: 0, gz: 0, on: {} }), pads = [P(), P()], keys = {};
+  const P = () => ({ x: 0, z: 0, kx: 0, kz: 0, sx: 0, sz: 0, gx: 0, gz: 0, mx: 0, mz: 0, a: null, to: null, on: {} }), pads = [P(), P()], keys = {};
   const inp = G.input = { pads, local2: false, listeners: new Set(), touch: matchMedia('(pointer:coarse)').matches };
   const MAP1 = { KeyJ: 'a', Space: 'a', KeyK: 'b', KeyL: 'c', KeyE: 'p', KeyI: 'j', KeyQ: 'j' }, MAP2A = { KeyF: 'a', Space: 'a', KeyG: 'b', KeyH: 'c', KeyT: 'p', KeyR: 'j' }, MAP2B = { Comma: 'a', Period: 'b', Slash: 'c', KeyM: 'p', KeyN: 'j', Enter: 'p' };
   inp.fire = (pad, btn, down) => { if (!!pads[pad].on[btn] === down) return; pads[pad].on[btn] = down; if (!stage.paused) for (const f of inp.listeners) f(pad, btn, down); };
-  const merge = p => { p.x = G.clamp(p.kx + p.sx + p.gx, -1, 1); p.z = G.clamp(p.kz + p.sz + p.gz, -1, 1); };
+  const merge = p => { p.x = G.clamp(p.kx + p.sx + p.gx + p.mx, -1, 1); p.z = G.clamp(p.kz + p.sz + p.gz + p.mz, -1, 1); };
   const dirs = () => { const k = c => keys[c] ? 1 : 0, two = inp.local2, a = pads[0], b = pads[1]; a.kx = k('KeyD') - k('KeyA') + (two ? 0 : k('ArrowRight') - k('ArrowLeft')); a.kz = k('KeyS') - k('KeyW') + (two ? 0 : k('ArrowDown') - k('ArrowUp')); b.kx = two ? k('ArrowRight') - k('ArrowLeft') : 0; b.kz = two ? k('ArrowDown') - k('ArrowUp') : 0; merge(a); merge(b); };
   const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   addEventListener('keydown', e => {
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; G.audioStart(); if (e.code === 'Escape' || e.code === 'KeyP') { G.onPause?.(); return; }
-    if (!inp.active) return; const m1 = inp.local2 ? MAP2A : MAP1, c = e.code; if (m1[c] || MAP2B[c] || /^Arrow|^Key[WASD]$/.test(c)) e.preventDefault(); if (keys[c]) return; keys[c] = true; if (m1[c]) inp.fire(0, m1[c], true); if (inp.local2 && MAP2B[c]) inp.fire(1, MAP2B[c], true); dirs();
+    if (!inp.active) return; const m1 = inp.local2 ? MAP2A : MAP1, c = e.code; if (m1[c] || MAP2B[c] || /^Arrow|^Key[WASD]$/.test(c)) e.preventDefault(); if (keys[c]) return; keys[c] = true; if (/^Arrow|^Key[WASD]$/.test(c)) mouse.on = false; else if (m1[c] && performance.now() - mouse.t > 6000) mouse.on = false; if (m1[c]) inp.fire(0, m1[c], true); if (inp.local2 && MAP2B[c]) inp.fire(1, MAP2B[c], true); dirs();
   });
   addEventListener('keyup', e => { const c = e.code, m1 = inp.local2 ? MAP2A : MAP1; keys[c] = false; if (m1[c]) inp.fire(0, m1[c], false); if (inp.local2 && MAP2B[c]) inp.fire(1, MAP2B[c], false); dirs(); });
-  inp.clear = () => { for (const k in keys) keys[k] = false; pads.forEach(p => { Object.assign(p, P()); }); const kn = $('knob'); if (kn) kn.style.transform = ''; }; addEventListener('blur', inp.clear);
-  addEventListener('pointerdown', e => { G.audioStart(); if (e.pointerType === 'touch' && !inp.touch) { inp.touch = true; document.body.classList.add('touch'); } });
+  inp.clear = () => { for (const k in keys) keys[k] = false; pads.forEach(p => { Object.assign(p, P()); }); Object.assign(mouse, { on: false, from: null }); const kn = $('knob'); if (kn) kn.style.transform = ''; }; addEventListener('blur', inp.clear);
+  addEventListener('pointerdown', e => { G.audioStart(); if (e.pointerType === 'touch' && !inp.touch) { inp.touch = true; document.body.classList.add('touch'); } else if (e.pointerType === 'mouse' && inp.touch && !matchMedia('(pointer:coarse)').matches) { inp.touch = false; document.body.classList.remove('touch'); } });
   function pad() { let gs = []; try { gs = navigator.getGamepads?.() || []; } catch (e) { return; } let n = 0; for (const g of gs) { if (!g || n > 1) continue; const p = pads[n], dz = v => Math.abs(v) > .22 ? v : 0; p.gx = dz(g.axes[0] || 0); p.gz = dz(g.axes[1] || 0); merge(p); if (inp.active) [['a', 0], ['b', 2], ['c', 3], ['p', 1], ['j', 5]].forEach(([b, i]) => { const d = !!g.buttons[i]?.pressed, k = 'g' + b; if (d !== !!p[k]) { p[k] = d; inp.fire(n, b, d); } }); n++; } }
+  // ---------- mouse, on a computer ----------
+  // Each view with a mouseStep turns the pointer into movement, and says with mouseMap which action each mouse button and wheel direction plays.
+  // The pointer only takes over once it has been moved on purpose, and steering with the keys takes over again.
+  const mouse = inp.mouse = { on: false, x: 0, y: 0, t: 0, from: null, map: {}, held: {}, wheel: 0 }, HAND = ['left', 'press', 'right'], SAYS = { left: 'Left click', right: 'Right click', press: 'Click wheel', up: 'Wheel up', down: 'Wheel down' };
+  inp.mouseSet = () => S.set.mouse && !inp.local2 && !inp.touch; inp.mouseOk = () => !!(inp.active && cur?.mouseStep && !cur.o.demo && inp.mouseSet());
+  inp.mouseMap = m => { mouse.map = m; for (const b of document.querySelectorAll('[data-btn]')) b.dataset.m = SAYS[Object.keys(m).find(k => m[k] === b.dataset.btn)] || ''; };
+  const court = e => !(e.target.closest && e.target.closest('button,a,input,select,label,#ui>*,[role=alertdialog],#toasts')), at = e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = performance.now(); };
+  addEventListener('mousemove', e => {
+    if (!e.movementX && !e.movementY) return; at(e); if (!inp.mouseOk() || mouse.on) return;
+    if (!mouse.from) mouse.from = [e.clientX, e.clientY]; else if (Math.hypot(e.clientX - mouse.from[0], e.clientY - mouse.from[1]) > 14) { mouse.on = true; mouse.from = null; }
+  });
+  addEventListener('mousedown', e => { const b = mouse.map[HAND[e.button]]; if (!inp.mouseOk() || !b || !court(e)) return; e.preventDefault(); G.audioStart(); at(e); mouse.held[e.button] = b; mouse.on = true; inp.fire(0, b, true); });
+  addEventListener('mouseup', e => { const b = mouse.held[e.button]; if (b) { mouse.held[e.button] = ''; inp.fire(0, b, false); } });
+  addEventListener('contextmenu', e => { if (inp.mouseOk()) e.preventDefault(); });
+  addEventListener('auxclick', e => { if (inp.mouseOk()) e.preventDefault(); });
+  // One roll of the wheel is one shot, however many steps it sends.
+  addEventListener('wheel', e => {
+    if (!inp.mouseOk() || e.target.closest?.('#ui>*,[role=alertdialog]')) return; e.preventDefault(); const b = e.deltaY && mouse.map[e.deltaY < 0 ? 'up' : 'down'], n = performance.now(), fresh = n - mouse.wheel > 180; mouse.wheel = n;
+    if (b && fresh) { G.audioStart(); inp.fire(0, b, true); pads[0].on[b] = false; }
+  }, { passive: false });
+  // Called every frame by the view: steers with { x, z } like a stick, `a` picks a side to hit to and `to` is a place on the court to run to.
+  inp.steerMouse = (ok, s) => { document.body.classList.toggle('mouse', ok); const p = pads[0]; p.mx = s?.x || 0; p.mz = s?.z || 0; p.a = s?.a ?? null; p.to = s?.to || null; merge(p); };
   // floating stick on the left, buttons on the right
   inp.bindTouch = () => {
     const zone = $('stickzone'), base = $('stick'), knob = $('knob'); let id = null, ox = 0, oy = 0; const p = pads[0];

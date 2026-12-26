@@ -26,15 +26,20 @@ Matches use one of two sets of rules, picked on the career, tournament, multipla
 
 ## Controls
 
-| Action | Keyboard | Phone |
-| --- | --- | --- |
-| Move | W A S D or arrow keys | Drag on the left side |
-| Swing, serve, or jump | J or Space | Main button |
-| Dink, or talk | K | Second button |
-| Lob | L | Third button |
-| Jump, dive, trick shot or fire slam | I or Q | Jump button |
-| Use power-up | E | Power-up button |
-| Pause | Esc or P | Pause button |
+| Action | Keyboard | Mouse | Phone |
+| --- | --- | --- | --- |
+| Move | W A S D or arrow keys | The player follows the pointer | Drag on the left side |
+| Aim | Hold left or right | Move the mouse left or right as you hit | Hold the stick left or right |
+| Swing, serve, or jump | J or Space | Left click | Main button |
+| Dink, or talk | K | Right click | Second button |
+| Lob | L | Roll the wheel up | Third button |
+| Jump, dive, trick shot or fire slam | I or Q | Roll the wheel down | Jump button |
+| Use power-up | E | Click the wheel | Power-up button |
+| Pause | Esc or P | Pause button | Pause button |
+
+Holding Swing in a rally fills a power bar, and letting go hits the ball harder. If the ball arrives first it is hit anyway, a little less cleanly. In the red part of the bar the ball is easier to hit out. The numbers are in `G.HOLD` in `js/sim.js`. It is on where a match has `hold: true`: everything except online games.
+
+On a computer the player follows the pointer everywhere: matches, obstacle courses and Adventure (`mouseStep` in each view). In matches Run assist only helps with the last step to the ball, and a blue ring shows where to stand. Whoever is serving stays put, and the pointer aims the serve. In courses, left click jumps, right click slides and the wheel smashes crates. In Adventure, left click jumps and right click talks. The phone's buttons show on the screen with the mouse action for each. Mouse play can be turned off in Settings, and is off with two players on one keyboard.
 
 Before you serve, press Lob to switch between the serve styles you have unlocked. To serve, hold the swing button and let go while the marker is in the green. With two players on one keyboard, player one uses W A S D with F, G, H and T, and player two uses the arrow keys with comma, period, slash and M. Gamepads are supported too, but have not been tested yet.
 

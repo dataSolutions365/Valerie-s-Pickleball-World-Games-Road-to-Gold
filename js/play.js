@@ -12,7 +12,7 @@
     else if (o.doubles) { const pa = G.partner(); if (o.coop) { pa.ctl = 'p2'; pa.name = 'Player 2'; pa.serves = me.serves; } me.look.topCol = S.team.col; pl = [me, pa, ...o.foes.map(n => G.foe(n, o.fw || o.world.id, o.skill))]; if (pl.length < 4) pl.push(G.foe('Partner ' + o.foes[0], o.fw || o.world.id, o.skill)); }
     else pl = [me, G.foe(o.foes[0], o.fw || o.world.id, o.skill)];
     G.input.local2 = !!(o.versus || o.coop);
-    const m = new G.Match({ world: o.world, players: pl, to: o.to || 7, scoring: S.set.scoring, wx: o.wx, hazards: o.haz, powers: o.powers ?? o.haz, mod: o.mod, rules: o.rules }); m.players.forEach(p => { if (p.ctl !== 'ai') p.assist = S.set.assist; });
+    const m = new G.Match({ world: o.world, players: pl, to: o.to || 7, scoring: S.set.scoring, wx: o.wx, hazards: o.haz, powers: o.powers ?? o.haz, mod: o.mod, rules: o.rules, hold: true }); m.players.forEach(p => { if (p.ctl !== 'ai') p.assist = S.set.assist; });
     play.retry = () => play.match(o); play.quit = o.quit || (() => ui().show('menu'));
     enter(new G.MatchView({ match: m, world: o.world, wx: o.wx, custom: o.custom, title: o.title, onEnd: () => { leave(); const win = m.winner === 0; if (!o.versus) commit(m, win, o); o.onEnd(win, m); } })); G.music(o.song || o.world); G.tipOnce?.(); if (o.rules === 'official') G.train.hit('official');
   };
@@ -139,7 +139,7 @@
       } }));
     } else {
       const d = G.DRILLS.find(x => x.id === 'target');
-      begin(new G.MatchView({ match: G.makeDrill(d, w, !c.powers), world: w, drill: d, title: d.n, online: { board: n => { if (n !== last) P.send({ sc: last = n, all: 1 }); return others.map(i => pl[i].name + ' ' + (res[i] === null ? 'left' : sc[i])).join(' · '); } }, onEnd: v => {
+      begin(new G.MatchView({ match: G.makeDrill(d, w, !c.powers, false), world: w, drill: d, title: d.n, online: { board: n => { if (n !== last) P.send({ sc: last = n, all: 1 }); return others.map(i => pl[i].name + ' ' + (res[i] === null ? 'left' : sc[i])).join(' · '); } }, onEnd: v => {
         const n = v.dr.score, rec = n > S.bestTarget; if (n) { S.bestTarget = Math.max(S.bestTarget, n); G.tally('target', n, true); G.did('target', '', n); G.hs = [{ when: 'all', k: 'target', v: S.bestTarget, best: rec, t: (rec ? '' : 'Your best: ') + S.bestTarget + ' in Target practice' }]; } G.save(); finish(n);
       } }));
     }
