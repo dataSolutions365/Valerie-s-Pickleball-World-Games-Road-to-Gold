@@ -46,7 +46,7 @@ The Training strip on the main menu opens a checklist that takes a player around
 
 Results go to `testers` and short error notes to `errors`. Only admins can read them, on the Admin screen, which also has a testing mode that opens every world and item without touching the high scores. An admin is an account whose user id has a document in the `staff` collection. Add or remove those in the Firebase console; the game cannot.
 
-The Admin screen opens on Plan (`js/plan.js`): the app plan, then the questions to settle, where admins write notes and answers that the others see right away. The plan's text is not in this repository, because the repository is public. It is in the database at `plan/current`, in the simple format described at the top of `js/plan.js`, and is changed from the Firebase console. Notes are in `plannotes`. Only admins can read either.
+The Admin screen opens on Plan (`js/plan.js`): the app plan, then the questions to settle, where admins write notes and answers, and add questions of their own, that the others see right away. The plan's text is not in this repository, because the repository is public. It is in the database at `plan/current`, in the simple format described at the top of `js/plan.js`, and is changed from the Firebase console. Notes are in `plannotes`. What each admin has read is part of their own save, as `S.seen.plan`. Only admins can read either.
 
 ## Run it on your computer
 

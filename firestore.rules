@@ -130,8 +130,8 @@ service cloud.firestore {
     // Notes and answers under the plan's questions. Admins read them all, and each can only write and delete their own.
     match /plannotes/{id} {
       function said(d) {
-        return d.keys().hasOnly(['q', 'kind', 'text', 'name', 'uid', 'at']) && d.uid == request.auth.uid && word(d.name) && d.at == request.time
-          && d.kind in ['note', 'answer', 'ask', 'open'] && d.q is string && d.q.matches('^[a-z0-9-]{1,30}$')
+        return d.keys().hasOnly(['q', 'kind', 'text', 'name', 'uid', 'at', 'g']) && d.uid == request.auth.uid && word(d.name) && d.at == request.time
+          && d.kind in ['note', 'answer', 'ask', 'open', 'question'] && (!('g' in d) || (d.kind == 'question' && d.g is string && d.g.size() <= 60)) && d.q is string && d.q.matches('^[a-z0-9-]{1,30}$')
           && d.text is string && d.text.size() > 0 && d.text.size() <= 2000;
       }
       allow read: if admin() || (request.auth != null && resource.data.uid == request.auth.uid);

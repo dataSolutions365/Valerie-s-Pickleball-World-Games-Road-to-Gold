@@ -2,10 +2,11 @@
 // for notes and an answer under each one. None of the plan's text is in this file, because this repository is public.
 // It is read from plan/current in the database, and notes from plannotes. Only admins can read either (firestore.rules).
 //
-// plan/current has two text fields. info: "# id | Title" starts a section, "## " a smaller heading, "- " a bullet,
+// plan/current has text fields. info: "# id | Title" starts a section, "## " a smaller heading, "- " a bullet,
 // "| a | b |" a table row (the first one is the heading), anything else is a paragraph. questions: "= Name" starts a
-// group, "? id | section id | Question" a question, and the line after it is the suggestion. Both allow **bold** and
+// group, "? id | section id | Question" a question, and the lines after it explain it, one paragraph each. Both allow **bold** and
 // [words](https://address). Changing a question's id detaches its notes.
+// more, if there is one, adds to the end of sections in info: "# id" says which.
 (() => {
   const net = G.net, esc = s => G.esc(s), $ = (s, r) => r.querySelector(s), $$ = (s, r) => [...r.querySelectorAll(s)];
   const drafts = {}; let stop = null; // what someone was typing survives leaving the page
@@ -24,11 +25,11 @@
   };
   const parse = d => {
     const secs = [], groups = []; let q = null;
-    for (const s of String(d.info || '').split('\n')) if (s.startsWith('# ')) { const [id, t] = s.slice(2).split(' | '); secs.push({ id, t, L: [] }); } else secs.at(-1)?.L.push(s);
+    let at = null; for (const s of (String(d.info || '') + '\n' + String(d.more || '')).split('\n')) if (s.startsWith('# ')) { const [id, t] = s.slice(2).split(' | '); at = secs.find(x => x.id === id); if (!at) secs.push(at = { id, t: t || id, L: [] }); } else at?.L.push(s);
     for (const s of String(d.questions || '').split('\n')) {
       if (s.startsWith('= ')) groups.push({ t: s.slice(2), Q: [] });
-      else if (s.startsWith('? ')) { const [id, sec, t] = s.slice(2).split(' | '); groups.at(-1).Q.push(q = { id, sec, t, tip: '' }); }
-      else if (q && s.trim()) q.tip += (q.tip ? ' ' : '') + s.trim();
+      else if (s.startsWith('? ')) { const [id, sec, t] = s.slice(2).split(' | '); groups.at(-1).Q.push(q = { id, sec, t, tip: [] }); }
+      else if (q && s.trim()) q.tip.push(s.trim());
     }
     return { secs, groups, all: groups.flatMap(g => g.Q) };
   };
@@ -36,38 +37,59 @@
   // ---------- notes ----------
   // Notes are only ever added or taken back by whoever wrote them. A question's answer is its newest note of the kind
   // 'answer', unless a newer 'open' note opened the question again. 'ask' marks a note meant for Claude.
-  const col = () => net.db.collection('plannotes');
-  const add = (q, kind, text) => { const go = col().add({ q, kind, text, name: G.cleanName(G.S.name), uid: net.user.uid, at: firebase.firestore.FieldValue.serverTimestamp() }); return Promise.race([go.then(() => true), new Promise(r => setTimeout(r, 12000, false))]); };
+  // 'question' is a question an admin added: q is its own new id, text the question and g the name of its group.
+  const IDEAS = 'New ideas', col = () => net.db.collection('plannotes');
+  const add = (q, kind, text, g) => { const go = col().add({ q, kind, text, ...(g ? { g } : {}), name: G.cleanName(G.S.name), uid: net.user.uid, at: firebase.firestore.FieldValue.serverTimestamp() }); return Promise.race([go.then(() => true), new Promise(r => setTimeout(r, 12000, false))]); };
   const when = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const state = (N, id) => { const L = N.filter(n => n.q === id), last = L.filter(n => n.kind === 'answer' || n.kind === 'open').at(-1), ask = L.filter(n => n.kind === 'ask').at(-1); return { L, answer: last?.kind === 'answer' ? last : null, waiting: !!ask && !L.slice(L.indexOf(ask)).some(n => n.uid === 'claude') }; };
+  const state = (N, id) => { const L = N.filter(n => n.q === id && n.kind !== 'question'), last = L.filter(n => n.kind === 'answer' || n.kind === 'open').at(-1), ask = L.filter(n => n.kind === 'ask').at(-1); return { L, answer: last?.kind === 'answer' ? last : null, waiting: !!ask && !L.slice(L.indexOf(ask)).some(n => n.uid === 'claude') }; };
+  // What is new to this admin: notes by others since they last opened that question's notes. Kept in their save (S.seen.plan,
+  // question id to time), so it follows the account from the phone to the computer.
+  const seen = () => { const s = G.S.seen; return s.plan && typeof s.plan === 'object' ? s.plan : s.plan = {}; };
+  const fresh = n => n.uid !== net.user?.uid && n.t > (seen()[n.q] || 0);
+  const read = L => { const s = seen(); for (const n of L) s[n.q] = Math.max(s[n.q] || 0, n.t); G.save(); };
+  const pull = s => s.docs.map(d => { const v = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, ...v, name: v.uid === 'claude' ? 'Claude' : G.cleanName(v.name), t: v.at?.toMillis?.() || Date.now() }; });
+  // How many are new, for the Admin button on the main menu.
+  G.planNews = async () => pull(await col().orderBy('at', 'desc').limit(100).get({ source: 'server' })).filter(fresh).length;
   const KIND = { answer: 'Answer', ask: 'For Claude', open: 'Opened again' };
 
   G.planTab = async box => {
     stop?.(); stop = null;
     const doc = await net.db.doc('plan/current').get({ source: 'server' }); if (!box.isConnected) return;
     if (!doc.exists) { box.innerHTML = '<p>The plan hasn’t been added yet.</p>'; return; }
-    const P = parse(doc.data()), secOf = id => P.secs.find(s => s.id === id), about = id => P.all.filter(q => q.sec === id); let N = [], from = '';
-    box.innerHTML = `<div class="plan"><p>The information is on top and the questions are at the bottom. Tap a heading to open it.</p><button class="btn blue wide" data-qs>Go to the questions</button>
+    const P = parse(doc.data()), secOf = id => P.secs.find(s => s.id === id), about = id => P.all.filter(q => q.sec === id); P.groups.push({ t: IDEAS, Q: [] }); let N = [], from = '', show = 'all'; const NEW = new Set(); // notes labelled New until the page is left
+    box.innerHTML = `<div class="plan"><p>The information is on top and the questions are at the bottom. Tap a heading to open it.</p><button class="btn blue wide" data-qs></button>
       ${P.secs.map(s => `<details id="pi-${esc(s.id)}"><summary>${esc(s.t)}</summary><div class="body"><button class="btn wide" data-ret hidden>Back to the question</button>${blocks(s.L)}${about(s.id).length ? `<button class="btn plain wide" data-ab="${esc(s.id)}">${about(s.id).length === 1 ? 'See the question' : `See the ${about(s.id).length} questions`} about this</button>` : ''}</div></details>`).join('')}
-      <h3 id="pq">Questions to settle</h3><p><b data-n></b> Everyone who is an admin sees the same notes, and new ones show up by themselves.</p><p class="note">Ask Claude marks a note as a question for Claude. Claude doesn’t get an alert, so say “check our notes” in the project chat too.</p>
-      ${P.groups.map(g => `<h4>${esc(g.t)}</h4>${g.Q.map(q => `<div class="pq" id="pq-${esc(q.id)}" data-q="${esc(q.id)}"><b>${esc(q.t)}</b>${q.tip ? `<p>${line(q.tip)}</p>` : ''}<div data-a></div><div class="row">${secOf(q.sec) ? `<button class="btn" data-rd="${esc(q.sec)}">Read about this</button>` : ''}<button class="btn" data-nt aria-expanded="false"></button></div>
-        <div class="talk" hidden><div data-l></div><textarea rows="3" maxlength="2000" aria-label="Your note" placeholder="Write a note or an answer"></textarea><div class="row"><button class="btn blue" data-k="note">Add note</button><button class="btn green" data-k="answer">Save as our answer</button><button class="btn" data-k="ask">Ask Claude</button></div><p class="err" hidden></p></div></div>`).join('')}`).join('')}
+      <h3 id="pq">Questions to settle</h3><p><b data-n></b> Everyone who is an admin sees the same notes, and new ones show up by themselves.</p><button class="btn green wide" data-add="${P.groups.length - 1}">+ Add a question</button><div class="tabs" data-f></div><button class="btn plain wide" data-all hidden>Mark all notes as read</button><p data-none hidden></p><p class="note">Ask Claude marks a note as a question for Claude. Claude doesn’t get an alert, so say “check our notes” in the project chat too.</p>
+      ${P.groups.map((g, i) => `<div class="grp"><h4 data-g>${esc(g.t)}<span></span></h4>${g.t === IDEAS ? '<p>Anything else you want to figure out goes here.</p>' : ''}<div class="qs"></div><button class="btn plain wide" data-add="${i}">+ Add a question here</button></div>`).join('')}
       <button class="btn plain wide" data-cp>Copy all questions and notes</button></div>`;
     const go = (el, mark = [el]) => { $$('.lit', box).forEach(e => e.classList.remove('lit')); mark.forEach(e => e.classList.add('lit')); el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
     $('[data-qs]', box).onclick = () => go($('#pq', box), []);
-    $$('[data-rd]', box).forEach(b => b.onclick = () => { const d = $('#pi-' + b.dataset.rd, box); from = b.closest('.pq').id; $$('[data-ret]', box).forEach(r => r.hidden = !d.contains(r)); d.open = true; go(d); });
+    // Filters. What a filter shows is worked out when it is tapped, so a question doesn't vanish while someone is reading it.
+    const isNew = id => N.some(n => n.q === id && fresh(n)), F = { all: ['All', () => true], new: ['New', isNew], open: ['Needs an answer', id => !state(N, id).answer], done: ['Answered', id => !!state(N, id).answer] };
+    const pick = k => {
+      show = k; const ids = P.all.map(q => q.id).filter(F[k][1]); $$('.pq', box).forEach(el => el.hidden = !ids.includes(el.dataset.q));
+      $$('[data-g]', box).forEach((h, i) => h.parentNode.hidden = k !== 'all' && !P.groups[i].Q.some(q => ids.includes(q.id)));
+      const no = $('[data-none]', box); no.hidden = !!ids.length; no.textContent = { new: 'Nothing new. You have read every note.', open: 'Every question has an answer.', done: 'No answers yet.' }[k] || ''; draw();
+    };
+    $('[data-all]', box).onclick = () => { read(N); draw(); };
     $$('[data-ret]', box).forEach(b => b.onclick = () => { b.hidden = true; go($('#' + from, box)); });
-    $$('[data-ab]', box).forEach(b => b.onclick = () => { const L = about(b.dataset.ab).map(q => $('#pq-' + q.id, box)); go(L[0], L); });
+    $$('[data-ab]', box).forEach(b => b.onclick = () => { pick('all'); const L = about(b.dataset.ab).map(q => $('#pq-' + q.id, box)); go(L[0], L); });
 
+    const remove = (title, text, id) => G.ui.modal({ title, text, yes: 'Delete', red: true, over: true, no: () => G.ui.closeModal(), go: async y => { y.disabled = true; try { await col().doc(id).delete(); G.ui.closeModal(); } catch (e) { y.disabled = false; G.ui.modalError(net.why(e)); } } });
     const draw = () => {
-      const done = P.all.filter(q => state(N, q.id).answer).length; $('[data-n]', box).textContent = `${done} of ${P.all.length} answered.`;
+      const done = P.all.filter(q => state(N, q.id).answer).length, news = P.all.filter(q => isNew(q.id)).length; $('[data-n]', box).textContent = `${done} of ${P.all.length} answered.`;
+      $('[data-qs]', box).textContent = news ? `Go to the questions (${news} new)` : 'Go to the questions'; $('[data-all]', box).hidden = !news;
+      const f = $('[data-f]', box); f.innerHTML = Object.entries(F).map(([k, [n, t]]) => `<button data-k="${k}" class="${k === show ? 'on' : ''}" aria-pressed="${k === show}">${n} (${P.all.filter(q => t(q.id)).length})</button>`).join(''); $$('button', f).forEach(b => b.onclick = () => pick(b.dataset.k));
+      $$('[data-g] span', box).forEach((s, i) => { const Q = P.groups[i].Q; s.textContent = !Q.length ? '' : `${Q.filter(q => state(N, q.id).answer).length} of ${Q.length} answered`; });
       $$('.pq', box).forEach(el => {
         const { L, answer, waiting } = state(N, el.dataset.q), n = L.filter(x => x.kind !== 'open').length, a = $('[data-a]', el), l = $('[data-l]', el);
-        el.classList.toggle('done', !!answer);
+        const nw = N.filter(x => x.q === el.dataset.q && fresh(x)), last = L.filter(x => x.kind !== 'open').at(-1);
+        el.classList.toggle('done', !!answer); $('[data-t]', el).innerHTML = (answer ? '<i class="ok">Answered</i>' : '<i>Needs an answer</i>') + (nw.length ? `<i class="nw">${nw.some(x => x.kind === 'question') ? 'New question' : nw.some(x => x.kind === 'answer') ? 'New answer' : nw.length > 1 ? nw.length + ' new notes' : 'New note'}</i>` : '');
         a.innerHTML = answer ? `<p class="ans"><strong>Our answer:</strong> ${esc(answer.text)}<span>${esc(answer.name)}, ${esc(when(answer.t))}</span></p>` : waiting ? '<p class="note">Waiting for Claude</p>' : '';
-        $('[data-nt]', el).textContent = n ? `Notes (${n})` : 'Answer or add a note';
-        l.innerHTML = L.map(x => `<div class="pn ${x.uid === 'claude' ? 'ai' : ''}"><b>${esc(x.name)}</b> <span>${esc(when(x.t))}${KIND[x.kind] ? ' · ' + KIND[x.kind] : ''}</span>${x.kind === 'open' ? '' : `<p>${esc(x.text)}</p>`}${x.uid === net.user?.uid ? `<button data-rm="${esc(x.id)}">Delete</button>` : ''}</div>`).join('') + (answer ? '<button class="btn plain wide" data-op>Open this question again</button>' : '');
-        $$('[data-rm]', l).forEach(b => b.onclick = () => G.ui.modal({ title: 'Delete this note?', text: 'It disappears for everyone. This cannot be undone.', yes: 'Delete', red: true, over: true, no: () => G.ui.closeModal(), go: async y => { y.disabled = true; try { await col().doc(b.dataset.rm).delete(); G.ui.closeModal(); } catch (e) { y.disabled = false; G.ui.modalError(net.why(e)); } } }));
+        if (last && last !== answer && $('.talk', el).hidden) a.innerHTML += `<p class="last"><strong>Latest from ${esc(last.name)}:</strong> ${esc(last.text)}</p>`;
+        $('[data-nt]', el).textContent = n ? $('.talk', el).hidden ? `Read the notes (${n})` : 'Hide the notes' : 'Answer or add a note';
+        l.innerHTML = L.map(x => `<div class="pn ${x.uid === 'claude' ? 'ai' : ''}"><b>${esc(x.name)}</b> <span>${esc(when(x.t))}${KIND[x.kind] ? ' · ' + KIND[x.kind] : ''}</span>${NEW.has(x.id) || fresh(x) ? ' <i class="nw">New</i>' : ''}${x.kind === 'open' ? '' : `<p>${esc(x.text)}</p>`}${x.uid === net.user?.uid ? `<button data-rm="${esc(x.id)}">Delete</button>` : ''}</div>`).join('') + (answer ? '<button class="btn plain wide" data-op>Open this question again</button>' : '');
+        $$('[data-rm]', l).forEach(b => b.onclick = () => remove('Delete this note?', 'It disappears for everyone. This cannot be undone.', b.dataset.rm));
         const o = $('[data-op]', l); if (o) o.onclick = () => { o.disabled = true; send(el, 'open', 'Opened again').finally(() => o.disabled = false); };
       });
     };
@@ -75,22 +97,53 @@
       const er = $('.talk>.err', el); er.hidden = true;
       try { if (!await add(el.dataset.q, kind, text)) { er.textContent = 'Still sending. It is saved once you are back online, so keep the game open.'; er.hidden = false; } return true; } catch (e) { er.textContent = net.why(e); er.hidden = false; return false; }
     };
-    $$('.pq', box).forEach(el => {
-      const id = el.dataset.q, t = $('textarea', el), talk = $('.talk', el), nt = $('[data-nt]', el); t.value = drafts[id] || ''; t.oninput = () => drafts[id] = t.value;
-      nt.onclick = () => { talk.hidden = !talk.hidden; nt.setAttribute('aria-expanded', !talk.hidden); }; if (drafts[id]) nt.onclick();
+    // One question. Used for the plan's own and for those the admins add.
+    const card = q => {
+      const el = document.createElement('div'); el.className = 'pq'; el.id = 'pq-' + q.id; el.dataset.q = q.id;
+      el.innerHTML = `<div class="tags" data-t></div><b>${esc(q.t)}</b>${q.tip.map(s => `<p>${line(s)}</p>`).join('')}${q.by ? `<p class="note">Added by ${esc(q.by.name)}, ${esc(when(q.by.t))}</p>` : ''}<div data-a></div><div class="row">${secOf(q.sec) ? '<button class="btn" data-rd>Read about this</button>' : ''}<button class="btn" data-nt aria-expanded="false"></button>${q.by && q.by.uid === net.user?.uid ? '<button class="btn" data-dq>Delete question</button>' : ''}</div>
+        <div class="talk" hidden><div data-l></div><textarea rows="3" maxlength="2000" aria-label="Your note" placeholder="Write a note or an answer"></textarea><div class="row"><button class="btn blue" data-k="note">Add note</button><button class="btn green" data-k="answer">Save as our answer</button><button class="btn" data-k="ask">Ask Claude</button></div><p class="err" hidden></p></div>`;
+      const rd = $('[data-rd]', el); if (rd) rd.onclick = () => { const d = $('#pi-' + q.sec, box); from = el.id; $$('[data-ret]', box).forEach(r => r.hidden = !d.contains(r)); d.open = true; go(d); };
+      const dq = $('[data-dq]', el); if (dq) dq.onclick = () => remove('Delete this question?', 'The question and any notes under it disappear for everyone. This cannot be undone.', q.by.id);
+      const id = q.id, t = $('textarea', el), talk = $('.talk', el), nt = $('[data-nt]', el); t.value = drafts[id] || ''; t.oninput = () => drafts[id] = t.value;
+      const look = () => { const L = N.filter(n => n.q === id), nw = L.filter(fresh); if (talk.hidden || !nw.length) return; nw.forEach(n => NEW.add(n.id)); read(L); };
+      const flip = () => { talk.hidden = !talk.hidden; nt.setAttribute('aria-expanded', !talk.hidden); }; if (drafts[id]) flip();
+      nt.onclick = () => { flip(); look(); draw(); }; talk.onfocusin = () => { const had = N.some(n => n.q === id && fresh(n)); look(); if (had) draw(); };
       const B = $$('[data-k]', el); B.forEach(b => b.onclick = async () => {
         const v = t.value.trim(); if (!v) { t.focus(); return; } B.forEach(x => x.disabled = true); t.readOnly = true;
         if (await send(el, b.dataset.k, v)) { t.value = ''; delete drafts[id]; } B.forEach(x => x.disabled = false); t.readOnly = false;
       });
+      return el;
+    };
+    // Puts every question in its group and keeps up with those added or deleted meanwhile, without touching the other cards.
+    const sync = () => {
+      const added = N.filter(n => n.kind === 'question').map(n => ({ id: n.q, sec: '', t: n.text, tip: [], by: n, g: n.g }));
+      P.groups.forEach((g, i) => {
+        g.Q = [...g.Q.filter(q => !q.by), ...added.filter(q => q.g === g.t || (g.t === IDEAS && !P.groups.some(x => x.t === q.g)))];
+        const at = $$('.qs', box)[i], ids = g.Q.map(q => 'pq-' + q.id); [...at.children].forEach(c => ids.includes(c.id) || c.remove()); g.Q.forEach(q => $('#pq-' + q.id, at) || at.append(card(q)));
+      });
+      P.all = P.groups.flatMap(g => g.Q);
+    };
+    // Adding a question: from the button on top, or from the end of a group, which is then already chosen.
+    const ask = i => G.ui.modal({
+      title: 'Add a question', over: true, yes: 'Add it', no: () => G.ui.closeModal(),
+      html: `<label class="f"><span>What do we need to figure out?</span><textarea id="aq" rows="3" maxlength="300" placeholder="Type your question or idea">${esc(drafts.new || '')}</textarea></label><label class="f"><span>Where does it belong?</span><select id="ag">${P.groups.map((g, j) => `<option value="${j}" ${j === i ? 'selected' : ''}>${esc(g.t)}</option>`).join('')}</select></label>`,
+      wire: d => { const t = $('#aq', d); t.oninput = () => drafts.new = t.value; setTimeout(() => t.focus(), 50); },
+      go: async (b, d) => {
+        const t = $('#aq', d).value.trim(), g = P.groups[+$('#ag', d).value].t, id = 'own-' + [...crypto.getRandomValues(new Uint8Array(12))].map(x => (x % 36).toString(36)).join(''); if (!t) return G.ui.modalError('Type your question first.');
+        b.disabled = true; try { await add(id, 'question', t, g); } catch (e) { b.disabled = false; return G.ui.modalError(net.why(e)); }
+        delete drafts.new; G.ui.closeModal(); if (!box.isConnected) return; pick('all'); const el = $('#pq-' + id, box); if (el) go(el);
+      },
     });
+    $$('[data-add]', box).forEach(b => b.onclick = () => ask(+b.dataset.add));
+
     $('[data-cp]', box).onclick = async () => {
       const text = P.groups.map(g => g.t.toUpperCase() + '\n\n' + g.Q.map(q => { const { L, answer } = state(N, q.id); return `${q.t}\n${answer ? 'Our answer: ' + answer.text : 'Not answered yet'}${L.map(n => `\n- ${n.name}, ${when(n.t)}${KIND[n.kind] ? ' (' + KIND[n.kind] + ')' : ''}: ${n.text}`).join('')}`; }).join('\n\n')).join('\n\n\n');
       try { await navigator.clipboard.writeText(text); G.toast('Copied', 'Paste it anywhere', 'flag'); } catch (e) { G.toast('Could not copy', 'Your browser did not allow it', 'flag'); }
     };
-    draw();
+    sync(); draw();
     const off = stop = col().orderBy('at').limitToLast(1000).onSnapshot(s => {
       if (!box.isConnected) { off(); return; }
-      N = s.docs.map(d => { const v = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, ...v, name: v.uid === 'claude' ? 'Claude' : G.cleanName(v.name), t: v.at?.toMillis?.() || Date.now() }; }); draw();
+      N = pull(s); sync(); draw();
     }, e => { if (box.isConnected) $('[data-n]', box).textContent = 'The notes could not be loaded. ' + net.why(e); });
   };
 })();
