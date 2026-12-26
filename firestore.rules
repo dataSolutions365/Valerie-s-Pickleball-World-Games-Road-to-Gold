@@ -125,6 +125,20 @@ service cloud.firestore {
       allow create, update: if request.auth != null && id.matches('^[A-Za-z0-9]+_1?[0-9]$') && id.split('_')[0] == request.auth.uid && note(request.resource.data);
     }
 
+    // The Plan page on the Admin screen. The plan itself is put here from outside the game, so the game can only read it.
+    match /plan/{id} { allow get: if admin(); }
+    // Notes and answers under the plan's questions. Admins read them all, and each can only write and delete their own.
+    match /plannotes/{id} {
+      function said(d) {
+        return d.keys().hasOnly(['q', 'kind', 'text', 'name', 'uid', 'at']) && d.uid == request.auth.uid && word(d.name) && d.at == request.time
+          && d.kind in ['note', 'answer', 'ask', 'open'] && d.q is string && d.q.matches('^[a-z0-9-]{1,30}$')
+          && d.text is string && d.text.size() > 0 && d.text.size() <= 2000;
+      }
+      allow read: if admin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create: if admin() && said(request.resource.data);
+    }
+
     // Admins, by user id. Added only from the Firebase console, never from the game.
     match /staff/{uid} { allow get: if me(uid); }
 

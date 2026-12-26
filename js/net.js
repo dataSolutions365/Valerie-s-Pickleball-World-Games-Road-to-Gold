@@ -96,7 +96,7 @@
   const traces = async u => {
     const id = u.uid, day = t => Math.floor((t - 216e5) / 864e5), ids = new Set([S.per.d?.id, S.per.w?.id, ...S.per.old].filter(Boolean)), first = day(Date.parse(u.metadata.creationTime) || Date.now()) - 1;
     for (let d = first; d <= day(Date.now()) + 1; d++) ids.add('d' + d).add('w' + Math.floor((d - 4) / 7));
-    const found = await Promise.all([['rooms', 'host'], ['rooms', 'guest'], ['invites', 'from'], ['invites', 'to']].map(([c, f]) => slow(db.collection(c).where(f, '==', id).get({ source: 'server' }))));
+    const found = await Promise.all([['rooms', 'host'], ['rooms', 'guest'], ['invites', 'from'], ['invites', 'to'], ['plannotes', 'uid']].map(([c, f]) => slow(db.collection(c).where(f, '==', id).get({ source: 'server' }))));
     return [...new Set([...['saves', 'testers', 'boards', 'activity', 'online'].map(c => c + '/' + id), ...Array.from({ length: 20 }, (_, n) => 'errors/' + id + '_' + n), ...[...ids].map(p => 'periods/' + p + '/rows/' + id), ...found.flatMap(q => q.docs.map(d => d.ref.path))])];
   };
   const clearTraces = async u => { const all = await traces(u); for (let i = 0; i < all.length; i += 400) { const b = db.batch(); for (const p of all.slice(i, i + 400)) b.delete(db.doc(p)); await slow(b.commit()); } };
