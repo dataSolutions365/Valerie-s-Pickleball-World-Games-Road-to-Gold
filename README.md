@@ -26,15 +26,20 @@ Matches use one of two sets of rules, picked on the career, tournament, multipla
 
 ## Controls
 
-| Action | Keyboard | Phone |
-| --- | --- | --- |
-| Move | W A S D or arrow keys | Drag on the left side |
-| Swing, serve, or jump | J or Space | Main button |
-| Dink, or talk | K | Second button |
-| Lob | L | Third button |
-| Jump, dive, trick shot or fire slam | I or Q | Jump button |
-| Use power-up | E | Power-up button |
-| Pause | Esc or P | Pause button |
+| Action | Keyboard | Mouse (matches and drills) | Phone |
+| --- | --- | --- | --- |
+| Move | W A S D or arrow keys | Point at your side of the court | Drag on the left side |
+| Aim | Hold left or right | Point left, middle or right | Hold the stick left or right |
+| Swing, serve, or jump | J or Space | Left click | Main button |
+| Dink, or talk | K | Right click | Second button |
+| Lob | L | Wheel click | Third button |
+| Jump, dive, trick shot or fire slam | I or Q | Jump button on the screen | Jump button |
+| Use power-up | E | Power-up button on the screen | Power-up button |
+| Pause | Esc or P | Pause button | Pause button |
+
+Holding Swing in a rally fills a power bar, and letting go hits the ball harder. If the ball arrives first it is hit anyway, a little less cleanly. In the red part of the bar the ball is easier to hit out. The numbers are in `G.HOLD` in `js/sim.js`. It is on where a match has `hold: true`: everything except online games.
+
+On a computer the phone's buttons also show during matches and can be clicked. While the pointer is over a button the player stops following it, Run assist does the running, and shots go to the middle unless an arrow key is held. Mouse play can be turned off in Settings, and is off with two players on one keyboard.
 
 Before you serve, press Lob to switch between the serve styles you have unlocked. To serve, hold the swing button and let go while the marker is in the green. With two players on one keyboard, player one uses W A S D with F, G, H and T, and player two uses the arrow keys with comma, period, slash and M. Gamepads are supported too, but have not been tested yet.
 

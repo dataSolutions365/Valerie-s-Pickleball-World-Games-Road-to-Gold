@@ -165,3 +165,15 @@ test('weekly points and the Road to Gold: what a win is worth, and where the bal
 });
 test('a birthday counts once its month is over', () => { const at = (b, y, m, d) => G.ageFrom(b, new Date(y, m - 1, d)); assert.deepEqual([at('2014-05', 2027, 5, 31), at('2014-05', 2027, 6, 1), at('2013-12', 2026, 12, 31), at('2013-12', 2027, 1, 1), at('2014-01', 2027, 1, 31), at('2014-01', 2027, 2, 1)], [12, 13, 12, 13, 12, 13]); });
 test('age groups: only under 13 counts as a child', () => { assert.deepEqual([1, 12, 13, 15, 16, 17, 18, 90].map(G.ageGroup), ['under 13', 'under 13', '13-15', '13-15', '16-17', '16-17', '18+', '18+']); });
+test('holding Swing hits harder, a tap does not, and only where it is switched on', () => {
+  const setup = hold => { const m = make('arena', 1, 1, false, 'rally', { hold, wx: ['clear', '', 0] }), p = m.players[0]; m.step(1 / 120); p.ctl = 'me'; p.assist = true; m.state = 'rally'; Object.assign(p, { x: 0, z: 6.4, control: .95 }); Object.assign(m.ball, { live: true, served: true, last: 1, by: m.players[1], bounces: 0, hits: 4, x: .3, y: 1.4, z: -5, vx: 0, vy: 4.6, vz: 8.6, ax: 0 }); m.predict(); m.think(); return m; };
+  const play = (hold, from, to) => { const m = setup(hold), p = m.players[0], t0 = m.t; let up = 0, down = 0, hit; while (!hit && m.t < t0 + 3) { if (!down && m.t - t0 >= from) { m.press(p, 'drive'); down = 1; } if (!up && m.t - t0 >= to) { m.release(p); up = 1; } m.step(1 / 120); hit = m.events.find(e => e.e === 'hit'); } assert(hit, [hold, from, to].join()); assert.equal(p.hold, hold ? null : p.hold); return { pw: hit.pw || 0, q: hit.q, v: Math.hypot(m.ball.vx, m.ball.vz), at: m.t - t0 }; };
+  const { at } = play(true, .1, 9); // held until the ball arrives
+  const tap = play(true, at - .1, at - .02), some = play(true, at - .55, at - .06), full = play(true, .05, 9), off = play(false, at - .1, at - .02);
+  assert.equal(tap.pw, 0); assert(some.pw > .2 && some.pw < .8, some.pw); assert.equal(full.pw, 1); assert(full.v > tap.v + .3, full.v + ' ' + tap.v); assert.equal(off.pw, 0); assert(some.q >= full.q); // letting go in time is cleaner than being caught by the ball
+  // Holding never makes a fault by itself: with Run assist off it waits for a ball that must bounce first.
+  const m = setup(true), p = m.players[0]; p.assist = false; m.ball.hits = 2; Object.assign(m.ball, { x: p.x + .3, z: p.z, y: 1, vz: .1, vy: 0 }); m.press(p); m.step(1 / 120); assert.equal(m.state, 'rally'); assert(m.ball.live);
+});
+test('a serve goes toward the side the server points to, for both teams', () => {
+  for (const T of [0, 1]) { const land = x => { let s = 0; for (let i = 0; i < 20; i++) { const m = make('arena', 1, 1, false, 'rally', { firstServe: T, wx: ['clear', '', 0] }), p = m.players[T]; m.step(1 / 120); p.ctl = 'me'; p.in.x = x; m.press(p); m.meter.v = .7; m.meter.go = true; m.step(1 / 120); s += m.landing.x; } return s / 20; }; assert(land(1) > land(-1) + 1, 'team ' + T); }
+});
