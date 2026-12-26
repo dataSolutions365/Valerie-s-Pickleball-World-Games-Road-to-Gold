@@ -46,6 +46,8 @@ The Training strip on the main menu opens a checklist that takes a player around
 
 Results go to `testers` and short error notes to `errors`. Only admins can read them, on the Admin screen, which also has a testing mode that opens every world and item without touching the high scores. An admin is an account whose user id has a document in the `staff` collection. Add or remove those in the Firebase console; the game cannot.
 
+The Admin screen opens on Plan (`js/plan.js`): the app plan, then the questions to settle, where admins write notes and answers that the others see right away. The plan's text is not in this repository, because the repository is public. It is in the database at `plan/current`, in the simple format described at the top of `js/plan.js`, and is changed from the Firebase console. Notes are in `plannotes`. Only admins can read either.
+
 ## Run it on your computer
 
 There is no build step. Serve the folder with any static web server and open the address it prints:
@@ -99,7 +101,7 @@ The title screen asks everyone's birth month and year once, before anything conn
 
 Any new feature that talks to a server must go through `net.start`, and be hidden when `G.kid()` is true.
 
-Deleting an account (Settings) asks for the password or a new Google sign-in first. Then `net.erase` removes the save, high scores, activity, online note, training results, error notes, challenges and match rooms, and last the account. If the game stores anything new online, add it to `traces` in `js/net.js`.
+Deleting an account (Settings) asks for the password or a new Google sign-in first. Then `net.erase` removes the save, high scores, activity, online note, training results, error notes, plan notes, challenges and match rooms, and last the account. If the game stores anything new online, add it to `traces` in `js/net.js`.
 
 ## Firebase
 
