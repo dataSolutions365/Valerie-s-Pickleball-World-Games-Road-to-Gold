@@ -44,8 +44,8 @@
       const o = this.o, m = this.m; if (o.demo) return; $('hud').hidden = false; $('hud').className = o.drill ? 'drill' : ''; $('skip').hidden = true; $('skip').onclick = () => this.skipDance();
       const nm = t => { const tm = m.players.filter(p => p.team === t); return tm.length > 1 ? G.esc(t === (this.vs < 0 ? 1 : 0) && !o.online ? G.S.team.name : tm.map(p => p.name.split(' ')[0]).join(' & ')) : G.esc(tm[0].name) + '<em>' + G.insignia(tm[0].look) + '</em>'; };
       const a = this.vs < 0 ? 1 : 0; $('nA').innerHTML = nm(a); $('nB').innerHTML = nm(1 - a); $('hudTitle').textContent = o.title || ''; $('banner').textContent = ''; $('banner').className = ''; this.refresh(); $('meter').hidden = $('style').hidden = true; $('btnP').hidden = true;
-      $('wind').hidden = !m.env.wind; $('controls').className = 'match'; $('lblA').textContent = 'Swing'; $('lblB').textContent = 'Dink'; $('lblC').textContent = 'Lob';
-      const k = G.input.local2 ? 'Player 1: WASD, F swing, G dink, H lob, R jump, T power. Player 2: arrows, comma swing, period dink, slash lob, N jump, M power.' : G.input.mouseSet() ? 'Mouse: point to run, point across the net to aim · Left click swing, hold for power · Right click dink · Wheel click lob · Space, K, L and I work too · Esc pause' : 'WASD or arrows move and aim · Space swing, hold for power · K dink · L lob · I ' + (this.me?.chair ? 'hop, reach' : 'jump, dive') + ' or trick · E power-up · Esc pause'; $('keys').textContent = k;
+      $('wind').hidden = !m.env.wind; $('controls').className = 'match'; G.input.mouseMap({ left: 'a', right: 'b', up: 'c', down: 'j', press: 'p' }); $('lblA').textContent = 'Swing'; $('lblB').textContent = 'Dink'; $('lblC').textContent = 'Lob';
+      const k = G.input.local2 ? 'Player 1: WASD, F swing, G dink, H lob, R jump, T power. Player 2: arrows, comma swing, period dink, slash lob, N jump, M power.' : G.input.mouseSet() ? 'Your player follows the mouse · Left click swing, hold for power · Right click dink · Wheel up lob · Wheel down '+(this.me?.chair ? 'hop' : 'jump') + ' · Click wheel power-up · Esc pause' : 'WASD or arrows move and aim · Space swing, hold for power · K dink · L lob · I ' + (this.me?.chair ? 'hop, reach' : 'jump, dive') + ' or trick · E power-up · Esc pause'; $('keys').textContent = k;
     }
     refresh() { const m = this.m, a = this.vs < 0 ? 1 : 0; if (this.o.drill) { $('sA').textContent = this.dr.score; $('sB').textContent = Math.ceil(this.dr.t); $('nA').textContent = 'Score'; $('nB').textContent = 'Seconds left'; if (this.o.online) $('call').textContent = this.o.online.board(this.dr.score); return; } $('sA').textContent = m.score[a]; $('sB').textContent = m.score[1 - a]; $('srvA').className = m.serving === a ? 'srv on' : 'srv'; $('srvB').className = m.serving !== a ? 'srv on' : 'srv'; $('call').textContent = 'First to ' + m.to + ', win by 2 · Call ' + m.callScore(); }
     say(t, sub = '', cls = '') { const b = $('banner'); b.className = ''; void b.offsetWidth; b.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; b.append(s); } b.className = 'go ' + cls; }
@@ -118,8 +118,8 @@
     // ---------- every frame ----------
     update(dt, t) {
       const m = this.m, vs = this.vs, I = G.input.pads;
-      if (!this.o.demo) this.mouseStep(); for (const [p, k] of [[this.me, 0], [this.p2, 1]]) if (p?.hold && !I[k].on.a) m.release(p); // let go while paused
-      if (!this.o.demo) { if (this.o.online?.guest) this.o.online.frame(dt, I[0], vs); else { if (this.me) { this.me.in.x = I[0].x * vs; this.me.in.z = I[0].z * vs; this.me.in.a = I[0].a; this.me.in.stay = I[0].stay; } if (this.p2) { this.p2.in.x = I[1].x; this.p2.in.z = I[1].z; } } }
+      if (!this.o.demo) this.mouseStep(dt); for (const [p, k] of [[this.me, 0], [this.p2, 1]]) if (p?.hold && !I[k].on.a) m.release(p); // let go while paused
+      if (!this.o.demo) { if (this.o.online?.guest) this.o.online.frame(dt, I[0], vs); else { if (this.me) { this.me.in.x = I[0].x * vs; this.me.in.z = I[0].z * vs; this.me.in.a = I[0].a; this.me.in.to = I[0].to; } if (this.p2) { this.p2.in.x = I[1].x; this.p2.in.z = I[1].z; } } }
       m.update(dt); this.o.online?.host && this.o.online.push(dt);
       for (const e of m.events) this.react(e); m.events.length = 0;
       const b = m.ball, far = this.o.drill;
@@ -140,21 +140,18 @@
       if (this.o.drill && !this.done) { this.dr.t -= dt; if (this.dr.t <= 0) { this.done = true; this.o.onEnd?.(this); } }
       if (m.over && !this.done) { if (this.o.demo) { this.done = true; this.o.onEnd?.(m); } else { this.endT -= dt; if (this.endT <= 0 && this.endT > -90) { this.done = true; this.o.onEnd?.(m); } } }
     }
-    // Where the pointer touches the ground. On your side of the net the player runs there. Across the net it only aims, and Run assist does the running.
-    // Side to side it always picks the left, middle or right ring. Over a button there is no pointing: feet to Run assist, aim to the middle.
-    mouseStep() {
-      const I = G.input, M = I.mouse, ok = I.mouseOk() && !this.party, me = this.me, m = this.m; if (this.mouseWas !== ok) { this.mouseWas = ok; document.body.classList.toggle('mouse', ok); }
-      let s = null, spot = null; const g = ok && me && M.on && M.over && this.camera && this.ray(M.x, M.y);
+    // The player always runs to where the pointer touches the ground, or up to the kitchen line when it points across the net.
+    // Moving the mouse left or right as you hit picks the side, like pushing a stick. A blue ring shows the best place to stand.
+    mouseStep(dt) {
+      const I = G.input, M = I.mouse, ok = I.mouseOk() && !this.party, me = this.me, m = this.m, vs = this.vs; let s = null; const g = ok && me && M.on && this.camera && this.ray(M.x, M.y);
+      const u = M.x / G.stage.w, f = this.flick = this.flick || { u, side: 0, t: 0 }; f.u += (u - f.u) * (1 - Math.exp(-dt * 9)); f.t = Math.max(0, f.t - dt); if (Math.abs(u - f.u) > .035) { f.side = Math.sign(u - f.u) * vs; f.t = .5; }
       if (g) {
-        const vs = this.vs, x = G.clamp(g.x, -C.HW - 1.8, C.HW + 1.8), z = g.z * vs, side = Math.abs(g.x) > 1 ? Math.sign(g.x) * .8 : 0; s = { x: 0, z: 0, a: side };
-        if (m.state === 'serve') { const dx = me.side === 0 ? -vs : vs; if (m.server === me && z < 0) s.x = G.clamp((g.x - dx * C.HW / 2) / .95, -1, 1) * vs; } // aims the serve across the box
-        else if (z > .1) {
-          const dx = x - me.x, dz = G.clamp(z, .5, C.HL + 2.5) - me.z * vs, d = Math.hypot(dx, dz), helped = me.assist ?? G.S.set.assist, coming = m.ball.live && m.ball.last !== me.team && performance.now() - M.t > 450;
-          if (!(helped && coming)) { spot = { x, z: vs * G.clamp(z, .5, C.HL + 2.5) }; if (d > .12) { const k = Math.min(1, d * 2.5) / d; s.x = dx * vs * k; s.z = dz * k; } s.stay = true; }
-        }
+        const z = g.z * vs, to = { x: G.clamp(g.x, -C.HW - 1.8, C.HW + 1.8), z: vs * (z > 0 ? G.clamp(z, .5, C.HL + 2.5) : C.K + .3) }, off = to.x - me.x, side = Math.abs(off) > .9 ? Math.sign(off) : f.t ? f.side : 0; s = { x: 0, z: 0, a: side * .8, to };
+        if (m.state === 'serve' && m.server === me) { const dx = me.side === 0 ? -vs : vs; if (z < 0) s.x = G.clamp((g.x - dx * C.HW / 2) / .95, -1, 1) * vs; } // aims the serve across the box
       }
-      I.steerMouse(s);
-      if (!this.spot) { this.spot = mesh(new T.RingGeometry(.13, .2, 24), new T.MeshBasicMaterial({ color: '#7fd0ff', transparent: true, opacity: .9, depthWrite: false }), 0, .034, 0, false); this.spot.rotation.x = -Math.PI / 2; this.scene.add(this.spot); } this.spot.visible = !!spot && m.state === 'rally'; if (spot) this.spot.position.set(spot.x, .034, spot.z);
+      I.steerMouse(ok, s);
+      if (!this.spot) { this.spot = mesh(new T.RingGeometry(.3, .4, 28), new T.MeshBasicMaterial({ color: '#7fd0ff', transparent: true, opacity: .95, depthWrite: false }), 0, .034, 0, false); this.spot.rotation.x = -Math.PI / 2; this.scene.add(this.spot); }
+      const p = s && m.state === 'rally' && m.ball.live && m.ball.last !== me.team && me.plan; this.spot.visible = !!p && !p.leave; if (this.spot.visible) this.spot.position.set(p.x, .034, p.z);
     }
     ray(px, py) { const r = $('c').getBoundingClientRect(), c = this.camera, v = (this.rv = this.rv || new T.Vector3()).set((px - r.left) / r.width * 2 - 1, 1 - (py - r.top) / r.height * 2, .5); c.updateMatrixWorld(); v.unproject(c).sub(c.position); const k = v.y < -.0001 ? Math.min(60, -c.position.y / v.y) : 60; return { x: c.position.x + v.x * k, z: c.position.z + v.z * k }; }
     // The power bar floats over the head of whoever is holding Swing.
@@ -215,7 +212,7 @@
     hudStep(dt) {
       const m = this.m, me = this.me, mt = m.meter; if (m.charge) { this.powerBar(me, $('pw0')); this.powerBar(this.p2, $('pw1')); } if (this.o.drill) this.refresh(); else if (this.refresh2) { this.refresh2 = false; this.refresh(); }
       const show = !!mt && (m.server.ctl === 'me' || m.server.ctl === 'p2'); $('meter').hidden = !show; if (show) $('needle').style.left = mt.v * 100 + '%';
-      const sv = m.state === 'serve' && ['me', 'p2'].includes(m.server.ctl) ? m.server : null, el = $('style'); el.hidden = !sv || !!mt; if (sv) { const key = sv.style + sv.ctl + G.input.touch; if (el.dataset.k !== key) { el.dataset.k = key; el.firstChild.textContent = G.serveStyle(sv.style).n; el.lastChild.textContent = G.input.touch ? 'Tap Serve style to change' : G.input.mouseSet() ? 'Click the wheel or press L to change' : 'Press ' + (sv.ctl === 'p2' ? 'slash' : G.input.local2 ? 'H' : 'L') + ' to change'; } }
+      const sv = m.state === 'serve' && ['me', 'p2'].includes(m.server.ctl) ? m.server : null, el = $('style'); el.hidden = !sv || !!mt; if (sv) { const key = sv.style + sv.ctl + G.input.touch; if (el.dataset.k !== key) { el.dataset.k = key; el.firstChild.textContent = G.serveStyle(sv.style).n; el.lastChild.textContent = G.input.touch ? 'Tap Serve style to change' : G.input.mouseSet() ? 'Roll the wheel up to change' : 'Press ' + (sv.ctl === 'p2' ? 'slash' : G.input.local2 ? 'H' : 'L') + ' to change'; } }
       const lc = sv && sv === me && !mt ? 'Serve style' : 'Lob'; if (this.lc !== lc) { this.lc = lc; $('lblC').textContent = lc; }
       const b = $('btnP'); if (me) { b.hidden = !me.item; if (me.item && b.dataset.k !== me.item) { b.dataset.k = me.item; b.style.background = G.POWERS[me.item].c; $('pIcon').setAttribute('d', G.POWER_PATHS[me.item]); $('lblP').textContent = G.POWERS[me.item].n; } if (!me.item) b.dataset.k = '';
         const k = m.moveFor(me).k || (this.jk === 'slam' || this.jk === 'dive' || this.jk === 'trick' ? '' : 'jump'), j = $('btnJ'); this.jk = k; const ch = me.chair; j.style.visibility = m.state === 'serve' ? 'hidden' : ''; const hot = k && k !== 'jump', n = { slam: 'Fire slam', dive: ch ? 'Reach' : 'Dive', trick: 'Trick shot' }[k] || (ch ? 'Hop' : 'Jump'); if (j.dataset.k !== n) { j.dataset.k = n; $('lblJ').textContent = n; j.classList.toggle('hot', !!hot); if (hot && !this.p2) sfxHint(); } }

@@ -347,20 +347,22 @@
       if (p.hold) { if (p.stun || p.down || this.state !== 'rally') { p.hold = null; p.armed = 0; } else { p.armed = Math.max(p.armed, .2); if (this.charge(p)) p.run = null; } }
       const s = this.sgn(p.team), b = this.ball; let tx = 0, tz = 0, mx = p.in.x, mz = p.in.z, len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; len = 1; }
       p.settle = Math.max(0, (p.settle || 0) - dt);
-      const ai = p.ctl === 'ai', serving = this.state === 'serve', mine = b.live && b.last !== p.team && Math.sign(b.vz || b.z) === s, auto = ai || serving || this.state === 'dead' || (p.assist && (len < .2 && !p.in.stay || p.armed > 0 && p.plan) && (p.plan || len < .2 && !p.in.stay));
+      const ai = p.ctl === 'ai', serving = this.state === 'serve', mine = b.live && b.last !== p.team && Math.sign(b.vz || b.z) === s, to = !ai && !(serving && p === this.server) && p.in.to || null, auto = !to && (ai || serving || this.state === 'dead' || (p.assist && (len < .2 || p.armed > 0 && p.plan) && (p.plan || len < .2)));
       // Steering and aiming share one stick. With Run assist, the feet look after themselves just before a hit and for a moment after it, so the
       // stick only aims. Without it, they keep going the way they were when the button was pressed, so the stick can move to the side you want.
-      const left = p.plan ? p.plan.t - this.t : 9, lining = !ai && p.assist && this.state === 'rally' && !p.mv && (p.settle > 0 || mine && p.plan && !p.plan.leave && left < .75 && Math.hypot(p.plan.x - p.x, p.plan.z - p.z) < p.reach * .7 + p.spd * this.env.speed * Math.max(0, left));
+      // With the mouse (`to`), the player goes where the pointer is, always. Run assist only nudges them the last step when they are
+      // already close. Doing all the running is harder, so they are a fifth quicker, but not online, where everyone runs at the same speed.
+      const left = p.plan ? p.plan.t - this.t : 9, lining = !ai && !to && p.assist && this.state === 'rally' && !p.mv && (p.settle > 0 || mine && p.plan && !p.plan.leave && left < .75 && Math.hypot(p.plan.x - p.x, p.plan.z - p.z) < p.reach * .7 + p.spd * this.env.speed * Math.max(0, left));
       if (!auto && !lining && p.armed > 0 && p.run && len > .2) { mx = p.run.x; mz = p.run.z; }
-      if (auto || lining) {
-        let g = p.home; if (p.plan && !p.plan.leave && this.t >= (p.react || 0) && this.state === 'rally') g = p.plan; else if (ai && !serving && p.team === b.last && this.cfg.powers && !p.item && p.skill > .3) { const o = this.orbs.find(o => Math.sign(o.z) === s && Math.hypot(o.x - p.x, o.z - p.z) < 2.6); if (o) g = o; }
+      if (auto || lining || to) {
+        let g = p.home; if (to) g = p.assist && mine && p.plan && !p.plan.leave && left < .5 && Math.hypot(p.plan.x - to.x, p.plan.z - to.z) < 1.3 ? p.plan : to; else if (p.plan && !p.plan.leave && this.t >= (p.react || 0) && this.state === 'rally') g = p.plan; else if (ai && !serving && p.team === b.last && this.cfg.powers && !p.item && p.skill > .3) { const o = this.orbs.find(o => Math.sign(o.z) === s && Math.hypot(o.x - p.x, o.z - p.z) < 2.6); if (o) g = o; }
         const dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz); if (d > .05) { const k = Math.min(1, d * 4); tx = dx / d * k; tz = dz / d * k; }
-        if (this.patches.length && (!ai || p.skill > .55)) for (const h of this.patches) { // careful feet go around ice and lava when they can
+        if (this.patches.length && (to ? p.assist : !ai || p.skill > .55)) for (const h of this.patches) { // careful feet go around ice and lava when they can
           if (h.kind !== 'frost' && h.kind !== 'lava' || Math.hypot(g.x - h.x, g.z - h.z) < h.r + .1) continue; const hx = h.x - p.x, hz = h.z - p.z, hd = Math.hypot(hx, hz); if (hd < h.r + .7 && hd > .01 && hx * tx + hz * tz > 0) { const c = Math.sign(tx * hz - tz * hx) || 1; tx += hz / hd * -c * -1.2; tz += hx / hd * -c * 1.2; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; }
         }
-        if (!p.mv && this.haz.length) [tx, tz] = this.steer(p, g, tx, tz, ai ? .15 + p.skill * .75 : .8);
+        if (!p.mv && this.haz.length && (!to || p.assist)) [tx, tz] = this.steer(p, g, tx, tz, ai ? .15 + p.skill * .75 : .8);
       } else { tx = mx; tz = mz; if (p.assist && len > .2 && !p.mv && !p.y && this.haz.length) [tx, tz] = this.steer(p, { x: p.x + tx * 3, z: p.z + tz * 3 }, tx, tz, .7); }
-      let sp = p.spd * this.env.speed * (p.fx.shoes ? 1.5 : 1) * (p.slow ? .5 : 1) * (p.stun || p.down ? 0 : 1) * (serving || this.state === 'dead' ? .85 : 1), grip = this.env.grip; sp *= this.ground(p, dt); if (p.icy) grip = Math.min(grip, .9); if (p.push > 0) { p.push -= dt; p.z += s * 4.6 * dt; }
+      let sp = p.spd * (to && this.cfg.hold ? 1.2 : 1) * this.env.speed * (p.fx.shoes ? 1.5 : 1) * (p.slow ? .5 : 1) * (p.stun || p.down ? 0 : 1) * (serving || this.state === 'dead' ? .85 : 1), grip = this.env.grip; sp *= this.ground(p, dt); if (p.icy) grip = Math.min(grip, .9); if (p.push > 0) { p.push -= dt; p.z += s * 4.6 * dt; }
       for (const h of this.haz) { if (h.t === 'slick' && Math.hypot(p.x - h.x, p.z - h.z) < h.r) grip = Math.min(grip, 1.1); if (h.t === 'pad' && Math.hypot(p.x - h.x, p.z - h.z) < h.r) sp *= 1.6; }
       if (mv?.k === 'jump' || mv?.k === 'slam') { grip = mv.k === 'slam' ? 9 : 1.2; if (mv.k === 'slam' && mv.hit === undefined) { const l = Math.max(.08, mv.tp - mv.t), dx = mv.x + Math.sign(p.x - mv.x || 1) * .35 - p.x, dz = mv.z + s * .2 - p.z, k = Math.min(1, 1 / (l * sp || 1)); tx = dx * k; tz = dz * k; const n = Math.hypot(tx, tz); if (n > 1) { tx /= n; tz /= n; } } }
       if (mv?.k === 'dive') { p.vx = tx = mv.vx * mv.sp; p.vz = tz = mv.vz * mv.sp; sp = 1; }

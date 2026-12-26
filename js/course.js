@@ -34,7 +34,7 @@
       const mk = (look, name, lane, ai) => { const c = G.buildChar(look); sc.add(c.root); c.root.rotation.y = Math.PI; return { c, name, ai, x: lane, y: 0, d: -1.2, v: 0, vy: 0, slide: 0, stun: 0, boost: 0, inv: 0, done: 0, swing: 0, lane, net: 0 }; };
       this.run = [mk(o.look || G.S.look, o.name || G.S.name, o.lane || 0, 0)]; (o.rivals || []).forEach((r, i) => { const p = mk(r.look, r.name, r.lane ?? [-1.9, 1.9, -.95][i], r.skill || 0); p.net = r.net ? { i: r.i } : 0; this.run.push(p); }); this.me = this.run[0]; if (this.run.some(p => G.inChair(p.c.look))) this.addRamps();
       this.burst = new G.Burst(sc); this.time = 0; this.count = 3.6; this.got = 0; this.camX = 0;
-      $('hud').hidden = false; $('hud').className = 'course'; $('hudTitle').textContent = o.title || ''; $('nA').textContent = 'Time'; $('nB').textContent = this.run.length > 1 ? 'Place' : 'Coins'; $('meter').hidden = $('style').hidden = true; $('btnP').hidden = true; $('wind').hidden = true; $('controls').className = 'course'; const ch = G.inChair(this.me.c.look); $('lblA').textContent = ch ? 'Hop' : 'Jump'; $('lblB').textContent = ch ? 'Duck' : 'Slide'; $('lblC').textContent = 'Smash'; $('call').textContent = 'Gold under ' + L.gold.toFixed(1) + ' s'; $('keys').textContent = 'A and D or arrows steer · Space ' + (ch ? 'hop · K duck' : 'jump · K slide') + ' · L or J smash crates · Esc pause'; $('banner').className = '';
+      $('hud').hidden = false; $('hud').className = 'course'; $('hudTitle').textContent = o.title || ''; $('nA').textContent = 'Time'; $('nB').textContent = this.run.length > 1 ? 'Place' : 'Coins'; $('meter').hidden = $('style').hidden = true; $('btnP').hidden = true; $('wind').hidden = true; $('controls').className = 'course'; G.input.mouseMap({ left: 'a', right: 'b', up: 'c', down: 'c', press: 'c' }); const ch = G.inChair(this.me.c.look); $('lblA').textContent = ch ? 'Hop' : 'Jump'; $('lblB').textContent = ch ? 'Duck' : 'Slide'; $('lblC').textContent = 'Smash'; $('call').textContent = 'Gold under ' + L.gold.toFixed(1) + ' s'; $('keys').textContent = G.input.mouseSet() ? 'Your player follows the mouse · Left click ' + (ch ? 'hop · Right click duck' : 'jump · Right click slide') + ' · Roll the wheel to smash crates · Esc pause' : 'A and D or arrows steer · Space ' + (ch ? 'hop · K duck' : 'jump · K slide') + ' · L or J smash crates · Esc pause'; $('banner').className = '';
       this.onKey = (p, b, d) => { if (p || !d || this.count > 0) return; if (b === 'a') this.jump(this.me); if (b === 'b') this.slide(this.me); if (b === 'c') this.swing(this.me); }; G.input.listeners.add(this.onKey); this.extra = e => { if (e.code === 'KeyJ' && G.input.active) { e.stopImmediatePropagation(); this.count <= 0 && this.swing(this.me); } }; window.addEventListener('keydown', this.extra, true);
     }
     // With a wheelchair in the race, low ramps lead up to every hurdle and gap. They are for show: the jump and its timing are the same for everyone.
@@ -45,14 +45,20 @@
     // How high the ramp is under this point of the track.
     rise(d) { for (const r of this.L.rows) if (r.ramp && d <= r.ramp && d > r.ramp - RAMP[0]) return .03 + RAMP[1] * (d - r.ramp + RAMP[0]) / RAMP[0]; return 0; }
     place(p) { const v = p.vx || 0, y = Math.max(p.y, this.rise(p.d)); p.vis = y > (p.vis || 0) ? y : Math.max(y, (p.vis || 0) - .03); p.c.root.position.set(p.x, p.vis, -p.d); p.c.root.rotation.y = Math.PI - (p.c.parts.chair ? Math.atan2(v, Math.max(3, p.v)) * .8 : v * .07); }
-    dispose() { $('hud').classList.remove('party'); G.input.listeners.delete(this.onKey); window.removeEventListener('keydown', this.extra, true); }
+    dispose() { $('hud').classList.remove('party'); G.input.listeners.delete(this.onKey); window.removeEventListener('keydown', this.extra, true); document.body.classList.remove('mouse'); }
+    // The runner heads for the pointer, side to side. The track does the rest.
+    mouseStep() {
+      const I = G.input, M = I.mouse, ok = I.mouseOk() && !this.end, me = this.me; let s = null;
+      if (ok && M.on) { const c = this.camera; c.updateMatrixWorld(); const v = (this.rv = this.rv || new T.Vector3()).set(M.x / G.stage.w * 2 - 1, 1 - M.y / G.stage.h * 2, .5).unproject(c).sub(c.position), k = (-me.d - c.position.z) / v.z, x = G.clamp(c.position.x + v.x * k, -W + .35, W - .35), d = x - me.x; s = { x: G.clamp(d * 1.5 - (me.vx || 0) * .1, -1, 1), z: -1 }; }
+      I.steerMouse(ok, s);
+    }
     frame(a) { this.camera.fov = a < .7 ? 68 : 54; this.asp = a; }
     jump(p) { if (p.y <= 0.01 && !p.stun) { p.vy = this.low ? 5.2 : 6.4; p.slide = 0; if (p === this.me) G.sfx('jump'); } }
     slide(p) { if (p.y <= .01 && !p.stun) { p.slide = .75; if (p === this.me) G.sfx('whiff'); } else p.vy = Math.min(p.vy, -6); }
     swing(p) { if (p.stun) return; p.swing = .34; p.c.swing('drive'); if (p === this.me) G.sfx('whiff'); }
     trip(p, t = .75) { if (p.inv > 0) return; p.stun = t; p.inv = t + 1; p.v = .6; p.c.st.stun = t; if (p === this.me) { G.sfx('stun'); this.shake = .25; this.burst.go(p.x, 1.2, -p.d, '#ffc531', 14, 2, 2, 6, .6); } }
     update(dt, t) {
-      const L = this.L, me = this.me; this.wd.userData.tick(t, dt); this.burst.tick(dt); for (const f of this.flags) f.tick(t); for (const c of this.coins) c.m.rotation.y = t * 3;
+      this.mouseStep(); const L = this.L, me = this.me; this.wd.userData.tick(t, dt); this.burst.tick(dt); for (const f of this.flags) f.tick(t); for (const c of this.coins) c.m.rotation.y = t * 3;
       if (this.count > 0) { const a = Math.ceil(this.count - .6); this.count -= dt; const b = Math.ceil(this.count - .6); if (b < a) { if (b > 0) { G.sfx('count'); this.say(b); } else { G.sfx('go'); this.say('Go!'); this.count = 0; } } else if (a === 3 && !this.said) { this.said = 1; G.sfx('count'); this.say(3); } } else if (!this.end) this.time += dt;
       for (const r of L.rows) { if (r.m) { r.x += r.v * dt; if (Math.abs(r.x) > W - .6) { r.x = Math.sign(r.x) * (W - .6); r.v *= -1; } r.m.root.position.x = r.x; r.m.root.rotation.y = r.v > 0 ? 1.571 : -1.571; r.m.tick(t); } if (r.arm) { r.a = Math.sin(t * 1.9 + r.ph) * .85; r.arm.rotation.z = r.a; r.x = Math.sin(r.a) * 3.6; } }
       const I = G.input.pads[0]; for (const p of this.run) p.net ? this.follow(p, dt) : this.move(p, dt, I, t); this.o.online?.push?.(me, dt);

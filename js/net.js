@@ -209,7 +209,7 @@
   // Host side: read the friends' input, send snapshots 20 times a second.
   const r2 = v => Math.round(v * 100) / 100;
   net.HostSync = class {
-    constructor(link, m) { this.link = link; this.m = m; this.host = true; this.acc = 0; link.onMsg = (d, from) => { const p = m.players[from]; if (p?.ctl !== 'net') return; if (Array.isArray(d.i)) { p.in.x = G.clamp(+d.i[0] || 0, -1, 1); p.in.z = G.clamp(+d.i[1] || 0, -1, 1); p.in.a = typeof d.i[2] === 'number' ? Math.sign(d.i[2]) * .8 : null; } if (['drive', 'dink', 'lob', 'move'].includes(d.k)) m.press(p, d.k); if (d.r) m.release(p); if (d.use) m.use(p); }; }
+    constructor(link, m) { this.link = link; this.m = m; this.host = true; this.acc = 0; link.onMsg = (d, from) => { const p = m.players[from]; if (p?.ctl !== 'net') return; if (Array.isArray(d.i)) { p.in.x = G.clamp(+d.i[0] || 0, -1, 1); p.in.z = G.clamp(+d.i[1] || 0, -1, 1); p.in.a = typeof d.i[2] === 'number' ? Math.sign(d.i[2]) * .8 : null; p.in.to = Number.isFinite(d.i[3]) && Number.isFinite(d.i[4]) ? { x: G.clamp(d.i[3], -5, 5), z: G.clamp(d.i[4], -10, 10) } : null; } if (['drive', 'dink', 'lob', 'move'].includes(d.k)) m.press(p, d.k); if (d.r) m.release(p); if (d.use) m.use(p); }; }
     send(d) { if (d.use) this.m.use(this.m.players.find(p => p.ctl === 'me')); }
     push(dt) {
       const m = this.m; if (m.events.length) this.link.send({ ev: m.events.map(e => { const o = {}; for (const k in e) o[k] = k === 'p' ? e.p.i : typeof e[k] === 'number' ? r2(e[k]) : e[k]; return o; }) });
@@ -224,6 +224,6 @@
     update(dt) { this.t += dt; const b = this.ball, M = G.Match.prototype; if (this.state === 'rally') { M.move.call(this, b, dt * (this.rate || 1), this.windNow(), this.env); if (b.y < G.COURT.R && b.vy < 0) M.rebound.call(this, b, this.env); } for (const p of this.players) { if (p.tx === undefined) continue; p.tx += p.vx * dt; p.tz += p.vz * dt; const k = 1 - Math.exp(-dt * 14); p.x += (p.tx - p.x) * k; p.z += (p.tz - p.z) * k; } }
     moveFor(p) { return { k: p.can || '' }; } windNow() { return G.Match.prototype.windNow.call(this); } callScore() { return G.Match.prototype.callScore.call(this); } inCourt(x, z) { return G.Match.prototype.inCourt.call(this, x, z); }
   };
-  net.GuestSync = class { constructor(link) { this.link = link; this.guest = true; this.acc = 0; } send(d) { this.link.send(d); } frame(dt, pad, vs) { this.acc += dt; if (this.acc < .05) return; this.acc = 0; this.link.send({ i: [r2(pad.x * vs), r2(pad.z * vs), pad.a] }, true); } };
+  net.GuestSync = class { constructor(link) { this.link = link; this.guest = true; this.acc = 0; } send(d) { this.link.send(d); } frame(dt, pad, vs) { this.acc += dt; if (this.acc < .05) return; this.acc = 0; this.link.send({ i: [r2(pad.x * vs), r2(pad.z * vs), pad.a].concat(pad.to ? [r2(pad.to.x), r2(pad.to.z)] : []) }, true); } };
   net.cleanLook = cleanLook;
 })();
