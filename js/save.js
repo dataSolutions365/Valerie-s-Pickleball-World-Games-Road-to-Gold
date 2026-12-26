@@ -3,7 +3,7 @@
 (() => {
   const KEY = 'valerie-pickleball-v1';
   const fresh = () => ({
-    v: 1, at: 0, name: 'Player', named: false, styled: false, look: G.defaultLook(), past: {}, coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
+    v: 1, at: 0, name: 'Player', named: false, styled: false, look: G.defaultLook(), lookAt: 0, past: {}, coins: 100, xp: 0, skills: { speed: 0, power: 0, control: 0, reach: 0 }, owned: {}, seen: {},
     career: {}, adv: {}, cups: {}, bestCourse: {}, times: {}, per: { old: [] }, act: null, stats: {}, ach: {}, daily: { date: '', base: {}, done: [], match: false }, streak: { n: 0, last: '' }, week: { wait: [], medals: [0, 0, 0], pads: 0, free: 0, goal: { id: '', done: [] }, news: null, beat: { d: '', u: [] }, road: { id: '', place: 0 } }, train: { on: false, at: 0, sign: 0, base: {}, done: {}, bad: {} }, real: '',
     serve: 'classic', team: { name: 'Golden Dinks', col: '#ffc531', emblem: 'star', partner: 'Mateo Cruz' }, courts: [], bestTarget: 0, bestDink: 0,
     set: { sound: 70, music: 40, tunes: 'world', assist: true, scoring: 'rally', rules: 'quick', powers: false, diff: 'normal', quality: 'auto', side: 'right', shake: true, share: true, online: true },
@@ -14,9 +14,15 @@
   if (!S.named && !['Valerie', 'Player'].includes(S.name)) S.named = true; // named before the game asked
   G.S = S;
   let timer = 0;
-  G.save = () => { S.at = Date.now(); clearTimeout(timer); timer = setTimeout(G.saveNow, 400); };
+  // The character is the player's name, look and remembered clothes. lookAt is when someone last changed any of it, so an
+  // account used on two devices keeps the newest character, whichever device played most. Rank and age badges change by themselves.
+  const CHAR = ['name', 'named', 'styled', 'look', 'past', 'lookAt'], sign = () => JSON.stringify([S.name, S.look, S.past], (k, v) => k === 'rank' || k === 'group' ? undefined : v);
+  let worn = '';
+  // Takes over the character from another copy of the same save if it was changed later. Returns true if it did.
+  G.takeLook = o => { if (!o?.look || !((o.lookAt || 0) > (S.lookAt || 0))) return false; const f = merge(fresh(), o); f.look.rank = S.look.rank; f.look.group = S.look.group; for (const k of CHAR) S[k] = f[k]; G.matchUp(); G.checkRank(); worn = sign(); return true; };
+  G.save = () => { S.at = Date.now(); const now = sign(); if (now !== worn) { worn = now; S.lookAt = Math.max(S.at, (S.lookAt || 0) + 1); } clearTimeout(timer); timer = setTimeout(G.saveNow, 400); };
   G.saveNow = () => { clearTimeout(timer); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } G.cloudSave?.(); };
-  G.adopt = other => { const f = merge(fresh(), other); f.named = f.named || !['Valerie', 'Player'].includes(f.name); for (const k in S) delete S[k]; Object.assign(S, f); G.matchUp?.(); G.checkRank(); G.checkTrophies(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
+  G.adopt = other => { const f = merge(fresh(), other); f.named = f.named || !['Valerie', 'Player'].includes(f.name); for (const k in S) delete S[k]; Object.assign(S, f); G.matchUp?.(); worn = sign(); G.checkRank(); G.checkTrophies(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
   // The guest's save while someone is signed in: read it, or pass a save to store and null to clear.
   G.guestSlot = (...a) => { const k = KEY + '-guest'; try { if (!a.length) return JSON.parse(localStorage.getItem(k)); a[0] ? localStorage.setItem(k, JSON.stringify(a[0])) : localStorage.removeItem(k); } catch (e) { } return null; };
   // ---- age ----
@@ -39,7 +45,7 @@
   G.grow = () => { if (!kid || !/^\d/.test(born) || G.ageFrom(born) < 13) return false; S.age = { g: G.ageGroup(G.ageFrom(born)), on: G.today() }; kid = wait = false; born = ''; try { localStorage.removeItem(KID); } catch (e) { } G.saveNow(); return true; };
   // Only after net.isAdmin said yes: forgets the answer, so the question is asked again. Progress stays.
   G.forgetAge = () => { kid = wait = false; born = ''; delete S.age; try { localStorage.removeItem(KID); } catch (e) { } G.saveNow(); };
-  G.resetSave = () => { const f = fresh(); if (S.age) f.age = S.age; for (const k in S) delete S[k]; Object.assign(S, f); G.save(); };
+  G.resetSave = () => { const f = fresh(); if (S.age) f.age = S.age; f.lookAt = Math.max(Date.now(), (S.lookAt || 0) + 1); for (const k in S) delete S[k]; Object.assign(S, f); G.save(); };
   addEventListener('pagehide', () => G.saveNow());
 
   // ---- levels ----
@@ -109,7 +115,7 @@
   G.owns = (slot, it) => G.free?.() ? true : it.get ? G.ruleMet(it.get) : !it.cost || !!S.owned[slot + ':' + it.id];
   // Anyone who paid for clothes of the other gender also owns the matching ones, and wears those instead.
   G.matchUp = () => { for (const k in G.MATCH) for (const g in G.MATCH[k]) for (const [a, b] of Object.entries(G.MATCH[k][g])) if (S.owned[k + ':' + a]) S.owned[k + ':' + b] = 1; G.suitUp(S.look); };
-  G.matchUp();
+  G.matchUp(); worn = sign();
   G.myServes = () => G.SERVES.filter(s => G.owns('serve', s)).map(s => s.id);
   G.buy = (slot, it) => { if (it.get || S.coins < it.cost) return false; S.coins -= it.cost; S.owned[slot + ':' + it.id] = 1; G.save(); return true; };
   G.partners = () => G.PARTNERS.filter((p, i) => i < 3 || G.beaten(p.after));

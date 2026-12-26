@@ -78,13 +78,15 @@
   // Loads the account's save. Returns true if what is on screen changed.
   net.pull = async () => {
     const mine = owner() === net.user.uid; net.hold = true; const d = await slow(slot().get({ source: 'server' })).catch(e => { net.hold = !mine; throw e; }); let o = null; if (d.exists) try { o = JSON.parse(d.data().data); } catch (e) { }
-    const swap = !mine || (o && newer(o, S)); if (!mine && !owner()) G.guestSlot(S); if (swap) switchTo(o, true); own(net.user.uid); net.hold = false; leftAt(net.user.uid).delete().catch(() => { }); if (!o || !swap) await slow(slot().set(pack())).catch(() => G.cloudSave()); return !!swap;
+    const swap = !mine || (o && newer(o, S)); if (!mine && !owner()) G.guestSlot(S);
+    const had = mine && { ...S }; let dressed = false; if (swap) { switchTo(o, true); if (had) G.takeLook(had); } else dressed = G.takeLook(o); // the newest character wins, whichever save has more progress
+    own(net.user.uid); net.hold = false; leftAt(net.user.uid).delete().catch(() => { }); if (!o || !swap || S.lookAt !== (o.lookAt || 0)) { G.saveNow(); await slow(slot().set(pack())).catch(() => G.cloudSave()); } return !!swap || dressed;
   };
   const down = async () => { net.user = null; net.ready = false; boot = null; try { await firebase.app().delete(); } catch (e) { } };
   const guest = async () => { try { await auth.signOut(); if (!G.ageKnown()) { await down(); net.hold = false; return; } net.user = (await slow(auth.signInAnonymously())).user; } catch (e) { net.user = null; net.ready = false; boot = null; } net.hold = false; };
   net.MAIL = 'noreply@' + CFG.authDomain; // who the reset email comes from
   net.reset = async email => { await net.start(); await auth.sendPasswordResetEmail(email); };
-  net.signOut = async () => { await net.start(); await net.away?.(); if (net.account()) await slow(slot().set(pack())); clearTimeout(ct); ct = 0; net.hold = true; own(''); switchTo(G.guestSlot()); G.guestSlot(null); await guest(); };
+  net.signOut = async () => { await net.start(); await net.away?.(); if (net.account()) await slow(push()); clearTimeout(ct); ct = 0; net.hold = true; own(''); switchTo(G.guestSlot()); G.guestSlot(null); await guest(); };
   // ---------- deleting everything saved online ----------
   // The server only deletes an account soon after its owner signed in, so they prove it is them first: with their password,
   // or with another trip to Google. That comes before anything is removed, so a wrong password leaves the account whole.
@@ -140,7 +142,12 @@
     own(''); if (had) { switchTo(G.guestSlot()); G.guestSlot(null); } S.train.on = S.online = S.set.share = S.set.online = false; net.forgetSent(); await down(); net.hold = false; G.saveNow();
   };
   let ct = 0, bt = 0;
-  G.cloudFlush = async () => { clearTimeout(ct); ct = 0; if (net.ready && !net.hold && net.account()) await db.doc('saves/' + net.user.uid).set(pack()).catch(() => { }); };
+  // Sends the save, after checking whether another device changed the character since. A device left open with an old
+  // character would otherwise put it back for the whole account.
+  const push = () => { const ref = slot(); return db.runTransaction(async t => { const d = await t.get(ref); let o = null; try { o = d.exists && JSON.parse(d.data().data); } catch (e) { }
+    if (net.hold || ref.id !== net.user?.uid) return; if (o && G.takeLook(o)) { G.saveNow(); if (G.ui.at === 'menu' && !document.querySelector('.modal')) { G.ui.show('menu'); G.stage.cur.setLook(S.look); } } t.set(ref, pack()); }); };
+  G.cloudFlush = async () => { clearTimeout(ct); ct = 0; if (net.ready && !net.hold && net.account()) await push().catch(e => { if (e.code !== 'permission-denied' && !ct) ct = setTimeout(G.cloudFlush, 6e4); }); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && ct) G.cloudFlush(); }); // switching apps soon after a change
   G.cloudSave = () => { if (!net.ready) return; if (net.account() && !ct) ct = setTimeout(G.cloudFlush, 12000); if (!bt) bt = setTimeout(() => { bt = 0; net.post().catch(() => { }); }, 3000); };
 
   // ---------- leaderboards ----------
