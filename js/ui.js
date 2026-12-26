@@ -182,7 +182,7 @@
   ui.coach = () => {
     const el = $('.shell'); if (!el || !SC[ui.at]) return; $('.coach', el)?.remove(); const R = S.train, home = ui.at === 'menu', n = G.train.next(), show = !['training', 'admin'].includes(ui.at) && !R.sign && (R.on || home), admin = home && G.net.admin; el.classList.toggle('coached', !!(show || admin)); if (!show && !admin) return;
     const d = document.createElement('div'); d.className = 'coach'; d.innerHTML = (show ? `<button data-tr>${ic('flag')}<span><b>${!R.on ? 'Training' : n ? 'Next: ' + esc(n.t) : 'Training finished'}</b>${!R.on ? 'Learn the game, step by step' : n ? G.train.count() + ' of ' + G.train.total + ' done' : 'Tap to sign off'}</span></button>` : '') + (admin ? `<button data-ad>${ic('gear')}<span><b>Admin</b>${G.free() ? 'Testing mode is on' : show ? 'Plan and results' : 'Plan, results, errors, testing'}</span></button>` : '');
-    el.append(d); const t = $('[data-tr]', d), a = $('[data-ad]', d); if (t) t.onclick = () => R.on && n ? taskCard(n) : ui.show('training'); if (a) a.onclick = () => ui.show('admin');
+    el.append(d); const t = $('[data-tr]', d), a = $('[data-ad]', d); if (t) t.onclick = () => R.on && n ? taskCard(n) : ui.show('training'); if (a) { a.onclick = () => ui.show('admin'); G.planNews().then(n => { if (n && a.isConnected) { $('span', a).lastChild.textContent = n + ' new on the plan'; a.insertAdjacentHTML('beforeend', `<i class="dot">${n}</i>`); } }).catch(() => { }); }
   };
   // The guide opens in its own tab, except from the Home Screen, where there are no tabs. There the guide shows a way back.
   const tab = navigator.standalone || matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches ? '' : 'target="_blank" rel="noopener"';
