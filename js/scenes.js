@@ -31,7 +31,7 @@
       });
       const floor = mesh(S.box(4.4, .3, 2.6), M('#1b346f'), 0, .15, Z - .4); floor.receiveShadow = true; add(floor, mesh(S.box(2.9, .74, .6), M('#10264a'), 0, .67, Z), mesh(S.box(3.1, .07, .78), M('#ffffff'), 0, 1.06, Z), mesh(S.box(2.92, .05, .62), M('#ffc531', { glow: .5 }), 0, .36, Z + .01));
       if (G.BRAND.on) { const q = mesh(new T.PlaneGeometry(1.1, .55), new T.MeshBasicMaterial({ map: G.BRAND.tex.logo(), transparent: true }), 0, .7, Z + .31, false); add(q); }
-      G.caster.load('duo').finally(() => { this.ready = true; }); G.crowdLoad().then(() => { if (!this.off) { G.crowdBed(.8); G.crowd('big', .7); } });
+      G.caster.load('duo').finally(() => { this.ready = true; }); G.crowdLoad().then(() => { if (!this.off) { G.crowdBed(.5); G.crowd('big', .5); } });
     }
     dispose() { G.caster.leave(this); G.caster.quiet(); G.crowdBed(0); this.off = true; }
     frame(a) { this.a = a; this.camera.fov = a < .9 ? 46 : 34; }
