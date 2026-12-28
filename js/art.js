@@ -228,7 +228,7 @@
       if (L.face === 'freckles') for (let i = 0; i < 3; i++) add(H, mesh(sph(.007, 6), M(shade(L.skin, .6)), (.12 + i * .022) * s, -.04 - (i % 2) * .02, .222 - i * .006, false));
       if (L.face === 'lashes') { const la = add(H, mesh(box(.04, .012, .012), dark, .132 * s, .06, .235, false)); la.rotation.z = .5 * s; }
     }
-    const mouth = add(H, mesh(tor(.05, .011, Math.PI, 12), M(boy ? shade(L.skin, .42) : '#8c2f2f'), 0, boy ? -.085 : -.075, boy ? .24 : .238, false)); mouth.rotation.set(-.2, 0, L.face === 'fierce' ? Math.PI + .25 : Math.PI);
+    const mouth = P.mouth = add(H, mesh(tor(.05, .011, Math.PI, 12), M(boy ? shade(L.skin, .42) : '#8c2f2f'), 0, boy ? -.085 : -.075, boy ? .24 : .238, false)); mouth.rotation.set(-.2, 0, L.face === 'fierce' ? Math.PI + .25 : Math.PI);
     add(H, mesh(sph(.022, 8), M(shade(L.skin, .92)), 0, -.025, .262, false));
     // hair
     const hm = M(L.hairCol), cover = L.hat === 'helmet';
