@@ -14,6 +14,7 @@ from kokoro_onnx import Kokoro
 # The Kokoro voice, and for the stadium announcers: how much higher they speak, how much wider their pitch swings, and the highest pitch allowed.
 VOICES = {'her': ('af_heart', None), 'him': ('am_michael', None), 'big': ('am_fenrir', (1.0, 1.6, 430)), 'wow': ('af_bella', (1.04, 1.5, 620))}
 DUO = {'big': 'm_', 'wow': 'f_'}  # who records the lines for two announcers
+GAME = ('f_yay', 'f_aww', 'f_tense', 'f_end')  # of those lines, the ones for during a game. The rest are the talk at the desk, in a normal voice without the stadium sound
 SLOW = {'gamepoint': .88, 'gold': .9, 'champion': .88, 'final': .95, 'win': .97, 'winbig': .97, 'winclose': .97}
 FAST = {'rally', 'rally2', 'smash', 'slam', 'trick', 'dive', 'crash', 'boost', 'lead', 'passed', 'stretch'}
 GAP = .3  # silence between lines, so a browser that starts a little early or late never catches the next one
@@ -83,19 +84,20 @@ for who in sys.argv[2:] or VOICES:
     parts, cuts, at, sr = [], {}, GAP, 24000
     parts.append(np.zeros(int(GAP * sr), np.float32))
     for cue, texts in lines.items():
-        talk = cue[:2] in ('m_', 'f_')
-        if talk and cue[:2] != DUO.get(who):
+        extra = cue[:2] in ('m_', 'f_')
+        if extra and cue[:2] != DUO.get(who):
             continue
+        desk = extra and cue not in GAME
         cuts[cue] = []
         for t in texts:
             calm = cue[:2] in ('a_', 'b_', 't_')
-            speed = (1 if calm or talk else SLOW.get(cue, 1.15 if cue in FAST else 1.05)) if style else 1.05 if calm else 1.1
+            speed = (1 if calm or desk else SLOW.get(cue, 1.15 if cue in FAST else 1.05)) if style else 1.05 if calm else 1.1
             a, sr = kokoro.create(t.replace('’', "'"), voice=voice, speed=speed, lang='en-us')
             a, e = trim(a, sr)
-            if style:
+            if style and not desk:
                 lift, wide, top = style
-                a = hype(a, lift, 1 + (wide - 1) * (.7 if talk or calm else 1), top)
-                a, e = stadium(a, .45 if talk else 1, .12 if cue[:2] == 'a_' else .32), None
+                a = hype(a, lift, 1 + (wide - 1) * (.7 if calm else 1), top)
+                a, e = stadium(a, 1, .12 if cue[:2] == 'a_' else .32), None
             a = level(a, e)
             cuts[cue].append([round(at, 3), round(len(a) / sr, 3)])
             parts += [a, np.zeros(int(GAP * sr), np.float32)]
