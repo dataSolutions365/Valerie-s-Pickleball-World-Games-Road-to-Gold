@@ -29,7 +29,7 @@
       if (o.drill) this.setupDrill(); this.hud(); this.camSnap = true;
       this.onKey = (pad, btn, down) => this.key(pad, btn, down); if (!o.demo) G.input.listeners.add(this.onKey);
     }
-    dispose() { G.input.listeners.delete(this.onKey); if (this.party) { $('skip').hidden = true; $('banner').className = ''; $('banner').textContent = ''; $('hud').classList.remove('party'); } }
+    dispose() { G.caster.leave(this); G.input.listeners.delete(this.onKey); if (this.party) { $('skip').hidden = true; $('banner').className = ''; $('banner').textContent = ''; $('hud').classList.remove('party'); } }
     frame(a) { this.camera.fov = a < .7 ? 62 : a < 1.1 ? 52 : 42; this.aspect = a; }
     key(pad, btn, down) {
       if (this.party) { if (down && btn === 'a' && this.party.t > 2.2) this.skipDance(); return; }
@@ -120,7 +120,7 @@
       const m = this.m, vs = this.vs, I = G.input.pads;
       if (!this.o.demo) { if (this.o.online?.guest) this.o.online.frame(dt, I[0], vs); else { if (this.me) { this.me.in.x = I[0].x * vs; this.me.in.z = I[0].z * vs; } if (this.p2) { this.p2.in.x = I[1].x; this.p2.in.z = I[1].z; } } }
       m.update(dt); this.o.online?.host && this.o.online.push(dt);
-      for (const e of m.events) this.react(e); m.events.length = 0;
+      for (const e of m.events) this.react(e); G.caster.watch(this, dt, m.events); m.events.length = 0;
       const b = m.ball, far = this.o.drill;
       m.players.forEach((p, i) => {
         const c = this.chars[i], s = p.team === 0 ? 1 : -1, sp = Math.hypot(p.vx, p.vz) / 4.4, run = sp > .55 && !p.armed, face = s > 0 ? Math.PI : 0; let yaw = face; if (run) { const mv = Math.atan2(p.vx, p.vz); let d = ((mv - face + 9.4248) % 6.2832) - 3.1416; yaw = face + G.clamp(d, -1.05, 1.05); }

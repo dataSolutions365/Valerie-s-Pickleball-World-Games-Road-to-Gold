@@ -14,7 +14,7 @@
     G.input.local2 = !!(o.versus || o.coop);
     const m = new G.Match({ world: o.world, players: pl, to: o.to || 7, scoring: S.set.scoring, wx: o.wx, hazards: o.haz, powers: o.powers ?? o.haz, mod: o.mod, rules: o.rules }); m.players.forEach(p => { if (p.ctl !== 'ai') p.assist = S.set.assist; });
     play.retry = () => play.match(o); play.quit = o.quit || (() => ui().show('menu'));
-    enter(new G.MatchView({ match: m, world: o.world, wx: o.wx, custom: o.custom, title: o.title, onEnd: () => { leave(); const win = m.winner === 0; if (!o.versus) commit(m, win, o); o.onEnd(win, m); } })); G.music(o.song || o.world); G.tipOnce?.(); if (o.rules === 'official') G.train.hit('official');
+    enter(new G.MatchView({ match: m, world: o.world, wx: o.wx, custom: o.custom, title: o.title, song: o.song, onEnd: () => { leave(); const win = m.winner === 0; if (!o.versus) commit(m, win, o); o.onEnd(win, m); } })); G.music(o.song || o.world); G.tipOnce?.(); if (o.rules === 'official') G.train.hit('official');
   };
   const wonToday = () => { const n = G.period('d').wins; return { when: 'd', k: 'wins', v: n, t: n + (n === 1 ? ' match' : ' matches') + ' won today' }; };
   function commit(m, win, o) {
