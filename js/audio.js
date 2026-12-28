@@ -1,16 +1,16 @@
 // Sound effects made on the fly with Web Audio, and the music player. The list of songs is in songs.js.
 (() => {
-  let ctx, master, music, noiseBuf;
+  let ctx, master, music, voice, duck, noiseBuf;
   G.audioStart = () => {
     if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.onstatechange = () => { if (ctx.state === 'running') play(); };
-      master = ctx.createGain(); music = ctx.createGain(); master.connect(ctx.destination); music.connect(ctx.destination);
+      master = ctx.createGain(); music = ctx.createGain(); voice = ctx.createGain(); duck = ctx.createGain(); master.connect(ctx.destination); music.connect(duck).connect(ctx.destination); voice.connect(ctx.destination);
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       G.volume();
     } catch (e) { ctx = null; }
   };
-  G.volume = () => { if (!ctx) return; master.gain.value = G.S.set.sound / 100 * .7; music.gain.value = G.S.set.music / 100 * .6; if (G.S.set.music > 0) play(); };
+  G.volume = () => { if (!ctx) return; master.gain.value = G.S.set.sound / 100 * .7; music.gain.value = G.S.set.music / 100 * .6; voice.gain.value = G.S.set.voice / 100 * 1.1; if (G.S.set.music > 0) play(); };
   function tone(f, t, len, type = 'sine', vol = .3, to = 0, out = master) {
     const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len + .02);
@@ -37,6 +37,17 @@
     cheer: t => { for (let i = 0; i < 5; i++) noise(t + i * .09, .7, 900 + i * 260, .11, .5); }, firework: t => { tone(300, t, .5, 'sine', .08, 1500); noise(t + .5, .6, 700, .3, .4); },
   };
   G.sfx = name => { if (ctx && G.S.set.sound > 0 && FX[name]) try { FX[name](ctx.currentTime + .001); } catch (e) { } };
+
+  // ---------- the commentator's voice ----------
+  // caster.js picks the lines. Each is a piece of one long recording, [start, seconds], and several can follow each other. The music steps back while the voice speaks.
+  let talk = [], talkEnd = 0;
+  G.decodeVoice = data => { let c = ctx; try { c = new OfflineAudioContext(1, 1, 24000); } catch (e) { } return decode(c, data); };
+  G.voicePlay = (buf, bits) => {
+    if (!ctx || ctx.state !== 'running') return 0; G.voiceStop(); let t = ctx.currentTime + .03; const t0 = t;
+    talk = bits.map(([at, len]) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.connect(g).connect(voice); s.start(t, Math.max(0, at - .04), len + .14); t += len + .05; return { s, g }; });
+    const d = duck.gain; d.cancelScheduledValues(t0); d.setTargetAtTime(.4, t0, .06); d.setTargetAtTime(1, t, .25); talkEnd = t; return t - t0;
+  };
+  G.voiceStop = () => { if (!ctx || ctx.currentTime > talkEnd) return; const t = ctx.currentTime; for (const { s, g } of talk) { g.gain.setTargetAtTime(0, t, .02); s.stop(t + .12); } talk = []; talkEnd = 0; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(1, t, .25); };
 
   // ---------- music ----------
   // Recorded songs from js/songs.js, fetched the first time they are needed. A song that can't load leaves silence.

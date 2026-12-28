@@ -29,11 +29,11 @@
       if (o.drill) this.setupDrill(); this.hud(); this.camSnap = true;
       this.onKey = (pad, btn, down) => this.key(pad, btn, down); if (!o.demo) G.input.listeners.add(this.onKey);
     }
-    dispose() { G.input.listeners.delete(this.onKey); if (this.party) { $('skip').hidden = true; $('banner').className = ''; $('banner').textContent = ''; $('hud').classList.remove('party'); } }
+    dispose() { G.caster.leave(this); G.input.listeners.delete(this.onKey); if (this.party) { $('skip').hidden = true; $('banner').className = ''; $('banner').textContent = ''; $('hud').classList.remove('party'); } }
     frame(a) { this.camera.fov = a < .7 ? 62 : a < 1.1 ? 52 : 42; this.aspect = a; }
     key(pad, btn, down) {
       if (this.party) { if (down && btn === 'a' && this.party.t > 2.2) this.skipDance(); return; }
-      const p = pad ? this.p2 : this.me; if (!p) return; if (btn === 'p') { if (down) this.o.online && !this.o.drill ? this.o.online.send({ use: 1 }) : this.m.use(p); return; }
+      const p = pad ? this.p2 : this.me; if (!p || this.o.watch) return; if (btn === 'p') { if (down) this.o.online && !this.o.drill ? this.o.online.send({ use: 1 }) : this.m.use(p); return; }
       const kind = { a: 'drive', b: 'dink', c: 'lob', j: 'move' }[btn]; if (this.o.online?.guest) { this.o.online.send({ k: down ? kind : null, r: !down }); return; } if (down) this.m.press(p, kind); else this.m.release(p);
     }
     setupDrill() { const d = this.o.drill; this.dr = { t: d.time, score: 0, streak: 0, best: 0 }; if (d.targets) for (let i = 0; i < (d.id === 'serve' ? 2 : 3); i++) this.addTarget(); }
@@ -44,8 +44,8 @@
       const o = this.o, m = this.m; if (o.demo) return; $('hud').hidden = false; $('hud').className = o.drill ? 'drill' : ''; $('skip').hidden = true; $('skip').onclick = () => this.skipDance();
       const nm = t => { const tm = m.players.filter(p => p.team === t); return tm.length > 1 ? G.esc(t === (this.vs < 0 ? 1 : 0) && !o.online ? G.S.team.name : tm.map(p => p.name.split(' ')[0]).join(' & ')) : G.esc(tm[0].name) + '<em>' + G.insignia(tm[0].look) + '</em>'; };
       const a = this.vs < 0 ? 1 : 0; $('nA').innerHTML = nm(a); $('nB').innerHTML = nm(1 - a); $('hudTitle').textContent = o.title || ''; $('banner').textContent = ''; $('banner').className = ''; this.refresh(); $('meter').hidden = $('style').hidden = true; $('btnP').hidden = true;
-      $('wind').hidden = !m.env.wind; $('controls').className = 'match'; $('lblA').textContent = 'Swing'; $('lblB').textContent = 'Dink'; $('lblC').textContent = 'Lob';
-      const k = G.input.local2 ? 'Player 1: WASD, F swing, G dink, H lob, R jump, T power. Player 2: arrows, comma swing, period dink, slash lob, N jump, M power.' : 'WASD or arrows move and aim · Space swing · K dink · L lob · I ' + (this.me?.chair ? 'hop, reach' : 'jump, dive') + ' or trick · E power-up · Esc pause'; $('keys').textContent = k;
+      $('wind').hidden = !m.env.wind; $('controls').className = o.watch ? 'watch' : 'match'; $('lblA').textContent = 'Swing'; $('lblB').textContent = 'Dink'; $('lblC').textContent = 'Lob';
+      const k = G.input.local2 ? 'Player 1: WASD, F swing, G dink, H lob, R jump, T power. Player 2: arrows, comma swing, period dink, slash lob, N jump, M power.' : 'WASD or arrows move and aim · Space swing · K dink · L lob · I ' + (this.me?.chair ? 'hop, reach' : 'jump, dive') + ' or trick · E power-up · Esc pause'; $('keys').textContent = o.watch ? 'The computer plays both sides · Esc pause' : k;
     }
     refresh() { const m = this.m, a = this.vs < 0 ? 1 : 0; if (this.o.drill) { $('sA').textContent = this.dr.score; $('sB').textContent = Math.ceil(this.dr.t); $('nA').textContent = 'Score'; $('nB').textContent = 'Seconds left'; if (this.o.online) $('call').textContent = this.o.online.board(this.dr.score); return; } $('sA').textContent = m.score[a]; $('sB').textContent = m.score[1 - a]; $('srvA').className = m.serving === a ? 'srv on' : 'srv'; $('srvB').className = m.serving !== a ? 'srv on' : 'srv'; $('call').textContent = 'First to ' + m.to + ', win by 2 · Call ' + m.callScore(); }
     say(t, sub = '', cls = '') { const b = $('banner'); b.className = ''; void b.offsetWidth; b.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; b.append(s); } b.className = 'go ' + cls; }
@@ -120,7 +120,7 @@
       const m = this.m, vs = this.vs, I = G.input.pads;
       if (!this.o.demo) { if (this.o.online?.guest) this.o.online.frame(dt, I[0], vs); else { if (this.me) { this.me.in.x = I[0].x * vs; this.me.in.z = I[0].z * vs; } if (this.p2) { this.p2.in.x = I[1].x; this.p2.in.z = I[1].z; } } }
       m.update(dt); this.o.online?.host && this.o.online.push(dt);
-      for (const e of m.events) this.react(e); m.events.length = 0;
+      for (const e of m.events) this.react(e); G.caster.watch(this, dt, m.events); m.events.length = 0;
       const b = m.ball, far = this.o.drill;
       m.players.forEach((p, i) => {
         const c = this.chars[i], s = p.team === 0 ? 1 : -1, sp = Math.hypot(p.vx, p.vz) / 4.4, run = sp > .55 && !p.armed, face = s > 0 ? Math.PI : 0; let yaw = face; if (run) { const mv = Math.atan2(p.vx, p.vz); let d = ((mv - face + 9.4248) % 6.2832) - 3.1416; yaw = face + G.clamp(d, -1.05, 1.05); }
