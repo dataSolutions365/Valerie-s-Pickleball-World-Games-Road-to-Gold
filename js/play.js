@@ -16,9 +16,11 @@
     play.retry = () => play.match(o); play.quit = o.quit || (() => ui().show('menu'));
     enter(new G.MatchView({ match: m, world: o.world, wx: o.wx, custom: o.custom, title: o.title, song: o.song, onEnd: () => { leave(); const win = m.winner === 0; if (!o.versus) commit(m, win, o); o.onEnd(win, m); } })); G.music(o.song || o.world); G.tipOnce?.(); if (o.rules === 'official') G.train.hit('official');
   };
+  // The last ten results, newest first. The announcers talk about them.
+  const result = win => { S.form = ((win ? 'w' : 'l') + (S.form || '')).slice(0, 10); };
   const wonToday = () => { const n = G.period('d').wins; return { when: 'd', k: 'wins', v: n, t: n + (n === 1 ? ' match' : ' matches') + ' won today' }; };
   function commit(m, win, o) {
-    G.road.arm(); G.did(win ? 'win' : 'play', o.world.id); const was = S.stats.longRally || 0; G.hs = [];
+    G.road.arm(); G.did(win ? 'win' : 'play', o.world.id); result(win); const was = S.stats.longRally || 0; G.hs = [];
     const s = m.stats; for (const k of ['aces', 'perfects', 'dinks', 'smashes', 'lobs', 'powers', 'points', 'slams', 'dives', 'tricks', 'left', 'right']) if (s[k]) G.bump(k, s[k]); G.bump('longRally', s.longRally, 'max'); G.bump('played'); if (win) { G.bump('wins'); if (o.doubles) G.bump('doublesWins'); if (m.score[1] === 0 && m.to >= 5) G.bump('flawless'); }
     G.train.hit('match'); if (!S.set.assist) G.train.hit('steer'); G.train.stats();
     if (s.longRally > was && s.longRally >= 5) G.hs.push({ when: 'all', k: 'rally', v: s.longRally, best: true, t: 'Longest rally: ' + s.longRally + ' shots' }); else if (win) G.hs.push(wonToday());
@@ -82,9 +84,11 @@
 
   // ---------- testing the commentator ----------
   // Real games started from the Commentating tab on the Admin screen. t: { voice, world, kind }. They give nothing and are not counted anywhere: no coins, stats, bests or high scores.
-  play.trial = t => {
-    const w = G.world(t.world), home = () => ui().show('admin', { tab: 'voices' }), o = { world: w, trial: t, title: 'Commentator test' }, end = (title, score) => { leave(); G.hs = null; ui().result({ title, score, sub: 'Only a test, so it doesn’t count for anything.', again: () => play.trial(t), againLabel: 'Test again', home }); };
-    play.retry = () => play.trial(t); play.quit = home; G.input.local2 = false; let v;
+  play.trial = (t, show = t.show) => {
+    const w = G.world(t.world), home = () => ui().show('admin', { tab: 'voices' }), o = { world: w, trial: t, title: 'Commentator test' }, end = (title, score) => { leave(); G.hs = null; ui().result({ title, score, sub: 'Only a test, so it doesn’t count for anything.', again: () => play.trial(t, false), againLabel: 'Test again', home }); };
+    // The opening show first. Start again and Test again go straight to the game.
+    if (show && (t.kind === 'match' || t.kind === 'watch')) return play.opening({ world: w, wx: w.wx[0], foe: w.foes[1], done: () => play.trial(t, false) });
+    play.retry = () => play.trial(t, false); play.quit = home; G.input.local2 = false; let v;
     if (t.kind === 'course') v = new G.CourseView({ ...o, layout: G.courseLayout(w.id), rivals: rivals(w, .3), onEnd: r => end(['Finished', 'Bronze', 'Silver', 'Gold'][r.medal], r.time.toFixed(1) + ' s') });
     else if (t.kind === 'drill') { const d = G.DRILLS.find(x => x.id === 'target'); v = new G.MatchView({ ...o, match: G.makeDrill(d, w), drill: d, free: true, onEnd: q => end('Time!', String(q.dr.score)) }); }
     else {
@@ -93,6 +97,8 @@
     }
     enter(v); G.music(w);
   };
+  // o: { world, wx, foe, done() }
+  play.opening = o => { G.ui.clear(); const lines = G.showLines(S), v = new G.DeskView({ ...o, lines, onLine: (words, who, i) => G.ui.openingLine(words, who, i >= 2 && i < lines.length - 1), onEnd: o.done }); G.stage.set(v); G.music(o.world); G.ui.opening(o, () => v.skip()); };
 
   // ---------- adventure ----------
   play.explore = (wid, at) => { const w = G.world(wid), home = () => ui().show('adventure'); play.retry = null; play.quit = home; enter(new G.ExploreView({ world: w, at, onLeave: () => { leave(); home(); }, onQuest: (q, v) => { G.stage.paused = true; G.input.active = false; const done = G.adv(wid).quests.includes(q.id), cont = () => { G.stage.paused = false; G.input.active = true; ui().clear(); }, back = v.pos, ret = () => play.explore(wid, back);
@@ -127,7 +133,7 @@
         leave(); end(); ui().result({ title: 'Connection lost', score: m.score.join(' – '), sub: pl[i].name + ' left the game.', home: out });
       };
       return begin(new G.MatchView({ match: m, world: w, wx: w.wx[c.wx], viewTeam: t, online: sync, cup, title: (cup ? 'Match ' + (c.r + 1) + ' of 3' : c.rules === 'official' ? 'Online match · Official rules' : 'Online match') + (c.powers ? ' · Powers' : ' · No powers'), onEnd: () => {
-        const win = m.winner === t; if (!cup) end(); leave(); G.road.arm(); G.did(win ? 'online' : 'play', w.id); G.bump('played'); if (win) { G.bump('wins'); if (G.week.collect(stake)) G.road.beat(stake); } else G.road.lost(pl.filter(q => q.team !== t && q.uid).map(q => q.uid)); G.hs = win ? [wonToday()] : []; if (cup) return standings(m); G.train.together(c); const names = pl.filter(q => q.team !== t).map(q => q.name).join(' and ');
+        const win = m.winner === t; if (!cup) end(); leave(); G.road.arm(); G.did(win ? 'online' : 'play', w.id); result(win); G.bump('played'); if (win) { G.bump('wins'); if (G.week.collect(stake)) G.road.beat(stake); } else G.road.lost(pl.filter(q => q.team !== t && q.uid).map(q => q.uid)); G.hs = win ? [wonToday()] : []; if (cup) return standings(m); G.train.together(c); const names = pl.filter(q => q.team !== t).map(q => q.name).join(' and ');
         ui().result({ title: win ? 'You win!' : names + (pl.length > 2 ? ' win' : ' wins'), score: (t ? m.score.slice().reverse() : m.score).join(' – '), ...pay(win), again, home: out });
       } }));
     }

@@ -1,4 +1,4 @@
-// Everything the commentator says. js/caster.js decides when. The recordings are voice/her.mp3 and voice/him.mp3, one long file each.
+// Everything the commentator says. js/caster.js decides when. The recordings are in voice/, one long file for each voice.
 //
 // To change the words: edit them here, then run voice/record.py, which records every line again and rewrites js/cuts.js (where each line sits in the files).
 // Keep lines short, since play goes on underneath. Players of all ages hear them, some play in a wheelchair, and two people can share one screen, so: no names,
@@ -6,7 +6,9 @@
 //
 // To add a voice: record every line in one MP3 (voice/record.py makes the computer voices), put it in voice/ under a short id, add where each line sits to
 // js/cuts.js under the same id, and name it here. Every place that offers a choice of voice reads this list. A line the voice doesn't have is skipped.
-G.VOICES = [['her', 'Woman'], ['him', 'Man']];
+// 'duo' is not a recording: it is the two in G.DUO calling a game together.
+G.VOICES = [['big', 'Stadium man'], ['wow', 'Stadium woman'], ['duo', 'Both together'], ['her', 'Woman'], ['him', 'Man']];
+G.DUO = ['big', 'wow'];
 (() => {
   const L = G.LINES = {
     // The start of a match. Then one for each world, one for the biggest final, and one for practice.
@@ -51,6 +53,24 @@ G.VOICES = [['her', 'Woman'], ['him', 'Man']];
     crash: ['Ooh, that one hurt!', 'Shake it off! Keep going!', 'Right into it!'], boost: ['Turbo time!', 'Look at that speed!'], half: ['Halfway there!'], stretch: ['Final stretch! Give it everything!', 'The finish line is right there!'],
     gold: ['Gold! What a run!', 'That’s a gold medal run!'], silver: ['Silver! Fantastic run!'], bronze: ['Bronze! Nice run!'], finish: ['Across the line! Good effort!'],
   };
+  // Only for the two together, so only they record these: m_ is the first in G.DUO and f_ the second. First the opening show at the desk (G.showLines in
+  // js/caster.js picks what fits the player), then what the second one adds during a game.
+  Object.assign(L, {
+    m_open: ['Hello, pickleball fans, and welcome to the big show!', 'Welcome, everybody! We have a great game coming up!'],
+    f_open: ['I have been waiting for this one all day!', 'The crowd is ready, and so am I!'],
+    m_ask: ['So, tell us about today’s player!', 'Let’s talk about who is stepping onto that court!'],
+    f_first: ['It’s match number one! We could be watching a brand new star!'],
+    f_new: ['It’s still early days, but I can feel something special coming!'],
+    f_run2: ['Two wins in a row, and looking for a third!'], f_run3: ['Winner of the last three games! What a streak!'], f_run4: ['Winner of the last four games! What a streak!'],
+    f_run5: ['Five wins in a row! Nobody has found an answer!'], f_run6: ['More than five wins in a row! This is an incredible streak!'],
+    f_lost: ['The last game got away, so expect a big comeback today!'], f_lost2: ['The last few games were tough, but a comeback can start right here!'],
+    f_win10: ['More than ten career wins already!'], f_win25: ['More than twenty-five career wins! That is experience!'], f_win50: ['More than fifty career wins! That is serious talent!'], f_win100: ['More than one hundred career wins! What a champion!'],
+    f_gold: ['There is a gold medal winner in the building!'], f_rally: ['This player once kept a rally going for more than twenty shots!'], f_aces: ['And watch out for that serve! It has scored plenty of aces!'],
+    m_wow: ['Wow! Those are champion numbers!', 'Now that is what I call a competitor!'], m_kind: ['I love it! Every champion starts somewhere!', 'I like the sound of that!'],
+    f_foe: ['The opponent looks ready too. This is going to be a battle!', 'And there’s a hungry opponent across the net!'], m_go: ['Enough talk! Let’s go down to the court!', 'It’s time! Take us down to the court!'],
+    f_yay: ['Oh, I loved that!', 'The crowd loved that one!', 'That was something special!'], f_aww: ['So close!', 'Unlucky!', 'Just a little off!'],
+    f_tense: ['I can barely watch!', 'Hold on tight, everyone!'], f_end: ['What a game! I need to catch my breath!', 'I could watch that all over again!'],
+  });
   // A welcome for each world (w_ and its id) and a call for each power-up (p_ and its id).
   const worlds = { beach: 'Welcome to Sunny Shores! Sun, sand and pickleball!', meadow: 'Welcome to Windmill Meadows! Watch that breeze!', jungle: 'Welcome to the Emerald Jungle! It’s wild out here!', forest: 'Welcome to Maple Hollow! What a beautiful autumn day!', snow: 'Welcome to Frostpeak! It is freezing up here!', desert: 'Welcome to Mirage Dunes! Can you believe your eyes?', ruins: 'Welcome to the Lost Temple! Who knows what’s hiding here!', volcano: 'Welcome to Ember Isle! It’s hot, and getting hotter!', city: 'Welcome to Neo Metro! The city lights are on!', space: 'Welcome to Lunar Orbit! Pickleball, on the moon!', arena: 'Welcome to the Grand Arena! What a crowd!', candy: 'Welcome to Candy Cloud Kingdom! How sweet is this?', atlantis: 'Welcome to Sunken Atlantis! We are deep under the sea!', golden: 'Welcome to the Golden Summit! This is where legends play!' };
   const powers = { fire: 'Fireball!', big: 'Giant paddle!', shoes: 'Turbo speed!', ice: 'Deep freeze!', curve: 'Banana spin!', shield: 'A second chance!', slow: 'Time bubble!', wave: 'Here comes a big wave!', twirl: 'Windmill spin!', vines: 'Creeping vines!', leaf: 'Leaf storm!', frost: 'Frozen ball!', mirage: 'It’s a mirage!', stone: 'Stone ball!', lava: 'Lava ball!', warp: 'Warp ball!', hang: 'Gravity flip!', crowd: 'Listen to that crowd roar!', gum: 'Bubblegum ball!', whirl: 'Whirlpool!', gold: 'The golden touch!' };
