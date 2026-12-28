@@ -1,21 +1,26 @@
 // The commentator. Watches matches, drills, courses and medal ceremonies, and picks lines from js/lines.js. The voices are recordings in voice/.
 // One line plays at a time. Each line has a weight: 1 chatter during a rally, 2 power-ups and mishaps, 3 how the rally ended, 4 the score, 5 the result.
 // A heavier line can cut off chatter. Anything else waits its turn, and is dropped if it is no longer news when its turn comes.
+//
+// Not out for players yet: while caster.live is false it only speaks in a test game (play.trial in js/play.js), which an admin starts from the
+// Commentating tab, and nobody else downloads the voices. Setting live to true turns it on for everyone and brings back its settings.
 (() => {
-  const set = () => G.S.set, on = () => set().caster !== 'off' && set().voice > 0, had = {};
-  let view = null, st = null, queue = [], now = null, clip = null, clipOf = '', getting = null;
+  const set = () => G.S.set, had = {};
+  // Whose voice is calling: a test game has its own, other games use the player's setting.
+  const who = () => view?.o.trial ? view.o.trial.voice : caster.live ? set().caster : 'off', on = () => who() !== 'off' && set().voice > 0;
+  let view = null, st = null, queue = [], now = null, clip = null, clipOf = '', want = '', getting = null;
   // ---------- the recording ----------
   // Fetched the first time it is needed (about 1.5 MB). If that fails, the game goes on without a commentator and tries again at the next game.
-  const load = () => {
-    const who = set().caster, c = G.CUTS[who]; if (!on() || !c || clipOf === who) return Promise.resolve(); if (getting?.who === who) return getting.p;
-    const p = fetch('voice/' + who + '.mp3?v=' + c.v).then(r => { if (!r.ok) throw Error(who); return r.arrayBuffer(); }).then(G.decodeVoice).then(b => { if (set().caster === who) { clip = b; clipOf = who; } }).catch(() => { }).finally(() => { if (getting?.p === p) getting = null; });
-    getting = { who, p }; return p;
+  const load = (id = on() ? who() : 'off') => {
+    const c = G.CUTS[id]; if (!c) return Promise.resolve(); want = id; if (clipOf === id) return Promise.resolve(); if (getting?.id === id) return getting.p;
+    const p = fetch('voice/' + id + '.mp3?v=' + c.v).then(r => { if (!r.ok) throw Error(id); return r.arrayBuffer(); }).then(G.decodeVoice).then(b => { if (want === id) { clip = b; clipOf = id; } }).catch(() => { }).finally(() => { if (getting?.p === p) getting = null; });
+    getting = { id, p }; return p;
   };
   // Goes through a cue's lines in a shuffled order, so the same one never comes twice in a row.
   const choose = cue => { const n = G.LINES[cue]?.length; if (!n) return -1; const h = had[cue] = had[cue] || { left: [], last: -1 }; if (!h.left.length) { h.left = [...Array(n).keys()].sort(() => Math.random() - .5); if (n > 1 && h.left[0] === h.last) h.left.push(h.left.shift()); } return h.last = h.left.shift(); };
-  const ready = () => on() && clip && clipOf === set().caster;
+  const ready = () => on() && clip && clipOf === who();
   const hush = () => { queue = []; if (now) G.voiceStop(); now = null; };
-  const start = q => { const t = q.cues.map(c => G.CUTS[clipOf].at[c]?.[choose(c)]).filter(Boolean); if (!t.length) return; const len = G.voicePlay(clip, t); if (len) { now = { w: q.w, end: performance.now() + len * 1000 }; caster.last = q.cues.join(' '); caster.log?.push(caster.last); } };
+  const start = q => { const words = [], t = q.cues.map(c => { const i = choose(c), b = G.CUTS[clipOf].at[c]?.[i]; if (b) words.push(G.LINES[c][i]); return b; }).filter(Boolean); if (!t.length) return; const len = G.voicePlay(clip, t); if (len) { now = { w: q.w, end: performance.now() + len * 1000 }; caster.last = q.cues.join(' '); caster.log?.push(caster.last); return words.join(' '); } };
   // cue: one name from G.LINES, or several to say in a row. wait: how many seconds it stays worth saying.
   const say = (cue, w = 1, wait = .3) => { if (!on() || !view) return; queue.push({ cues: [].concat(cue), w, till: st.t + wait }); };
   const step = dt => {
@@ -72,7 +77,7 @@
 
   // ---------- what the game calls ----------
   const caster = G.caster = {
-    load, last: '',
+    live: false, load, last: '', who,
     // Called every frame by the view on screen, with what just happened in a match. The first call opens the show.
     watch(v, dt, events) {
       if (v.o.demo) return;
@@ -84,8 +89,10 @@
     },
     // The view is gone. A new one may already have taken over.
     leave(v) { if (view === v) { hush(); view = st = null; } },
-    // Settings: change the voice, then hear it.
-    pick(who) { hush(); set().caster = who; G.volume(); G.save(); return who === 'off' ? Promise.resolve() : caster.sample(); },
+    // Settings and the pause menu: change the voice, then hear it. In a test game the change is only for that test.
+    pick(id) { hush(); if (view?.o.trial) view.o.trial.voice = id; else { set().caster = id; G.save(); } G.volume(); return id === 'off' ? Promise.resolve() : caster.sample(); },
     sample() { return load().then(() => { if (ready()) { hush(); start({ cues: ['hello'], w: 5 }); } }); },
+    // The Commentating tab: says one line in any voice and returns its words, or '' if the voice didn't load. Stays quiet if el is gone or another voice was picked by then.
+    hear(id, cues, el) { hush(); return load(id).then(() => { if (clipOf !== id) return want === id ? '' : null; if (want !== id || !el.isConnected) return null; hush(); return start({ cues: [].concat(cues), w: 5 }) || ''; }); },
   };
 })();

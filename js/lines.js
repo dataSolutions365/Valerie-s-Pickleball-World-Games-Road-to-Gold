@@ -3,6 +3,10 @@
 // To change the words: edit them here, then run voice/record.py, which records every line again and rewrites js/cuts.js (where each line sits in the files).
 // Keep lines short, since play goes on underneath. Players of all ages hear them, some play in a wheelchair, and two people can share one screen, so: no names,
 // no he or she, nothing about feet or legs, and nothing unkind. Lines that say "you" are only used when it is clear who "you" is.
+//
+// To add a voice: record every line in one MP3 (voice/record.py makes the computer voices), put it in voice/ under a short id, add where each line sits to
+// js/cuts.js under the same id, and name it here. Every place that offers a choice of voice reads this list. A line the voice doesn't have is skipped.
+G.VOICES = [['her', 'Woman'], ['him', 'Man']];
 (() => {
   const L = G.LINES = {
     // The start of a match. Then one for each world, one for the biggest final, and one for practice.

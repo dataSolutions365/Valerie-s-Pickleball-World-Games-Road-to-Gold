@@ -76,7 +76,7 @@ This plays computer-only games through the real rules engine in every world and 
 | `js/sim.js` | Pickleball rules, ball physics, computer players, hazards. `G.SOLID` says how solid each hazard is: the ball bounces off it, and players trip on it or are blocked. No drawing code |
 | `js/dances.js` | Victory dances: the list and how each one moves |
 | `js/songs.js`, `js/audio.js` | The list of songs and where each one plays, then the music player and sound effects |
-| `js/caster.js`, `js/lines.js`, `voice/` | The commentator: when each line is said, the words, and the recordings (a woman's and a man's voice, about 1.5 MB each, only the chosen one downloads). To change a line, edit `js/lines.js` and run `voice/record.py`, which also rewrites `js/cuts.js` |
+| `js/caster.js`, `js/lines.js`, `voice/` | The commentator: when each line is said, the words, and the recordings (a woman's and a man's voice, about 1.5 MB each, only the chosen one downloads). To change a line, edit `js/lines.js` and run `voice/record.py`, which also rewrites `js/cuts.js`. It is off for players until `live` in `js/caster.js` is true. Admins hear it on the Admin screen's Commentating tab and in the test games there (`play.trial` in `js/play.js`) |
 | `js/trophies.js` | Trophy groups and the badges for special wins |
 | `js/ranks.js` | Ranks, veteran badge and the paddle designer's patterns and insignia |
 | `js/match.js`, `js/course.js`, `js/explore.js`, `js/scenes.js` | The 3D match, obstacle course, adventure, menu and ceremony views |
