@@ -1,11 +1,11 @@
 // Sound effects made on the fly with Web Audio, and the music player. The list of songs is in songs.js.
 (() => {
-  let ctx, master, music, voice, duck, noiseBuf;
+  let ctx, master, music, voice, duck, hall, noiseBuf;
   G.audioStart = () => {
     if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.onstatechange = () => { if (ctx.state === 'running') play(); };
-      master = ctx.createGain(); music = ctx.createGain(); voice = ctx.createGain(); duck = ctx.createGain(); master.connect(ctx.destination); music.connect(duck).connect(ctx.destination); voice.connect(ctx.destination);
+      master = ctx.createGain(); music = ctx.createGain(); voice = ctx.createGain(); duck = ctx.createGain(); hall = ctx.createGain(); hall.connect(master); master.connect(ctx.destination); music.connect(duck).connect(ctx.destination); voice.connect(ctx.destination);
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       G.volume();
     } catch (e) { ctx = null; }
@@ -36,18 +36,37 @@
     unlock: t => [0, 7, 12, 19].forEach((n, i) => tone(392 * 2 ** (n / 12), t + i * .08, .4, 'triangle', .2)), count: t => tone(440, t, .12, 'square', .12), go: t => tone(880, t, .35, 'square', .14),
     cheer: t => { for (let i = 0; i < 5; i++) noise(t + i * .09, .7, 900 + i * 260, .11, .5); }, firework: t => { tone(300, t, .5, 'sine', .08, 1500); noise(t + .5, .6, 700, .3, .4); },
   };
-  G.sfx = name => { if (ctx && G.S.set.sound > 0 && FX[name]) try { FX[name](ctx.currentTime + .001); } catch (e) { } };
+  G.sfx = name => { if (name === 'cheer' && bed) return; if (ctx && G.S.set.sound > 0 && FX[name]) try { FX[name](ctx.currentTime + .001); } catch (e) { } };
 
   // ---------- the commentator's voice ----------
-  // caster.js picks the lines. Each is a piece of one long recording, [start, seconds], and several can follow each other. The music steps back while the voice speaks.
+  // caster.js picks the lines. Each is a piece of one long recording, [start, seconds, recording], and several can follow each other. The music steps back while the voice speaks.
   let talk = [], talkEnd = 0;
   G.decodeVoice = data => { let c = ctx; try { c = new OfflineAudioContext(1, 1, 24000); } catch (e) { } return decode(c, data); };
-  G.voicePlay = (buf, bits) => {
+  G.voicePlay = bits => {
     if (!ctx || ctx.state !== 'running') return 0; G.voiceStop(); let t = ctx.currentTime + .03; const t0 = t;
-    talk = bits.map(([at, len]) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.connect(g).connect(voice); s.start(t, Math.max(0, at - .04), len + .14); t += len + .05; return { s, g }; });
-    const d = duck.gain; d.cancelScheduledValues(t0); d.setTargetAtTime(.4, t0, .06); d.setTargetAtTime(1, t, .25); talkEnd = t; return t - t0;
+    talk = bits.map(([at, len, buf]) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.connect(g).connect(voice); s.start(t, Math.max(0, at - .04), len + .14); t += len + .05; return { s, g }; });
+    const d = duck.gain; d.cancelScheduledValues(t0); d.setTargetAtTime(.4, t0, .06); d.setTargetAtTime(1, t, .25); const h = hall.gain; h.cancelScheduledValues(t0); h.setTargetAtTime(.6, t0, .1); h.setTargetAtTime(1, t, .3); talkEnd = t; return t - t0;
   };
-  G.voiceStop = () => { if (!ctx || ctx.currentTime > talkEnd) return; const t = ctx.currentTime; for (const { s, g } of talk) { g.gain.setTargetAtTime(0, t, .02); s.stop(t + .12); } talk = []; talkEnd = 0; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(1, t, .25); };
+  G.voiceStop = () => { if (!ctx || ctx.currentTime > talkEnd) return; const t = ctx.currentTime; for (const { s, g } of talk) { g.gain.setTargetAtTime(0, t, .02); s.stop(t + .12); } talk = []; talkEnd = 0; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(1, t, .25); hall.gain.cancelScheduledValues(t); hall.gain.setTargetAtTime(1, t, .3); };
+
+  // ---------- the crowd ----------
+  // One recording made by voice/crowd.py, [start, seconds] for each part. It follows the Sound effects volume and dips a little while the commentator speaks.
+  // caster.js decides when they cheer. 'bed' is the murmur that never stops during a game. While it plays, the made-up cheer in FX stays quiet.
+  const CROWD = { big: [.3, 5], mid: [5.6, 2.8], clap: [8.7, 2.4], aww: [11.4, 2.2], bed: [14, 8] };
+  let fans = null, fetching = null, bed = null, shout = null, wanted = 0;
+  G.crowdLoad = () => fans ? Promise.resolve() : fetching = fetching || fetch('voice/crowd.mp3?v=1').then(r => { if (!r.ok) throw Error('crowd'); return r.arrayBuffer(); }).then(G.decodeVoice).then(b => { fans = b; if (wanted) G.crowdBed(wanted); }).catch(() => { }).finally(() => { fetching = null; });
+  // How loud the murmur is, 0 to stop it. Safe to call every frame.
+  G.crowdBed = v => {
+    wanted = v; if (!ctx || !fans || bed && bed.v === v || !bed && !v) return; const t = ctx.currentTime;
+    if (!bed) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = fans; s.loop = true; s.loopStart = CROWD.bed[0]; s.loopEnd = CROWD.bed[0] + CROWD.bed[1]; g.gain.value = 0; s.connect(g).connect(hall); s.start(t, CROWD.bed[0] + Math.random() * 7); bed = { s, g }; }
+    bed.v = v; bed.g.gain.cancelScheduledValues(t); bed.g.gain.setTargetAtTime(v, t, v ? .5 : .15); if (!v) { bed.s.stop(t + .8); bed = null; }
+  };
+  // One reaction at a time: a new one fades out the one before, but a smaller one never cuts off a cheer that has just begun. Returns its length.
+  G.crowd = (name, vol = 1) => {
+    if (!ctx || !fans || ctx.state !== 'running') return 0; const t = ctx.currentTime, [at, len] = CROWD[name];
+    if (shout && t < shout.end) { if (vol < shout.vol && t < shout.t + 1.5) return 0; shout.g.gain.setTargetAtTime(0, t, .15); shout.s.stop(t + .8); }
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = fans; g.gain.value = vol; s.connect(g).connect(hall); s.start(t, at, len); shout = { s, g, vol, t, end: t + len }; return len;
+  };
 
   // ---------- music ----------
   // Recorded songs from js/songs.js, fetched the first time they are needed. A song that can't load leaves silence.
