@@ -7,6 +7,8 @@
 // group, "? id | section id | Question" a question, and the lines after it explain it, one paragraph each. Both allow **bold** and
 // [words](https://address). Changing a question's id detaches its notes.
 // more, if there is one, adds to the end of sections in info: "# id" says which.
+// plan/sounds is optional and has more questions in the same format, and key. Under a question, "! file | Name" is a sound to play. The sounds are in
+// sounds/, locked with that key (AES-GCM, the first 12 bytes are the iv), because anyone can download files from this repository. Never put the key in it.
 (() => {
   const net = G.net, esc = s => G.esc(s), $ = (s, r) => r.querySelector(s), $$ = (s, r) => [...r.querySelectorAll(s)];
   const drafts = {}; let stop = null; // what someone was typing survives leaving the page
@@ -26,12 +28,29 @@
   const parse = d => {
     const secs = [], groups = []; let q = null;
     let at = null; for (const s of (String(d.info || '') + '\n' + String(d.more || '')).split('\n')) if (s.startsWith('# ')) { const [id, t] = s.slice(2).split(' | '); at = secs.find(x => x.id === id); if (!at) secs.push(at = { id, t: t || id, L: [] }); } else at?.L.push(s);
-    for (const s of String(d.questions || '').split('\n')) {
+    for (const s of (String(d.questions || '') + '\n' + String(d.extra || '')).split('\n')) {
       if (s.startsWith('= ')) groups.push({ t: s.slice(2), Q: [] });
       else if (s.startsWith('? ')) { const [id, sec, t] = s.slice(2).split(' | '); groups.at(-1).Q.push(q = { id, sec, t, tip: [] }); }
       else if (q && s.trim()) q.tip.push(s.trim());
     }
     return { secs, groups, all: groups.flatMap(g => g.Q) };
+  };
+
+  // ---------- sounds ----------
+  // A player is filled in once it is nearly in sight. The menu music goes quiet while a sound plays, only one plays at a time, and leaving the page stops it.
+  const unlock = async (file, key) => {
+    const r = await fetch('sounds/' + encodeURIComponent(file) + '.bin'); if (!r.ok) throw Error('sound'); const b = await r.arrayBuffer(), raw = Uint8Array.from(atob(key), c => c.charCodeAt(0));
+    const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']); return new Blob([await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12))], { type: 'audio/mpeg' });
+  };
+  const sound = (el, key) => {
+    const say = $('span', el), load = async () => {
+      say.textContent = 'Loading…'; say.hidden = false;
+      try {
+        const a = document.createElement('audio'); a.controls = true; a.preload = 'metadata'; a.setAttribute('aria-label', $('b', el).textContent); a.src = URL.createObjectURL(await unlock(el.dataset.sound, key)); say.hidden = true; el.append(a);
+        a.onplay = () => { $$('.plan audio', document).forEach(x => x !== a && x.pause()); G.trySong(null); const t = setInterval(() => { if (!a.isConnected) a.pause(); if (a.paused) { clearInterval(t); if (!$$('.plan audio', document).some(x => !x.paused)) G.musicAgain(); } }, 250); };
+      } catch (e) { say.innerHTML = 'This sound didn’t load. <button class="btn">Try again</button>'; $('button', say).onclick = load; }
+    };
+    const io = new IntersectionObserver(E => { if (E.some(e => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: '300px' }); io.observe(el);
   };
 
   // ---------- notes ----------
@@ -56,7 +75,8 @@
     stop?.(); stop = null;
     const doc = await net.db.doc('plan/current').get({ source: 'server' }); if (!box.isConnected) return;
     if (!doc.exists) { box.innerHTML = '<p>The plan hasn’t been added yet.</p>'; return; }
-    const P = parse(doc.data()), secOf = id => P.secs.find(s => s.id === id), about = id => P.all.filter(q => q.sec === id); P.groups.push({ t: IDEAS, Q: [] }); let N = [], from = '', show = 'all'; const NEW = new Set(); // notes labelled New until the page is left
+    const extra = await net.db.doc('plan/sounds').get({ source: 'server' }).then(d => d.exists ? d.data() : {}, () => ({})); if (!box.isConnected) return;
+    const P = parse({ ...doc.data(), extra: extra.questions }), secOf = id => P.secs.find(s => s.id === id), about = id => P.all.filter(q => q.sec === id); P.groups.push({ t: IDEAS, Q: [] }); let N = [], from = '', show = 'all'; const NEW = new Set(); // notes labelled New until the page is left
     box.innerHTML = `<div class="plan"><p>The information is on top and the questions are at the bottom. Tap a heading to open it.</p><button class="btn blue wide" data-qs></button>
       ${P.secs.map(s => `<details id="pi-${esc(s.id)}"><summary>${esc(s.t)}</summary><div class="body"><button class="btn wide" data-ret hidden>Back to the question</button>${blocks(s.L)}${about(s.id).length ? `<button class="btn plain wide" data-ab="${esc(s.id)}">${about(s.id).length === 1 ? 'See the question' : `See the ${about(s.id).length} questions`} about this</button>` : ''}</div></details>`).join('')}
       <h3 id="pq">Questions to settle</h3><p><b data-n></b> Everyone who is an admin sees the same notes, and new ones show up by themselves.</p><button class="btn green wide" data-add="${P.groups.length - 1}">+ Add a question</button><div class="tabs" data-f></div><button class="btn plain wide" data-all hidden>Mark all notes as read</button><p data-none hidden></p><p class="note">Ask Claude marks a note as a question for Claude. Claude doesn’t get an alert, so say “check our notes” in the project chat too.</p>
@@ -100,9 +120,10 @@
     // One question. Used for the plan's own and for those the admins add.
     const card = q => {
       const el = document.createElement('div'); el.className = 'pq'; el.id = 'pq-' + q.id; el.dataset.q = q.id;
-      el.innerHTML = `<div class="tags" data-t></div><b>${esc(q.t)}</b>${q.tip.map(s => `<p>${line(s)}</p>`).join('')}${q.by ? `<p class="note">Added by ${esc(q.by.name)}, ${esc(when(q.by.t))}</p>` : ''}<div data-a></div><div class="row">${secOf(q.sec) ? '<button class="btn" data-rd>Read about this</button>' : ''}<button class="btn" data-nt aria-expanded="false"></button>${q.by && q.by.uid === net.user?.uid ? '<button class="btn" data-dq>Delete question</button>' : ''}</div>
+      el.innerHTML = `<div class="tags" data-t></div><b>${esc(q.t)}</b>${q.tip.map(s => { if (!s.startsWith('! ')) return `<p>${line(s)}</p>`; const [f, t] = s.slice(2).split(' | '); return `<div class="snd" data-sound="${esc(f)}"><b>${esc(t || f)}</b><span></span></div>`; }).join('')}${q.by ? `<p class="note">Added by ${esc(q.by.name)}, ${esc(when(q.by.t))}</p>` : ''}<div data-a></div><div class="row">${secOf(q.sec) ? '<button class="btn" data-rd>Read about this</button>' : ''}<button class="btn" data-nt aria-expanded="false"></button>${q.by && q.by.uid === net.user?.uid ? '<button class="btn" data-dq>Delete question</button>' : ''}</div>
         <div class="talk" hidden><div data-l></div><textarea rows="3" maxlength="2000" aria-label="Your note" placeholder="Write a note or an answer"></textarea><div class="row"><button class="btn blue" data-k="note">Add note</button><button class="btn green" data-k="answer">Save as our answer</button><button class="btn" data-k="ask">Ask Claude</button></div><p class="err" hidden></p></div>`;
       const rd = $('[data-rd]', el); if (rd) rd.onclick = () => { const d = $('#pi-' + q.sec, box); from = el.id; $$('[data-ret]', box).forEach(r => r.hidden = !d.contains(r)); d.open = true; go(d); };
+      $$('[data-sound]', el).forEach(s => sound(s, String(extra.key || '')));
       const dq = $('[data-dq]', el); if (dq) dq.onclick = () => remove('Delete this question?', 'The question and any notes under it disappear for everyone. This cannot be undone.', q.by.id);
       const id = q.id, t = $('textarea', el), talk = $('.talk', el), nt = $('[data-nt]', el); t.value = drafts[id] || ''; t.oninput = () => drafts[id] = t.value;
       const look = () => { const L = N.filter(n => n.q === id), nw = L.filter(fresh); if (talk.hidden || !nw.length) return; nw.forEach(n => NEW.add(n.id)); read(L); };
