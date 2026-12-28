@@ -84,5 +84,5 @@
   net.errors = async () => (await net.db.collection('errors').orderBy('at', 'desc').limit(100).get({ source: 'server' })).docs.map(d => ({ id: d.id, ...d.data(), name: G.cleanName(d.data().name), t: d.data().at?.toMillis?.() || Date.now() })).filter(e => !net.isLeft(e));
   net.remove = (kind, ids) => Promise.all(ids.map(id => net.db.doc(kind + '/' + id).delete()));
   // Testing mode opens everything. It keeps a copy of the real progress and puts it back at the end, and nothing done in it reaches the high scores.
-  G.free = () => !!S.real; T.testing = on => { if (on === G.free()) return; if (on) { S.real = JSON.stringify(S); S.coins += 5000; } else { const back = JSON.parse(S.real), tr = S.train; G.adopt(back); S.real = ''; S.train = tr; } G.saveNow(); G.cloudFlush?.(); };
+  G.free = () => !!S.real; T.testing = on => { if (on === G.free()) return; if (on) { S.real = JSON.stringify(S); S.coins += 5000; } else { const back = JSON.parse(S.real), tr = S.train; if (S.lookAt !== back.lookAt) back.lookAt = Math.max(Date.now(), (S.lookAt || 0) + 1); G.adopt(back); S.real = ''; S.train = tr; } G.saveNow(); G.cloudFlush?.(); };
 })();

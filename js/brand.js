@@ -6,6 +6,8 @@
   // The game's name, as shown on the menu and in the browser tab. To rename the game, change it here and in index.html,
   // manifest.webmanifest and guide.html, which are read before any script runs. A test checks that they all match.
   B.top = (B.on ? 'BG ' : '') + 'Paddleventure'; B.title = 'Road to Gold Adventure'; B.full = B.top + ': ' + B.title;
+  // The address players share. Always the live game, even from a test copy.
+  B.url = 'https://valerie-pickleball.datasolutions365.com/';
 
   // ---------- the logo ----------
   // Drawn as shapes, so it stays sharp at any size. The numbers are a 980 by 460 sheet.
