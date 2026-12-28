@@ -39,7 +39,7 @@
   // Each view with a mouseStep turns the pointer into movement, and says with mouseMap which action each mouse button and wheel direction plays.
   // The pointer only takes over once it has been moved on purpose, and steering with the keys takes over again.
   const mouse = inp.mouse = { on: false, x: 0, y: 0, t: 0, from: null, map: {}, held: {}, wheel: 0 }, HAND = ['left', 'press', 'right'], SAYS = { left: 'Left click', right: 'Right click', press: 'Click wheel', up: 'Wheel up', down: 'Wheel down' };
-  inp.mouseSet = () => S.set.mouse && !inp.local2 && !inp.touch; inp.mouseOk = () => !!(inp.active && cur?.mouseStep && !cur.o.demo && inp.mouseSet());
+  inp.mouseSet = () => S.set.mouse && !inp.local2 && !inp.touch; inp.mouseOk = () => !!(inp.active && cur?.mouseStep && !cur.o.demo && !cur.o.watch && inp.mouseSet());
   inp.mouseMap = m => { mouse.map = m; for (const b of document.querySelectorAll('[data-btn]')) b.dataset.m = SAYS[Object.keys(m).find(k => m[k] === b.dataset.btn)] || ''; };
   const court = e => !(e.target.closest && e.target.closest('button,a,input,select,label,#ui>*,[role=alertdialog],#toasts')), at = e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = performance.now(); };
   addEventListener('mousemove', e => {

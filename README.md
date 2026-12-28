@@ -81,6 +81,7 @@ This plays computer-only games through the real rules engine in every world and 
 | `js/sim.js` | Pickleball rules, ball physics, computer players, hazards. `G.SOLID` says how solid each hazard is: the ball bounces off it, and players trip on it or are blocked. No drawing code |
 | `js/dances.js` | Victory dances: the list and how each one moves |
 | `js/songs.js`, `js/audio.js` | The list of songs and where each one plays, then the music player and sound effects |
+| `js/caster.js`, `js/lines.js`, `voice/` | The commentator: when each line is said, the words, and the recordings (a woman's and a man's voice, about 1.5 MB each, only the chosen one downloads). To change a line, edit `js/lines.js` and run `voice/record.py`, which also rewrites `js/cuts.js`. It is off for players until `live` in `js/caster.js` is true. Admins hear it on the Admin screen's Commentating tab and in the test games there (`play.trial` in `js/play.js`) |
 | `js/trophies.js` | Trophy groups and the badges for special wins |
 | `js/ranks.js` | Ranks, veteran badge and the paddle designer's patterns and insignia |
 | `js/match.js`, `js/course.js`, `js/explore.js`, `js/scenes.js` | The 3D match, obstacle course, adventure, menu and ceremony views |
@@ -129,5 +130,7 @@ For an app store, the same files can be wrapped with a tool such as [Capacitor](
 ## Credits
 
 Built with [three.js](https://threejs.org) (MIT) and the [Firebase JavaScript SDK](https://github.com/firebase/firebase-js-sdk) (Apache 2.0). Fonts are Lilita One and Figtree (SIL Open Font License).
+
+Commentator: recorded for this game with [Kokoro](https://github.com/thewh1teagle/kokoro-onnx), a computer voice (model under Apache 2.0).
 
 Music: the songs marked `made: 1` in `js/songs.js` were made by the game's owner with Gemini. All other songs come from [FreePD](https://github.com/0lhi/FreePD), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so they are free to use in a sold game without credit. They were cut into loops for this game: And Just Like That, Aquatic City Vanished, Be Chillin, Be Jammin, Breaking Bollywood, Celebration, Chronos, Cumbish, Desert Conflict, Downtown Boogie, Electronic L Discoed, Electronic Q 80s Incarnate, Fanfare X, Funkeriffic, Funshine, Going Bananas, Gotta Keep On Movin, Groovin, Happy Whistling Ukulele, Hippety Hop, Hit n Smash, House D Reasonably Cool, House H The Builder, Inspiration, Jungle Mission, Land of Pirates, Latinish, Limit 70, Lukewarm Banjo, Metaltania, Pickled Pink, Rap Light and Heavy, Hip Hop Corp, Hip Hop Driver, Hip Hop Thick Beat, Rap Deep Groove, Rap Funk, Rap Low Down, Shenzhen Nightlife, Silly Boy, Soundtrack From the Starcourt Mall, Still Pickin, Sunny Rasta, Take the Ride, The Desert, Video Game Blockbuster, Vintage Party, Wakka Wakka, dembow, fiesta.

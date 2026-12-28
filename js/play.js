@@ -14,7 +14,7 @@
     G.input.local2 = !!(o.versus || o.coop);
     const m = new G.Match({ world: o.world, players: pl, to: o.to || 7, scoring: S.set.scoring, wx: o.wx, hazards: o.haz, powers: o.powers ?? o.haz, mod: o.mod, rules: o.rules, hold: true }); m.players.forEach(p => { if (p.ctl !== 'ai') p.assist = S.set.assist; });
     play.retry = () => play.match(o); play.quit = o.quit || (() => ui().show('menu'));
-    enter(new G.MatchView({ match: m, world: o.world, wx: o.wx, custom: o.custom, title: o.title, onEnd: () => { leave(); const win = m.winner === 0; if (!o.versus) commit(m, win, o); o.onEnd(win, m); } })); G.music(o.song || o.world); G.tipOnce?.(); if (o.rules === 'official') G.train.hit('official');
+    enter(new G.MatchView({ match: m, world: o.world, wx: o.wx, custom: o.custom, title: o.title, song: o.song, onEnd: () => { leave(); const win = m.winner === 0; if (!o.versus) commit(m, win, o); o.onEnd(win, m); } })); G.music(o.song || o.world); G.tipOnce?.(); if (o.rules === 'official') G.train.hit('official');
   };
   const wonToday = () => { const n = G.period('d').wins; return { when: 'd', k: 'wins', v: n, t: n + (n === 1 ? ' match' : ' matches') + ' won today' }; };
   function commit(m, win, o) {
@@ -40,8 +40,9 @@
   };
 
   // ---------- obstacle courses ----------
+  const rivals = (w, sk) => [0, 1, 2].map(i => ({ name: w.foes[i], look: G.foeLook(w.foes[i], w.id), skill: G.clamp(sk + (i - 1) * .12, 0, 1) }));
   play.course = o => {
-    const w = o.world, L = o.layout || G.courseLayout(w.id), wi = w.lv, sk = G.clamp(.15 + wi * .08 + G.difficulty(), 0, 1), riv = o.solo ? [] : [0, 1, 2].map(i => ({ name: w.foes[i], look: G.foeLook(w.foes[i], w.id), skill: G.clamp(sk + (i - 1) * .12, 0, 1) }));
+    const w = o.world, L = o.layout || G.courseLayout(w.id), wi = w.lv, sk = G.clamp(.15 + wi * .08 + G.difficulty(), 0, 1), riv = o.solo ? [] : rivals(w, sk);
     play.retry = () => play.course(o); play.quit = o.quit || (() => ui().show('courses'));
     enter(new G.CourseView({ world: w, layout: L, rivals: riv, title: o.title, look: o.look, name: o.name, onEnd: r => {
       leave(); if (o.party) return o.onEnd(r); const secs = Math.round(r.time * 100) / 100; G.hs = []; if (!o.layout) { const rec = G.courseTime(w.id, secs); G.did('course', w.id, secs); G.hs.push({ when: 'all', k: 't:' + w.id, v: S.times[w.id], best: rec, t: (rec ? '' : 'Your best: ') + S.times[w.id].toFixed(2) + ' s on this course' }); } const was = S.bestCourse[w.id], best = !was || r.time < was; if (best) S.bestCourse[w.id] = Math.round(r.time * 100) / 100; G.bump('courses'); G.train.hit('course'); if (r.medal === 3) G.bump('courseGolds');
@@ -78,6 +79,20 @@
   play.daily = () => { const d = G.dailyFor(G.today()), D = G.daily(); play.quick(d.world, { foe: d.foe, mod: d.mod, to: 7, haz: true, skill: .3 + Math.min(.45, G.totalStars() / 200), title: 'Daily match: ' + d.mod.n, home: () => ui().show('daily'), done: win => { if (win && !D.match) { D.match = true; G.addCoins(150); G.toast('Daily match won', '150 coins', 'sun'); G.save(); } } }); };
   play.court = c => { const w = G.world(c.world); play.quick(c.world, { custom: c, wx: w.wx[c.wx], haz: c.haz, powers: c.powers, mod: { g: [4.6, null, 14][c.grav] || undefined, bounce: [.55, null, .92][c.bounce] || undefined }, title: c.name, k: .8, skill: G.clamp(.2 + G.totalStars() / G.MAX_STARS, .2, .9), home: () => ui().show('courts') }); };
   play.drill = id => { const d = G.DRILLS.find(x => x.id === id), w = G.world('beach'), m = G.makeDrill(d, w), home = () => ui().show('practice'); play.retry = () => play.drill(id); play.quit = home; enter(new G.MatchView({ match: m, world: w, drill: d, title: d.n, onEnd: v => { leave(); const n = v.dr.score, coins = Math.min(120, n * d.coin); G.hs = []; if (id === 'target' && n) { const rec = n > S.bestTarget; S.bestTarget = Math.max(S.bestTarget, n); G.tally('target', n, true); G.did('target', '', n); G.hs.push({ when: 'all', k: 'target', v: S.bestTarget, best: rec, t: (rec ? '' : 'Your best: ') + S.bestTarget + ' in Target practice' }); } S.bestDrill = S.bestDrill || {}; const best = n > (S.bestDrill[id] || 0); if (best) S.bestDrill[id] = n; if (m.stats.dinks) G.bump('dinks', m.stats.dinks); if (id === 'target') G.train.hit('drill'); G.train.stats(); G.addCoins(coins); G.addXP(10 + Math.min(40, n)); G.save(); ui().result({ title: best && n ? 'New best' : 'Time!', score: String(n), coins, xp: 10 + Math.min(40, n), lines: [['Your best', S.bestDrill[id] || 0]], again: () => play.drill(id), home }); } })); G.music(w); G.tipOnce?.(); };
+
+  // ---------- testing the commentator ----------
+  // Real games started from the Commentating tab on the Admin screen. t: { voice, world, kind }. They give nothing and are not counted anywhere: no coins, stats, bests or high scores.
+  play.trial = t => {
+    const w = G.world(t.world), home = () => ui().show('admin', { tab: 'voices' }), o = { world: w, trial: t, title: 'Commentator test' }, end = (title, score) => { leave(); G.hs = null; ui().result({ title, score, sub: 'Only a test, so it doesn’t count for anything.', again: () => play.trial(t), againLabel: 'Test again', home }); };
+    play.retry = () => play.trial(t); play.quit = home; G.input.local2 = false; let v;
+    if (t.kind === 'course') v = new G.CourseView({ ...o, layout: G.courseLayout(w.id), rivals: rivals(w, .3), onEnd: r => end(['Finished', 'Bronze', 'Silver', 'Gold'][r.medal], r.time.toFixed(1) + ' s') });
+    else if (t.kind === 'drill') { const d = G.DRILLS.find(x => x.id === 'target'); v = new G.MatchView({ ...o, match: G.makeDrill(d, w), drill: d, free: true, onEnd: q => end('Time!', String(q.dr.score)) }); }
+    else {
+      const watch = t.kind === 'watch', me = G.myPlayer(), wx = w.wx[0], m = new G.Match({ world: w, players: [{ ...me, skill: .55 }, G.foe(w.foes[1], w.id, watch ? .5 : .25)], to: 5, scoring: 'rally', wx, hazards: true, powers: true, hold: true }); m.players[0].assist = S.set.assist;
+      v = new G.MatchView({ ...o, match: m, wx, watch, onEnd: () => end(m.winner ? 'You lost this one' : 'You won', m.score.join(' – ')) }); if (watch) m.players[0].ctl = 'ai';
+    }
+    enter(v); G.music(w);
+  };
 
   // ---------- adventure ----------
   play.explore = (wid, at) => { const w = G.world(wid), home = () => ui().show('adventure'); play.retry = null; play.quit = home; enter(new G.ExploreView({ world: w, at, onLeave: () => { leave(); home(); }, onQuest: (q, v) => { G.stage.paused = true; G.input.active = false; const done = G.adv(wid).quests.includes(q.id), cont = () => { G.stage.paused = false; G.input.active = true; ui().clear(); }, back = v.pos, ret = () => play.explore(wid, back);

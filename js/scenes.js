@@ -34,9 +34,10 @@
       for (const s of [-1, 1]) { const e = mesh(S.box(.06, .07, len), M(col, { glow: .25 }), s * w, h / 2 + .03, l / 2); e.rotation.x = a; o.add(e); } num.position.set(x, .05 + h * .45 + .03, .76 + l * .55); num.rotation.x = a - Math.PI / 2; num.renderOrder = 1;
     }
     num(n, c) { const k = document.createElement('canvas'); k.width = 112; k.height = 64; const x = k.getContext('2d'); x.fillStyle = c; x.font = '700 60px "Lilita One", sans-serif'; x.textAlign = 'center'; x.fillText(n, 56, 54); return new T.CanvasTexture(k); }
+    dispose() { G.caster.leave(this); }
     frame(a) { this.camera.fov = a < .8 ? 58 : 40; }
     update(dt, t) {
-      const q = this.t0 += dt; this.world.userData.tick(t, dt); this.burst.tick(dt); for (const f of this.flags) f.tick(t); this.world.userData.crowd?.userData.cheer(1.5);
+      const q = this.t0 += dt; G.caster.watch(this, dt); this.world.userData.tick(t, dt); this.burst.tick(dt); for (const f of this.flags) f.tick(t); this.world.userData.crowd?.userData.cheer(1.5);
       [2, 1, 0].forEach((i, k) => { const c = this.pc[i]; if (c && !c.root.visible && q > 1 + k * 1.5) { c.root.visible = true; if (i) c.st.cheer = 99; else { c.st.near = true; c.st.dance = G.danceOf(this.o.podium[0].look.dance).id; } G.sfx(i ? 'point' : 'win'); this.burst.go(c.root.position.x, 1.6, .4, G.COLS, 40, 2.6, 4, 7, 1); this.o.reveal?.(i); if (!i) { this.cup.visible = true; G.sfx('cheer'); } } }); this.pc.forEach(c => c.update(dt, { speed: 0 })); if (this.pc[0]?.st.dance) G.groove(this.pc[0].st.dance); this.cup.position.set(0, (G.BRAND.on ? 3.66 : 3.4) + Math.sin(q * 2) * .06, .2); this.cup.rotation.y = q;
       if (q > 3.8 && q > this.next) { this.next = q + .45 + Math.random() * .7; const x = (Math.random() - .5) * 22, y = 9 + Math.random() * 6, c = G.pick(G.COLS); G.sfx('firework'); for (let k = 0; k < 2; k++) this.burst.go(x, y, -14, [c, '#ffffff'], 60, 6, 4 - k * 6, 3, 1.3); }
       const a = Math.sin(q * .22) * .55, r = 10 - Math.min(2.1, q * .6), cam = this.camera; cam.position.set(Math.sin(a) * r, 2.7, Math.cos(a) * r); cam.lookAt(0, G.stage.h < 480 ? 1.45 : 1.75, 0);

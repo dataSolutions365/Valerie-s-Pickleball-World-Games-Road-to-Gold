@@ -45,7 +45,7 @@
     // How high the ramp is under this point of the track.
     rise(d) { for (const r of this.L.rows) if (r.ramp && d <= r.ramp && d > r.ramp - RAMP[0]) return .03 + RAMP[1] * (d - r.ramp + RAMP[0]) / RAMP[0]; return 0; }
     place(p) { const v = p.vx || 0, y = Math.max(p.y, this.rise(p.d)); p.vis = y > (p.vis || 0) ? y : Math.max(y, (p.vis || 0) - .03); p.c.root.position.set(p.x, p.vis, -p.d); p.c.root.rotation.y = Math.PI - (p.c.parts.chair ? Math.atan2(v, Math.max(3, p.v)) * .8 : v * .07); }
-    dispose() { $('hud').classList.remove('party'); G.input.listeners.delete(this.onKey); window.removeEventListener('keydown', this.extra, true); document.body.classList.remove('mouse'); }
+    dispose() { G.caster.leave(this); $('hud').classList.remove('party'); G.input.listeners.delete(this.onKey); window.removeEventListener('keydown', this.extra, true); document.body.classList.remove('mouse'); }
     // The runner heads for the pointer, side to side. The track does the rest.
     mouseStep() {
       const I = G.input, M = I.mouse, ok = I.mouseOk() && !this.end, me = this.me; let s = null;
@@ -66,7 +66,7 @@
       $('sA').textContent = (me.done || this.time).toFixed(1); $('sB').textContent = this.run.length > 1 ? rank + ' of ' + this.run.length : this.got; $('call').textContent = 'Gold under ' + L.gold.toFixed(1) + ' s · ' + Math.round(G.clamp(me.d / L.len, 0, 1) * 100) + '%';
       if (me.done && !this.end) { const medal = me.done <= L.gold ? 3 : me.done <= L.silver ? 2 : me.done <= L.bronze ? 1 : 0; this.medal = medal; this.end = medal && !this.o.online ? 5.4 : 2.4; this.say(['Finished!', 'Bronze!', 'Silver!', 'Gold!'][medal]); G.sfx('win'); G.sfx('cheer'); me.c.st.cheer = 5; for (let i = 0; i < 5; i++) this.burst.go((i - 2) * 1.2, 3, -L.len - 1, G.COLS, 26, 3, 4, 6, 1.4); }
       if (this.end && this.medal) { this.fin = (this.fin || 0) + dt; if (this.fin > .7) { const st = me.c.st, r = me.c.root; st.near = true; st.dance = G.danceOf(me.c.look.dance).id; me.v = 0; if (this.finYaw === undefined) { this.finYaw = Math.PI; $('hud').classList.add('party'); } r.rotation.y = this.finYaw *= Math.exp(-dt * 7); G.groove(st.dance); } }
-      if (this.end) { this.end -= dt; if (this.end <= 0 && !this.over) { this.over = true; this.o.onEnd({ time: me.done, place: rank, of: this.run.length, coins: this.got, medal: this.medal }); } }
+      G.caster.watch(this, dt); if (this.end) { this.end -= dt; if (this.end <= 0 && !this.over) { this.over = true; this.o.onEnd({ time: me.done, place: rank, of: this.run.length, coins: this.got, medal: this.medal }); } }
       const c = this.camera, port = (this.asp || 1.6) < .8; this.camX += (me.x * .55 - this.camX) * Math.min(1, dt * 5); this.shake = Math.max(0, (this.shake || 0) - dt); const sh = G.S.set.shake ? this.shake * .4 : 0; const q = G.clamp(((this.fin || 0) - .7) * 1.2, 0, 1), e = q * q * (3 - 2 * q), mx = (a, b) => a + (b - a) * e; c.position.set(mx(this.camX, me.x) + (Math.random() - .5) * sh, mx((port ? 4.8 : 3.6) + me.y * .3, 1.9), -me.d + mx(port ? 6.6 : 5.4, port ? 5.2 : 4.6)); c.lookAt(mx(this.camX * .9, me.x), 1 + me.y * .2, -me.d - mx(5, 0));
       // carry sky, sun, weather and scenery along with the runner
       const z = -me.d; this.wd.userData.dome.position.z = z; this.wd.userData.far.position.z = z - 40; const sun = this.wd.userData.sun; sun.position.z = z + 6; sun.target.position.z = z - 4; if (this.wd.userData.rainPts) this.wd.userData.rainPts.position.z = z - 4;

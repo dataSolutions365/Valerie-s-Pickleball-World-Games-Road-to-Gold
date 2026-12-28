@@ -180,3 +180,21 @@ test('a serve goes toward the side the server points to, for both teams', () => 
 test('with the mouse, the player stays with the pointer whatever the ball does', () => {
   for (const assist of [true, false]) for (const last of [0, 1]) { const m = make('arena', 1, 1, false, 'rally', { hold: true, wx: ['clear', '', 0] }), p = m.players[0]; m.step(1 / 120); p.ctl = 'me'; p.assist = assist; m.rally = () => { }; m.state = 'rally'; Object.assign(p, { x: 2, z: 2.6 }); p.in.to = { x: -2, z: 7.5 }; Object.assign(m.ball, { live: true, served: true, last, by: m.players[last], bounces: 0, hits: 4, x: 2, y: 1.4, z: -5, vx: 0, vy: 4.6, vz: 8.6, ax: 0 }); m.predict(); m.think(); for (let i = 0; i < 240; i++) m.step(1 / 120); assert(Math.hypot(p.x + 2, p.z - 7.5) < .2, [assist, last, p.x, p.z].join()); m.state = 'dead'; m.wait = 9; for (let i = 0; i < 120; i++) m.step(1 / 120); assert(Math.hypot(p.x + 2, p.z - 7.5) < .2); }
 });
+test('the commentator: every line is recorded in both voices, and whole games are called without a gap in the words', () => {
+  const keep = { ...G }, now = performance.now, read = f => (0, eval)(fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8')); let clock = 0;
+  try {
+    for (const f of ['lines', 'cuts', 'caster']) read(f); const C = G.caster, used = new Set(), L = G.LINES;
+    for (const [who] of G.VOICES) { const at = G.CUTS[who].at; assert(fs.statSync(path.join(__dirname, '../voice', who + '.mp3')).size < 2.2e6); assert.deepEqual(Object.keys(at), Object.keys(L)); let end = 0; for (const c in L) { assert.equal(at[c].length, L[c].length, c); for (const [s, n] of at[c]) { assert(s >= end + .2 && n > .2 && n < 5, who + ' ' + c); end = s + n; } } }
+    for (const w of G.WORLDS) assert(L['w_' + w.id], w.id); for (const k in G.POWERS) assert(L['p_' + k], k);
+    Object.assign(G, { S: { set: { caster: 'her', voice: 80 } }, decodeVoice: () => ({}), voicePlay: (b, bits) => { const n = bits.reduce((s, x) => s + x[1], 0); talk = clock + n * 1000; return n; }, voiceStop: () => { talk = 0; } }); let talk = 0; performance.now = () => clock; const real = global.fetch; global.fetch = async () => ({ ok: true, arrayBuffer: async () => 0 });
+    C.live = true; return C.load().then(() => {
+      global.fetch = real; C.log = [];
+      const go = (m, song, trial) => { const v = { m, vs: 1, me: m.players[0], o: { world: m.w, song, trial } }; let said = 0; C.log.length = 0; m.players[0].ctl = 'ai'; for (let i = 0; !m.over && i < 4e5 || i % 600; i++) { m.step(1 / 120); clock += 1000 / 120; if (i % 2 || m.over) { C.watch(v, 1 / 60, m.events); m.events.length = 0; } } C.leave(v); for (const s of C.log) for (const c of s.split(' ')) { assert(L[c], c); used.add(c); } return C.log.slice(); };
+      for (const w of G.WORLDS) for (const d of [false, true]) { const log = go(make(w.id, .6, .5, d, d ? 'side' : 'rally', { hazards: true, powers: true })); assert.equal(log[0], 'w_' + w.id); assert(/^(win|winbig|winclose|lose)$/.test(log.at(-1)), log.at(-1)); assert(log.filter(s => /^[at]_/.test(s)).length >= 6, log.join()); }
+      for (const c of ['ace', 'winner', 'out', 'net', 'sideout', 'second', 'gamepoint', 'long']) assert(used.has(c), c); assert(go(make('arena', .5, .5, false, 'rally', {}), 'final')[0] === 'final');
+      // Off for players until live is on, except in a test game, which has its own voice.
+      const quiet = () => assert.equal(go(make('arena', .5, .5, false, 'rally', {})).length, 0); C.live = false; quiet(); assert.equal(go(make('arena', .5, .5, false, 'rally', {}), null, { voice: 'her' })[0], 'w_arena'); quiet(); C.live = true; G.S.set.caster = 'off'; quiet(); if (process.env.SHOW) console.log([...used].join(' '));
+    }).finally(done);
+  } catch (e) { done(); throw e; }
+  function done() { performance.now = now; for (const k of Object.keys(G)) if (!(k in keep)) delete G[k]; Object.assign(G, keep); }
+});
