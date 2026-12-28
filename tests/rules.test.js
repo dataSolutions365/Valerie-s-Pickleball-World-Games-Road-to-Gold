@@ -203,3 +203,8 @@ test('the commentator: every line is recorded in both voices, and whole games ar
   } catch (e) { done(); throw e; }
   function done() { performance.now = now; for (const k of Object.keys(G)) if (!(k in keep)) delete G[k]; Object.assign(G, keep); }
 });
+test('updates being tried out are off for players and on only for an admin who switched them on', () => {
+  G.S = { set: { tests: { power: true } } }; G.net = { admin: false }; (0, eval)(fs.readFileSync(path.join(__dirname, '../js/updates.js'), 'utf8'));
+  for (const u of G.UPDATES) if (!u.live) assert.equal(G.update(u.id), false, u.id);
+  G.net.admin = true; assert.equal(G.update('power'), true); G.S.set.tests = {}; for (const u of G.UPDATES) if (!u.live) assert.equal(G.update(u.id), false, u.id);
+});

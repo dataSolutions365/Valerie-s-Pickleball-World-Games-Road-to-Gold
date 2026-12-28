@@ -37,7 +37,9 @@ Matches use one of two sets of rules, picked on the career, tournament, multipla
 | Use power-up | E | Click the wheel | Power-up button |
 | Pause | Esc or P | Pause button | Pause button |
 
-Holding Swing in a rally fills a power bar, and letting go hits the ball harder. If the ball arrives first it is hit anyway, a little less cleanly. In the red part of the bar the ball is easier to hit out. The numbers are in `G.HOLD` in `js/sim.js`. It is on where a match has `hold: true`: everything except online games.
+**Mouse play and power hits are being tested.** Only admins have them, after switching them on under Admin, Testing. The list is in `js/updates.js`, where `live: true` gives an update to everyone; add the mouse and hold rows to `guide.html` at the same time.
+
+Holding Swing in a rally fills a power bar, and letting go hits the ball harder. If the ball arrives first it is hit anyway, a little less cleanly. In the red part of the bar the ball is easier to hit out. The numbers are in `G.HOLD` in `js/sim.js`. It is on where a match has `hold`: everything except online games.
 
 On a computer the player follows the pointer everywhere: matches, obstacle courses and Adventure (`mouseStep` in each view). In matches Run assist only helps with the last step to the ball, and a blue ring shows where to stand. Whoever is serving stays put, and the pointer aims the serve. In courses, left click jumps, right click slides and the wheel smashes crates. In Adventure, left click jumps and right click talks. The phone's buttons show on the screen with the mouse action for each. Mouse play can be turned off in Settings, and is off with two players on one keyboard.
 

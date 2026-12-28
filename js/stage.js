@@ -33,13 +33,13 @@
   });
   addEventListener('keyup', e => { const c = e.code, m1 = inp.local2 ? MAP2A : MAP1; keys[c] = false; if (m1[c]) inp.fire(0, m1[c], false); if (inp.local2 && MAP2B[c]) inp.fire(1, MAP2B[c], false); dirs(); });
   inp.clear = () => { for (const k in keys) keys[k] = false; pads.forEach(p => { Object.assign(p, P()); }); Object.assign(mouse, { on: false, from: null }); const kn = $('knob'); if (kn) kn.style.transform = ''; }; addEventListener('blur', inp.clear);
-  addEventListener('pointerdown', e => { G.audioStart(); if (e.pointerType === 'touch' && !inp.touch) { inp.touch = true; document.body.classList.add('touch'); } else if (e.pointerType === 'mouse' && inp.touch && !matchMedia('(pointer:coarse)').matches) { inp.touch = false; document.body.classList.remove('touch'); } });
+  addEventListener('pointerdown', e => { G.audioStart(); if (e.pointerType === 'touch' && !inp.touch) { inp.touch = true; document.body.classList.add('touch'); } else if (e.pointerType === 'mouse' && inp.touch && G.update('mouse') && !matchMedia('(pointer:coarse)').matches) { inp.touch = false; document.body.classList.remove('touch'); } });
   function pad() { let gs = []; try { gs = navigator.getGamepads?.() || []; } catch (e) { return; } let n = 0; for (const g of gs) { if (!g || n > 1) continue; const p = pads[n], dz = v => Math.abs(v) > .22 ? v : 0; p.gx = dz(g.axes[0] || 0); p.gz = dz(g.axes[1] || 0); merge(p); if (inp.active) [['a', 0], ['b', 2], ['c', 3], ['p', 1], ['j', 5]].forEach(([b, i]) => { const d = !!g.buttons[i]?.pressed, k = 'g' + b; if (d !== !!p[k]) { p[k] = d; inp.fire(n, b, d); } }); n++; } }
   // ---------- mouse, on a computer ----------
   // Each view with a mouseStep turns the pointer into movement, and says with mouseMap which action each mouse button and wheel direction plays.
   // The pointer only takes over once it has been moved on purpose, and steering with the keys takes over again.
   const mouse = inp.mouse = { on: false, x: 0, y: 0, t: 0, from: null, map: {}, held: {}, wheel: 0 }, HAND = ['left', 'press', 'right'], SAYS = { left: 'Left click', right: 'Right click', press: 'Click wheel', up: 'Wheel up', down: 'Wheel down' };
-  inp.mouseSet = () => S.set.mouse && !inp.local2 && !inp.touch; inp.mouseOk = () => !!(inp.active && cur?.mouseStep && !cur.o.demo && !cur.o.watch && inp.mouseSet());
+  inp.mouseSet = () => G.update('mouse') && S.set.mouse && !inp.local2 && !inp.touch; inp.mouseOk = () => !!(inp.active && cur?.mouseStep && !cur.o.demo && !cur.o.watch && inp.mouseSet());
   inp.mouseMap = m => { mouse.map = m; for (const b of document.querySelectorAll('[data-btn]')) b.dataset.m = SAYS[Object.keys(m).find(k => m[k] === b.dataset.btn)] || ''; };
   const court = e => !(e.target.closest && e.target.closest('button,a,input,select,label,#ui>*,[role=alertdialog],#toasts')), at = e => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = performance.now(); };
   addEventListener('mousemove', e => {
