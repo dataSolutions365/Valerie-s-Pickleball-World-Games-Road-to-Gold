@@ -78,8 +78,20 @@
 
   // ---------- admin ----------
   // An admin is a login listed in the staff collection, which nobody can change from the game. The rules check it again for every read.
-  let asked = ''; const look = async () => { const id = net.ready && net.account() ? net.user.uid : ''; if (id === asked) return; asked = id; const was = net.admin; net.admin = false; if (id) try { net.admin = (await net.db.doc('staff/' + id).get({ source: 'server' })).exists && net.user?.uid === id; } catch (e) { asked = 'retry'; } if (was !== net.admin && G.ui?.at === 'menu' && !document.querySelector('.modal')) G.ui.coach(); };
-  setInterval(look, 3000);
+  // Asked once per login. An answer that never comes (a weak signal) counts as a failure after 10 seconds, and is asked again.
+  let asked = '', busy = false;
+  const look = async () => {
+    const id = net.ready && net.account() ? net.user.uid : '';
+    if (id !== asked && !busy) {
+      net.admin = false; if (!id) asked = ''; else {
+        busy = true; let t = 0;
+        try { const d = await Promise.race([net.db.doc('staff/' + id).get({ source: 'server' }), new Promise((_, no) => { t = setTimeout(() => no(new Error('timeout')), 1e4); })]); if (net.user?.uid === id) { net.admin = d.exists; asked = id; } } catch (e) { await new Promise(r => setTimeout(r, 3000)); } clearTimeout(t); busy = false;
+      }
+    }
+    // Checked every time, not only when the answer comes: a window may have been open then, and the menu is left alone under one.
+    if (G.ui?.at === 'menu' && !document.querySelector('.modal') && !!document.querySelector('.coach [data-ad]') !== !!net.admin) G.ui.coach();
+  };
+  setInterval(look, 1000);
   net.testers = async () => (await net.db.collection('testers').orderBy('at', 'desc').limit(200).get({ source: 'server' })).docs.map(d => ({ id: d.id, ...d.data(), name: G.cleanName(d.data().name), t: d.data().at?.toMillis?.() || Date.now() }));
   net.errors = async () => (await net.db.collection('errors').orderBy('at', 'desc').limit(100).get({ source: 'server' })).docs.map(d => ({ id: d.id, ...d.data(), name: G.cleanName(d.data().name), t: d.data().at?.toMillis?.() || Date.now() })).filter(e => !net.isLeft(e));
   net.remove = (kind, ids) => Promise.all(ids.map(id => net.db.doc(kind + '/' + id).delete()));
