@@ -208,3 +208,7 @@ test('updates being tried out are off for players and on only for an admin who s
   for (const u of G.UPDATES) if (!u.live) assert.equal(G.update(u.id), false, u.id);
   G.net.admin = true; assert.equal(G.update('power'), true); G.S.set.tests = {}; for (const u of G.UPDATES) if (!u.live) assert.equal(G.update(u.id), false, u.id);
 });
+test('locked files are locked: nothing in them can be read without the key', () => {
+  const dir = path.join(__dirname, '../locked'), all = fs.readdirSync(dir); assert(all.length);
+  for (const f of all) { assert.match(f, /^[a-z]+\.bin$/); const b = fs.readFileSync(path.join(dir, f)), n = Array(256).fill(0); for (const x of b) n[x]++; const bits = -n.reduce((s, c) => s + (c ? c / b.length * Math.log2(c / b.length) : 0), 0); assert(bits > 7.99, f + ' ' + bits); assert(!/function|const |=>.{0,40}G\./.test(b.toString('latin1'))); }
+});

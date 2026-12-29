@@ -57,6 +57,8 @@ The Admin screen opens on Plan (`js/plan.js`): the app plan, then the questions 
 
 The Coins tab (`js/coins.js`, pictures in `art/coins/`) shows how the coins, passes and membership cards could look. They are pictures only: nothing is in the game or for sale. Prices stay out of this repository until they are decided.
 
+The Testing tab can also hold updates that are private while admins try them. Each is one locked file in `locked/`, opened by `js/locked.js` with a key that only admins can read from the database. What is inside does not belong in this repository.
+
 ## Run it on your computer
 
 There is no build step. Serve the folder with any static web server and open the address it prints:
