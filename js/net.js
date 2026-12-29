@@ -18,6 +18,13 @@
     if (net.user.isAnonymous && owner()) { own(''); switchTo(G.guestSlot(), true); G.guestSlot(null); } // the sign-in ran out: back to the guest's save
     return net;
   })().catch(e => { boot = null; throw e; });
+  // Phones cut a connection when the player switches apps, and Firebase can take minutes to notice: until then every read just
+  // waits. revive hangs up and dials again. Live listeners carry on by themselves and waiting notes are still sent,
+  // but reads under way are turned away, so it never happens twice within a few seconds.
+  let dial = null, dialed = 0; net.revive = async () => dial || (Date.now() - dialed < 4000 ? null : dial = (async () => { try { await slow(db.disableNetwork(), 3000); } catch (e) { } try { await slow(db.enableNetwork(), 3000); } catch (e) { } dial = null; dialed = Date.now(); })());
+  // Reads a document or a list from the server. No answer in time: dial again and ask again. again() is called before each new try.
+  net.read = async (ref, again) => { for (const ms of [5000, 8000, 0]) try { return await slow(ref.get({ source: 'server' }), ms || 8000); } catch (e) { if (!ms || e.message !== 'timeout' && e.code !== 'unavailable') throw e; again?.(); await net.revive(); await new Promise(r => setTimeout(r, 300)); } };
+  let left = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) left = Date.now(); else if (net.ready && left && Date.now() - left > 5000) net.revive(); });
   net.why = e => ({ 'auth/email-already-in-use': 'That email already has an account. Choose Sign in instead' + (net.GOOGLE ? ', or Continue with Google if you used it before.' : '.'), 'auth/invalid-email': 'That email address does not look right.', 'auth/weak-password': 'Use at least 6 characters for the password.', 'auth/wrong-password': 'Email or password is not right.', 'auth/user-not-found': 'Email or password is not right.', 'auth/invalid-credential': 'Email or password is not right.', 'auth/invalid-login-credentials': 'Email or password is not right.', 'auth/too-many-requests': 'Too many tries. Wait a few minutes.', 'auth/requires-recent-login': 'Sign in again first, then delete.', 'auth/user-mismatch': 'That is a different Google account. Choose the one this account uses.', 'age/ask': 'Answer the age question first.', 'age/under': 'Online play is for players 13 and over.', 'google/cancelled': 'Google sign-in was cancelled.', 'google/lost': 'That sign-in took too long or came back to a different window. Try again.', 'google/failed': 'Google could not sign you in. Try again.', 'auth/user-disabled': 'This account is switched off.', 'permission-denied': 'The game server refused that. Try again later.' })[e?.code] || 'Could not reach the game server. Check your connection and try again.';
 
   // ---------- accounts and cloud saves ----------
@@ -122,7 +129,7 @@
   // no name, email or age, only the user id it is filed under. Number 19 is kept free for it. Finishing the deletion or using the login again removes it.
   const LEFT = 'Login to delete', leftAt = id => db.doc('errors/' + id + '_19');
   const flagLeft = id => slow(leftAt(id).set({ msg: LEFT, where: '', scr: LEFT, device: 'computer', app: 'Other', name: 'Player', at: firebase.firestore.FieldValue.serverTimestamp() }));
-  net.leftovers = async () => (await db.collection('errors').where('scr', '==', LEFT).limit(200).get({ source: 'server' })).docs.map(d => ({ id: d.id, uid: d.id.split('_')[0], t: d.data().at?.toMillis?.() || 0 })).sort((a, b) => b.t - a.t);
+  net.leftovers = async () => (await net.read(db.collection('errors').where('scr', '==', LEFT).limit(200))).docs.map(d => ({ id: d.id, uid: d.id.split('_')[0], t: d.data().at?.toMillis?.() || 0 })).sort((a, b) => b.t - a.t);
   net.isLeft = e => e.scr === LEFT;
   net.wipe = async prove => {
     const u = await load(); if (!u) return net.wiped();

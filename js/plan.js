@@ -68,15 +68,15 @@
   const read = L => { const s = seen(); for (const n of L) s[n.q] = Math.max(s[n.q] || 0, n.t); G.save(); };
   const pull = s => s.docs.map(d => { const v = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, ...v, name: v.uid === 'claude' ? 'Claude' : G.cleanName(v.name), t: v.at?.toMillis?.() || Date.now() }; });
   // How many are new, for the Admin button on the main menu.
-  G.planNews = async () => pull(await col().orderBy('at', 'desc').limit(100).get({ source: 'server' })).filter(fresh).length;
+  G.planNews = async () => pull(await net.read(col().orderBy('at', 'desc').limit(100))).filter(fresh).length;
   const KIND = { answer: 'Answer', ask: 'For Claude', open: 'Opened again' };
 
   G.planTab = async box => {
     stop?.(); stop = null;
-    const doc = await net.db.doc('plan/current').get({ source: 'server' }); if (!box.isConnected) return;
+    const again = () => { if (box.isConnected) box.innerHTML = '<p>Still loading. Trying the connection again…</p>'; };
+    const [doc, extra] = await Promise.all([net.read(net.db.doc('plan/current'), again), net.read(net.db.doc('plan/sounds')).then(d => d.exists ? d.data() : {}, () => ({}))]); if (!box.isConnected) return;
     if (!doc.exists) { box.innerHTML = '<p>The plan hasn’t been added yet.</p>'; return; }
-    const extra = await net.db.doc('plan/sounds').get({ source: 'server' }).then(d => d.exists ? d.data() : {}, () => ({})); if (!box.isConnected) return;
-    const P = parse({ ...doc.data(), extra: extra.questions }), secOf = id => P.secs.find(s => s.id === id), about = id => P.all.filter(q => q.sec === id); P.groups.push({ t: IDEAS, Q: [] }); let N = [], from = '', show = 'all'; const NEW = new Set(); // notes labelled New until the page is left
+    const P = parse({ ...doc.data(), extra: extra.questions }), secOf = id => P.secs.find(s => s.id === id), about = id => P.all.filter(q => q.sec === id); P.groups.push({ t: IDEAS, Q: [] }); let N = [], got = false, from = '', show = 'all'; const NEW = new Set(); // notes labelled New until the page is left
     box.innerHTML = `<div class="plan"><p>The information is on top and the questions are at the bottom. Tap a heading to open it.</p><button class="btn blue wide" data-qs></button>
       ${P.secs.map(s => `<details id="pi-${esc(s.id)}"><summary>${esc(s.t)}</summary><div class="body"><button class="btn wide" data-ret hidden>Back to the question</button>${blocks(s.L)}${about(s.id).length ? `<button class="btn plain wide" data-ab="${esc(s.id)}">${about(s.id).length === 1 ? 'See the question' : `See the ${about(s.id).length} questions`} about this</button>` : ''}</div></details>`).join('')}
       <h3 id="pq">Questions to settle</h3><p><b data-n></b> Everyone who is an admin sees the same notes, and new ones show up by themselves.</p><button class="btn green wide" data-add="${P.groups.length - 1}">+ Add a question</button><div class="tabs" data-f></div><button class="btn plain wide" data-all hidden>Mark all notes as read</button><p data-none hidden></p><p class="note">Ask Claude marks a note as a question for Claude. Claude doesn’t get an alert, so say “check our notes” in the project chat too.</p>
@@ -97,7 +97,7 @@
 
     const remove = (title, text, id) => G.ui.modal({ title, text, yes: 'Delete', red: true, over: true, no: () => G.ui.closeModal(), go: async y => { y.disabled = true; try { await col().doc(id).delete(); G.ui.closeModal(); } catch (e) { y.disabled = false; G.ui.modalError(net.why(e)); } } });
     const draw = () => {
-      const done = P.all.filter(q => state(N, q.id).answer).length, news = P.all.filter(q => isNew(q.id)).length; $('[data-n]', box).textContent = `${done} of ${P.all.length} answered.`;
+      const done = P.all.filter(q => state(N, q.id).answer).length, news = P.all.filter(q => isNew(q.id)).length; $('[data-n]', box).textContent = got ? `${done} of ${P.all.length} answered.` : 'Loading the notes…';
       $('[data-qs]', box).textContent = news ? `Go to the questions (${news} new)` : 'Go to the questions'; $('[data-all]', box).hidden = !news;
       const f = $('[data-f]', box); f.innerHTML = Object.entries(F).map(([k, [n, t]]) => `<button data-k="${k}" class="${k === show ? 'on' : ''}" aria-pressed="${k === show}">${n} (${P.all.filter(q => t(q.id)).length})</button>`).join(''); $$('button', f).forEach(b => b.onclick = () => pick(b.dataset.k));
       $$('[data-g] span', box).forEach((s, i) => { const Q = P.groups[i].Q; s.textContent = !Q.length ? '' : `${Q.filter(q => state(N, q.id).answer).length} of ${Q.length} answered`; });
@@ -162,9 +162,11 @@
       try { await navigator.clipboard.writeText(text); G.toast('Copied', 'Paste it anywhere', 'flag'); } catch (e) { G.toast('Could not copy', 'Your browser did not allow it', 'flag'); }
     };
     sync(); draw();
-    const off = stop = col().orderBy('at').limitToLast(1000).onSnapshot(s => {
+    const off = stop = col().orderBy('at').limitToLast(1000).onSnapshot({ includeMetadataChanges: true }, s => {
       if (!box.isConnected) { off(); return; }
+      if (got ? !s.docChanges().length : s.metadata.fromCache) return; got = true; // the first list has to be the server's, not what this device remembers
       N = pull(s); sync(); draw();
     }, e => { if (box.isConnected) $('[data-n]', box).textContent = 'The notes could not be loaded. ' + net.why(e); });
+    for (const ms of [5000, 15000, 30000]) setTimeout(() => { if (!got && stop === off && box.isConnected) net.revive(); }, ms); // the notes haven't come: dial again
   };
 })();
