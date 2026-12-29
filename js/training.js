@@ -78,14 +78,15 @@
 
   // ---------- admin ----------
   // An admin is a login listed in the staff collection, which nobody can change from the game. The rules check it again for every read.
+  // The owner is the admin whose document says owner: true. Only they have My section.
   // Asked once per login. Without an answer it is asked again.
   let asked = '', busy = false;
   const look = async () => {
     const id = net.ready && net.account() ? net.user.uid : '';
     if (id !== asked && !busy) {
-      net.admin = false; if (!id) asked = ''; else {
+      net.admin = net.owner = false; if (!id) asked = ''; else {
         busy = true;
-        try { const d = await net.read(net.db.doc('staff/' + id)); if (net.user?.uid === id) { net.admin = d.exists; asked = id; } } catch (e) { await new Promise(r => setTimeout(r, 3000)); } busy = false;
+        try { const d = await net.read(net.db.doc('staff/' + id)); if (net.user?.uid === id) { net.admin = d.exists; net.owner = d.exists && d.data().owner === true; asked = id; } } catch (e) { await new Promise(r => setTimeout(r, 3000)); } busy = false;
       }
     }
     // Checked every time, not only when the answer comes: a window may have been open then, and the menu is left alone under one.
