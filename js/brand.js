@@ -28,6 +28,9 @@
   // The logo in black on a small canvas, for the gold cup on the Road to Gold screen.
   B.badge = c => drawLogo(c.getContext('2d'), c.width / 2, c.height / 2, c.width * .94, '#17171c');
 
+  // The gold logo on a canvas of its own shape, for the loading screen.
+  B.gold = c => drawLogo(c.getContext('2d'), c.width / 2, c.height / 2, c.width * .94);
+
   // The logo in black, w wide, on any canvas. Used on the small coin.
   B.mark = (x, cx, cy, w) => drawLogo(x, cx, cy, w, '#17171c');
 

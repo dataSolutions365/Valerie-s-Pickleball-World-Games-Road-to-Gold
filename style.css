@@ -211,3 +211,9 @@ textarea{font:inherit;color:inherit;width:100%;border:2px solid var(--line);bord
 @media(max-height:480px) and (min-aspect-ratio:9/10){.pcard{width:230px;padding:9px 13px}.pcard h3{font-size:21px}.nums{gap:4px 8px;margin-top:6px}.nums b{font-size:19px}.show{gap:7px;padding-bottom:calc(8px + var(--b))}.show .words{font-size:19px;padding:7px 14px}.show .btn{position:absolute;right:calc(14px + var(--r));bottom:calc(8px + var(--b))}}
 /* Admin, Coins: pictures of coins and passes, side by side where there is room */
 .looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}.looks.two{grid-template-columns:1fr 1fr}.looks figure{margin:0}.looks img{display:block;width:100%;height:auto}.looks.two img{max-width:220px;margin:auto}.looks.two figure{text-align:center}.looks figcaption{display:grid;gap:2px;margin-top:8px}
+/* The loading screen: the logo, and a pickleball bouncing on the court line. Above the title picture, below the age question. */
+#wait,.waited{position:fixed;inset:0;z-index:45;display:grid;place-content:center;justify-items:center;gap:26px;background:linear-gradient(#0a2036,#0d0f18 70%);color:#fff;text-align:center}.waited{opacity:0;transition:opacity .3s;pointer-events:none}
+#wait canvas,.waited canvas{width:min(300px,64vw);height:auto}#wait p,.waited p{font:400 22px/1.2 "Lilita One",sans-serif}
+.hop{position:relative;width:150px;height:130px}.hop svg{position:absolute;left:47px;bottom:6px;width:56px;height:56px;transform-origin:50% 100%;animation:hop .5s cubic-bezier(.3,.6,.5,1) infinite alternate}.hop i{position:absolute;left:0;right:0;bottom:0;height:6px;border-radius:3px;background:#fff}
+@keyframes hop{0%{transform:translateY(0) scale(1.120,.880)}18%{transform:translateY(-10px) scale(1)}100%{transform:translateY(-70px) rotate(40deg)}}
+@media(prefers-reduced-motion:reduce){.hop svg{animation:none}}
