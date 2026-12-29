@@ -91,7 +91,8 @@
     // Checked every time, not only when the answer comes: a window may have been open then, and the menu is left alone under one.
     if (G.ui?.at === 'menu' && !document.querySelector('.modal') && !!document.querySelector('.coach [data-ad]') !== !!net.admin) G.ui.coach();
   };
-  setInterval(look, 1000);
+  setInterval(look, 1000); net.look = look;
+  net.known = () => !net.ready || (net.account() ? net.user.uid : '') === asked; // is it settled whether this player is an admin?
   net.testers = async () => (await net.db.collection('testers').orderBy('at', 'desc').limit(200).get({ source: 'server' })).docs.map(d => ({ id: d.id, ...d.data(), name: G.cleanName(d.data().name), t: d.data().at?.toMillis?.() || Date.now() }));
   net.errors = async () => (await net.db.collection('errors').orderBy('at', 'desc').limit(100).get({ source: 'server' })).docs.map(d => ({ id: d.id, ...d.data(), name: G.cleanName(d.data().name), t: d.data().at?.toMillis?.() || Date.now() })).filter(e => !net.isLeft(e));
   net.remove = (kind, ids) => Promise.all(ids.map(id => net.db.doc(kind + '/' + id).delete()));

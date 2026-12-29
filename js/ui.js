@@ -393,11 +393,21 @@
   }
   const design = () => { ui.show('locker', { first: true }); G.stage.cur.setLook(S.look); };
   // First-time setup: account choice, then a name, then the player's look. Skips whatever is already done.
-  let synced = true; const setup = () => { if (!synced || ui.at !== 'menu' || $('.modal') || $('#title:not(.off)')) return; if (!G.ageKnown()) askAge(setup); else if (!G.bornAsked()) askAge(setup, true); else if (G.net.grown) { G.net.grown = false; grown(setup); } else if (!S.named) askName(); else if (!S.styled && !S.xp) design(); else if (G.train.want) { G.train.want = false; ui.show('training'); } };
+  let synced = true; const setup = () => { if (!synced || ui.at !== 'menu' || $('.modal') || $('#title:not(.off)') || $('#wait')) return; if (!G.ageKnown()) askAge(setup); else if (!G.bornAsked()) askAge(setup, true); else if (G.net.grown) { G.net.grown = false; grown(setup); } else if (!S.named) askName(); else if (!S.styled && !S.xp) design(); else if (G.train.want) { G.train.want = false; ui.show('training'); } };
   // Leaves for Google's page. The button works again after a moment, in case the person closes that page.
   const GOOG = $('#goog').innerHTML, google = (b, fail, erase) => { b.disabled = true; setTimeout(() => b.disabled = false, 4000); G.net.google(erase).catch(() => { b.disabled = false; fail('This browser is blocking saved data, which Google sign-in needs.'); }); };
+  // The loading screen. A signed-in player sees it while their save and the admin check come in, so nothing pops up late on
+  // the menu. It goes as soon as both are done, and after MOST at the latest, so a bad connection never holds anyone up.
+  const MOST = 7000, LEAST = 900; // milliseconds. LEAST: long enough not to look like a flicker
+  const wait = then => {
+    const done = () => !G.net.signedIn() || navigator.onLine === false || synced && G.net.known(); if (done()) return then();
+    const w = document.createElement('div'), t0 = performance.now(); w.id = 'wait'; w.setAttribute('role', 'status');
+    w.innerHTML = `${G.BRAND.on ? '<canvas width="600" height="260" aria-hidden="true"></canvas>' : ''}<div class="hop" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="#e3f23c"/><path d="M50 98a48 48 0 0 0 44-67c1 34-22 55-61 64a48 48 0 0 0 17 3z" fill="#b9c81f"/><g fill="#7d8a10"><circle cx="50" cy="22" r="6.500"/><circle cx="27" cy="36" r="6.500"/><circle cx="73" cy="36" r="6.500"/><circle cx="50" cy="50" r="6.500"/><circle cx="27" cy="64" r="6.500"/><circle cx="73" cy="64" r="6.500"/><circle cx="50" cy="78" r="6.500"/></g></svg><i></i></div><p>Getting your court ready…</p>`;
+    const c = $('canvas', w); if (c) G.BRAND.gold(c); document.body.append(w); G.net.look();
+    const tick = setInterval(() => { const t = performance.now() - t0; G.net.look(); if (t > 3500) $('p', w).textContent = 'Almost there…'; if (t < LEAST || !done() && t < MOST) return; clearInterval(tick); w.removeAttribute('id'); w.className = 'waited'; setTimeout(() => w.remove(), 350); then(); }, 150);
+  };
   function account(up) {
-    const back = ui.at === 'settings' ? 'settings' : 'menu', done = () => { G.train.hit('account'); ui.show(back); G.stage.cur.setLook(S.look); G.toast(up ? 'Account created' : 'Signed in', up ? 'Your progress now saves online' : 'Your account progress is loaded', 'user'); setup(); };
+    const back = ui.at === 'settings' ? 'settings' : 'menu', done = () => { ui.closeModal(); wait(shown); }, shown = () => { G.train.hit('account'); ui.show(back); G.stage.cur.setLook(S.look); G.toast(up ? 'Account created' : 'Signed in', up ? 'Your progress now saves online' : 'Your account progress is loaded', 'user'); setup(); };
     ui.modal({
       title: up ? 'Create account' : 'Sign in', text: up ? 'Your progress so far comes with you.' : 'Your account progress loads when you sign in. Guest progress stays on this device.',
       html: (G.net.GOOGLE ? `<button class="btn goog wide" id="gg">${GOOG}</button><p class="or">or use an email</p>` : '') + '<div class="two">' + field('ae', 'Email', 'email', 'autocomplete="email"') + field('ap', up ? 'Password, 6 characters or more' : 'Password', 'password', `autocomplete="${up ? 'new' : 'current'}-password"`) + `</div><div class="row links2">${up ? '' : '<button id="fp">Forgot password</button>'}<button id="sw">${up ? 'I already have an account' : 'Create an account instead'}</button></div>`,
@@ -474,7 +484,7 @@
     document.title = G.BRAND.full; $('#title small').textContent = G.BRAND.top; $('#hello').textContent = S.named ? 'Welcome, ' + S.name : 'Welcome to the games'; fit($('#title small'));
     // Title screen: everyone answers the age question once. Then signed-in players and under-13s just press Play, and
     // everyone else picks an account or guest play.
-    const go = $('#start'), gg = $('#goog'), say = t => $('#hello').textContent = t, enter = next => { $$('#title button').forEach(b => b.disabled = true); G.audioStart(); const t = $('#title'); t.classList.add('off'); setTimeout(() => t.remove(), 400); next?.(); };
+    const go = $('#start'), gg = $('#goog'), say = t => $('#hello').textContent = t, enter = next => { $$('#title button').forEach(b => b.disabled = true); G.audioStart(); const t = $('#title'); t.classList.add('off'); setTimeout(() => t.remove(), 400); wait(() => next?.()); };
     const title = () => { const pick = G.ageKnown() && !G.kid() && !G.net.signedIn(); go.disabled = false; go.textContent = pick ? 'Play as guest' : 'Play'; $('#mkacc').hidden = $('#signin').hidden = !pick; gg.hidden = !pick || !G.net.GOOGLE; $('#title').classList.toggle('choose', pick); $('#title').classList.toggle('sso', !gg.hidden); (pick ? $('#mkacc') : go).focus({ preventScroll: true }); };
     go.onclick = () => G.ageKnown() ? enter(setup) : askAge(() => { if (G.kid()) return enter(setup); title(); online(); if (G.net.signedIn()) enter(setup); });
     $('#mkacc').onclick = () => enter(() => account(true)); $('#signin').onclick = () => enter(() => account(false)); gg.onclick = () => google(gg, say); synced = !G.net.signedIn(); title();
