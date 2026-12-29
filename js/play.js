@@ -3,7 +3,7 @@
   const S = G.S, ui = () => G.ui, play = G.play = {};
   const enter = view => { G.road.clear(); G.ui.clear(); G.stage.set(view); G.input.clear(); G.input.active = true; };
   const leave = () => { document.getElementById('hud').hidden = true; G.input.active = false; G.input.local2 = false; G.input.clear(); };
-  play.retry = null; play.quit = null;
+  Object.assign(play, { enter, leave, retry: null, quit: null });
 
   // o: { world, foes, doubles, coop, versus, to, wx, haz, powers, mod, rules, custom, title, onEnd(win, match), quit() }
   play.match = o => {

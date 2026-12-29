@@ -31,8 +31,8 @@
   // The gold logo on a canvas of its own shape, for the loading screen.
   B.gold = c => drawLogo(c.getContext('2d'), c.width / 2, c.height / 2, c.width * .94);
 
-  // The logo in black, w wide, on any canvas. Used on the small coin.
-  B.mark = (x, cx, cy, w) => drawLogo(x, cx, cy, w, '#17171c');
+  // The logo in black, or in color c, w wide, on any canvas. Used on the small coin.
+  B.mark = (x, cx, cy, w, c = '#17171c') => drawLogo(x, cx, cy, w, c);
 
   // ---------- the same logo on black cloth, as a badge and so on ----------
   const made = {}, sheet = (k, w, h, draw) => made[k] || (made[k] = (() => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; })());
