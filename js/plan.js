@@ -67,8 +67,9 @@
   const fresh = n => n.uid !== net.user?.uid && n.t > (seen()[n.q] || 0);
   const read = L => { const s = seen(); for (const n of L) s[n.q] = Math.max(s[n.q] || 0, n.t); G.save(); };
   const pull = s => s.docs.map(d => { const v = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, ...v, name: v.uid === 'claude' ? 'Claude' : G.cleanName(v.name), t: v.at?.toMillis?.() || Date.now() }; });
-  // How many are new, for the Admin button on the main menu.
-  G.planNews = async () => pull(await net.read(col().orderBy('at', 'desc').limit(100))).filter(fresh).length;
+  // The new ones, newest first, for the Admin button on the main menu.
+  G.planNews = async () => pull(await net.read(col().orderBy('at', 'desc').limit(100))).filter(fresh);
+  const DID = { note: 'wrote a note', answer: 'saved an answer', ask: 'asked Claude', open: 'opened this question again', question: 'added this question' };
   const KIND = { answer: 'Answer', ask: 'For Claude', open: 'Opened again' };
 
   G.planTab = async box => {
@@ -77,7 +78,7 @@
     const [doc, extra] = await Promise.all([net.read(net.db.doc('plan/current'), again), net.read(net.db.doc('plan/sounds')).then(d => d.exists ? d.data() : {}, () => ({}))]); if (!box.isConnected) return;
     if (!doc.exists) { box.innerHTML = '<p>The plan hasn’t been added yet.</p>'; return; }
     const P = parse({ ...doc.data(), extra: extra.questions }), secOf = id => P.secs.find(s => s.id === id), about = id => P.all.filter(q => q.sec === id); P.groups.push({ t: IDEAS, Q: [] }); let N = [], got = false, from = '', show = 'all'; const NEW = new Set(); // notes labelled New until the page is left
-    box.innerHTML = `<div class="plan"><p>The information is on top and the questions are at the bottom. Tap a heading to open it.</p><button class="btn blue wide" data-qs></button>
+    box.innerHTML = `<div class="plan"><div class="news" data-w></div><p>The information is on top and the questions are at the bottom. Tap a heading to open it.</p><button class="btn blue wide" data-qs></button>
       ${P.secs.map(s => `<details id="pi-${esc(s.id)}"><summary>${esc(s.t)}</summary><div class="body"><button class="btn wide" data-ret hidden>Back to the question</button>${blocks(s.L)}${about(s.id).length ? `<button class="btn plain wide" data-ab="${esc(s.id)}">${about(s.id).length === 1 ? 'See the question' : `See the ${about(s.id).length} questions`} about this</button>` : ''}</div></details>`).join('')}
       <h3 id="pq">Questions to settle</h3><p><b data-n></b> Everyone who is an admin sees the same notes, and new ones show up by themselves.</p><button class="btn green wide" data-add="${P.groups.length - 1}">+ Add a question</button><div class="tabs" data-f></div><button class="btn plain wide" data-all hidden>Mark all notes as read</button><p data-none hidden></p><p class="note">Ask Claude marks a note as a question for Claude. Claude doesn’t get an alert, so say “check our notes” in the project chat too.</p>
       ${P.groups.map((g, i) => `<div class="grp"><h4 data-g>${esc(g.t)}<span></span></h4>${g.t === IDEAS ? '<p>Anything else you want to figure out goes here.</p>' : ''}<div class="qs"></div><button class="btn plain wide" data-add="${i}">+ Add a question here</button></div>`).join('')}
@@ -96,7 +97,18 @@
     $$('[data-ab]', box).forEach(b => b.onclick = () => { pick('all'); const L = about(b.dataset.ab).map(q => $('#pq-' + q.id, box)); go(L[0], L); });
 
     const remove = (title, text, id) => G.ui.modal({ title, text, yes: 'Delete', red: true, over: true, no: () => G.ui.closeModal(), go: async y => { y.disabled = true; try { await col().doc(id).delete(); G.ui.closeModal(); } catch (e) { y.disabled = false; G.ui.modalError(net.why(e)); } } });
+    // The box on top: who responded, to which question, and a button that goes straight there. One row for each question, the new
+    // ones first, then the latest others until there are three, so both can also see that their own response is there.
+    const newsBox = () => {
+      const w = $('[data-w]', box), R = P.all.map(q => { const L = N.filter(n => n.q === q.id), nw = L.filter(n => fresh(n) || NEW.has(n.id)); return { q, n: nw.at(-1) || L.at(-1), first: nw[0] || L.at(-1), k: nw.filter(fresh).length, was: !!nw.length }; }).filter(x => x.n).sort((a, b) => b.was - a.was || b.n.t - a.n.t);
+      const k = R.reduce((a, x) => a + x.k, 0), many = R.filter(x => x.was).length, L = R.slice(0, Math.min(6, Math.max(3, many)));
+      const h = !got ? '<h3>Checking for new responses…</h3>' : `<h3>${k ? k === 1 ? '1 new response for you' : k + ' new responses for you' : 'Nothing new for you'}</h3>${!k && L.length ? '<p>These are the latest responses.</p>' : ''}` + L.map(x => `<div class="nr ${x.k ? 'on' : ''}"><p><b>${x.n.uid === net.user?.uid ? 'You' : esc(x.n.name)}</b> ${DID[x.n.kind] || DID.note}${x.k ? ` <i class="nw">${x.k > 1 ? x.k + ' new' : 'New'}</i>` : ''}<span>${esc(when(x.n.t))}</span></p><p class="on-q">${esc(x.q.t)}</p>${x.n.kind === 'open' || x.n.kind === 'question' ? '' : `<p class="last">${esc(x.n.text)}</p>`}<button class="btn ${x.k ? 'blue' : ''}" data-see="${esc(x.q.id)}" data-at="${esc(x.first.id)}">${x.k ? 'Read and reply' : 'Go to it'}</button></div>`).join('') + (many > L.length ? `<button class="btn wide" data-more>See all ${many} questions with something new</button>` : '');
+      if (w.was === h) return; w.was = h; w.innerHTML = h;
+      $$('[data-see]', w).forEach(b => b.onclick = () => { const { see, at } = b.dataset; pick('all'); const el = $('#pq-' + see, box); el.look(); const at1 = $(`[data-id="${at}"]`, el) || el, far = at1.getBoundingClientRect().top - el.getBoundingClientRect().top > el.closest('.panel').clientHeight * .6; go(far ? at1 : el, [at1]); }); // the question stays in sight unless its notes are long
+      const m = $('[data-more]', w); if (m) m.onclick = () => { pick('new'); go($('#pq', box), []); };
+    };
     const draw = () => {
+      newsBox();
       const done = P.all.filter(q => state(N, q.id).answer).length, news = P.all.filter(q => isNew(q.id)).length; $('[data-n]', box).textContent = got ? `${done} of ${P.all.length} answered.` : 'Loading the notes…';
       $('[data-qs]', box).textContent = news ? `Go to the questions (${news} new)` : 'Go to the questions'; $('[data-all]', box).hidden = !news;
       const f = $('[data-f]', box); f.innerHTML = Object.entries(F).map(([k, [n, t]]) => `<button data-k="${k}" class="${k === show ? 'on' : ''}" aria-pressed="${k === show}">${n} (${P.all.filter(q => t(q.id)).length})</button>`).join(''); $$('button', f).forEach(b => b.onclick = () => pick(b.dataset.k));
@@ -104,11 +116,11 @@
       $$('.pq', box).forEach(el => {
         const { L, answer, waiting } = state(N, el.dataset.q), n = L.filter(x => x.kind !== 'open').length, a = $('[data-a]', el), l = $('[data-l]', el);
         const nw = N.filter(x => x.q === el.dataset.q && fresh(x)), last = L.filter(x => x.kind !== 'open').at(-1);
-        el.classList.toggle('done', !!answer); $('[data-t]', el).innerHTML = (answer ? '<i class="ok">Answered</i>' : '<i>Needs an answer</i>') + (nw.length ? `<i class="nw">${nw.some(x => x.kind === 'question') ? 'New question' : nw.some(x => x.kind === 'answer') ? 'New answer' : nw.length > 1 ? nw.length + ' new notes' : 'New note'}</i>` : '');
+        el.classList.toggle('done', !!answer); $('[data-t]', el).innerHTML = (answer ? '<i class="ok">Answered</i>' : '<i>Needs an answer</i>') + (nw.length ? `<i class="nw">${nw.some(x => x.kind === 'question') ? 'New question' : nw.some(x => x.kind === 'answer') ? 'New answer' : nw.length > 1 ? nw.length + ' new notes' : 'New note'} from ${esc([...new Set(nw.map(x => x.name))].join(' and '))}</i>` : '');
         a.innerHTML = answer ? `<p class="ans"><strong>Our answer:</strong> ${esc(answer.text)}<span>${esc(answer.name)}, ${esc(when(answer.t))}</span></p>` : waiting ? '<p class="note">Waiting for Claude</p>' : '';
         if (last && last !== answer && $('.talk', el).hidden) a.innerHTML += `<p class="last"><strong>Latest from ${esc(last.name)}:</strong> ${esc(last.text)}</p>`;
         $('[data-nt]', el).textContent = n ? $('.talk', el).hidden ? `Read the notes (${n})` : 'Hide the notes' : 'Answer or add a note';
-        l.innerHTML = L.map(x => `<div class="pn ${x.uid === 'claude' ? 'ai' : ''}"><b>${esc(x.name)}</b> <span>${esc(when(x.t))}${KIND[x.kind] ? ' · ' + KIND[x.kind] : ''}</span>${NEW.has(x.id) || fresh(x) ? ' <i class="nw">New</i>' : ''}${x.kind === 'open' ? '' : `<p>${esc(x.text)}</p>`}${x.uid === net.user?.uid ? `<button data-rm="${esc(x.id)}">Delete</button>` : ''}</div>`).join('') + (answer ? '<button class="btn plain wide" data-op>Open this question again</button>' : '');
+        l.innerHTML = L.map(x => `<div data-id="${esc(x.id)}" class="pn ${x.uid === 'claude' ? 'ai' : ''}"><b>${esc(x.name)}</b> <span>${esc(when(x.t))}${KIND[x.kind] ? ' · ' + KIND[x.kind] : ''}</span>${NEW.has(x.id) || fresh(x) ? ' <i class="nw">New</i>' : ''}${x.kind === 'open' ? '' : `<p>${esc(x.text)}</p>`}${x.uid === net.user?.uid ? `<button data-rm="${esc(x.id)}">Delete</button>` : ''}</div>`).join('') + (answer ? '<button class="btn plain wide" data-op>Open this question again</button>' : '');
         $$('[data-rm]', l).forEach(b => b.onclick = () => remove('Delete this note?', 'It disappears for everyone. This cannot be undone.', b.dataset.rm));
         const o = $('[data-op]', l); if (o) o.onclick = () => { o.disabled = true; send(el, 'open', 'Opened again').finally(() => o.disabled = false); };
       });
@@ -128,7 +140,7 @@
       const id = q.id, t = $('textarea', el), talk = $('.talk', el), nt = $('[data-nt]', el); t.value = drafts[id] || ''; t.oninput = () => drafts[id] = t.value;
       const look = () => { const L = N.filter(n => n.q === id), nw = L.filter(fresh); if (talk.hidden || !nw.length) return; nw.forEach(n => NEW.add(n.id)); read(L); };
       const flip = () => { talk.hidden = !talk.hidden; nt.setAttribute('aria-expanded', !talk.hidden); }; if (drafts[id]) flip();
-      nt.onclick = () => { flip(); look(); draw(); }; talk.onfocusin = () => { const had = N.some(n => n.q === id && fresh(n)); look(); if (had) draw(); };
+      el.look = () => { if (talk.hidden) flip(); look(); draw(); }; nt.onclick = () => { flip(); look(); draw(); }; talk.onfocusin = () => { const had = N.some(n => n.q === id && fresh(n)); look(); if (had) draw(); };
       const B = $$('[data-k]', el); B.forEach(b => b.onclick = async () => {
         const v = t.value.trim(); if (!v) { t.focus(); return; } B.forEach(x => x.disabled = true); t.readOnly = true;
         if (await send(el, b.dataset.k, v)) { t.value = ''; delete drafts[id]; } B.forEach(x => x.disabled = false); t.readOnly = false;
