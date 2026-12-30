@@ -127,11 +127,26 @@ service cloud.firestore {
 
     // The Plan page on the Admin screen. The plan itself is put here from outside the game, so the game can only read it.
     match /plan/{id} { allow get: if admin(); }
-    // Private updates (js/locked.js). The owner sees them all and decides which ones the other admins see. Put here from outside the game.
+    // New pieces and their check-off steps (js/locked.js): the owner checks one off, the other admin tests it and signs it off or sends it back, and
+    // the owner's last check puts it live. Nothing on hold, and a missing hold counts, can go live. Locked files get their document from outside the game.
     match /own/{id} {
       function owner() { return admin() && get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.get('owner', false) == true; }
-      allow read: if owner() || (admin() && resource.data.show == true);
-      allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['show']) && request.resource.data.show is bool;
+      function was() { return resource.data.get('stage', 'mine'); }
+      function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+      function right(d) { return d.stage in ['mine', 'back', 'qa', 'signed', 'live'] && d.hold is bool && d.show == (d.stage in ['qa', 'signed', 'live']); }
+      allow read: if (request.auth != null && resource.data.stage == 'live') || owner() || (admin() && resource.data.show == true);
+      allow create: if owner() && id.matches('^[a-z0-9]{1,30}$') && request.resource.data.keys().hasOnly(['stage', 'show', 'hold']) && right(request.resource.data) && request.resource.data.stage in ['mine', 'qa'];
+      allow update: if (owner() && only(['stage', 'show', 'hold']) && right(request.resource.data)
+          && (request.resource.data.stage == 'mine' || (request.resource.data.stage == 'qa' && was() in ['mine', 'back', 'qa']) || (request.resource.data.stage == was() && was() in ['back', 'signed'])
+            || (request.resource.data.stage == 'live' && was() == 'signed' && request.resource.data.hold == false)))
+        || (admin() && !owner() && was() == 'qa' && only(['stage', 'show'])
+          && ((request.resource.data.stage == 'signed' && request.resource.data.show == true) || (request.resource.data.stage == 'back' && request.resource.data.show == false)));
+      // Why a piece was sent back.
+      match /log/{note} {
+        allow read: if owner();
+        allow create: if admin() && get(/databases/$(database)/documents/own/$(id)).data.stage == 'qa' && request.resource.data.keys().hasOnly(['text', 'name', 'uid', 'at']) && request.resource.data.uid == request.auth.uid
+          && word(request.resource.data.name) && request.resource.data.at == request.time && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000;
+      }
     }
     // Notes and answers under the plan's questions. Admins read them all, and each can only write and delete their own.
     match /plannotes/{id} {

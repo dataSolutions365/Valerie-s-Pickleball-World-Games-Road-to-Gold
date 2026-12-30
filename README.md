@@ -57,7 +57,9 @@ The Admin screen opens on Plan (`js/plan.js`): the app plan, then the questions 
 
 The Coins tab shows designs that are still being decided. They are in a locked file, `locked/three.bin` (see below), so what it shows is not in this repository.
 
-**Private updates and My section.** The owner is the admin whose `staff` document has `owner: true`. They get a second button on the main menu, My section, with updates nobody else sees. Each is one locked file, `locked/<id>.bin`, opened by `js/locked.js`, with a document `own/<id>` in the database: `show` (false: only the owner, true: every admin sees it under Admin, Testing) and its own `key`. The owner flips `show` in My section. What is inside a locked file, and any key, does not belong in this repository.
+**My section and the check-off steps.** The owner is the admin whose `staff` document has `owner: true`. New pieces land in their My section, on the main menu, and go through three checks: the owner checks a piece off, the other admin tests it (Admin, Testing) and signs it off or sends it back with a note, and the owner's last check puts it live. A piece is an entry in `js/updates.js` with `own`, its id; its code asks `G.update('id')`. Where it stands is in the database at `own/<id>`: `stage`, `show` and `hold`. On hold it can be tested but not go live. Players read the live ones once they are connected; for players under 13, who never connect, set `live: true` in `js/updates.js` afterwards.
+
+A piece can also be private: one locked file, `locked/<id>.bin`, opened by `js/locked.js`, with its own `key` in that document. What is inside a locked file, and any key, does not belong in this repository.
 
 ## Run it on your computer
 
