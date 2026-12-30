@@ -66,6 +66,8 @@
   const seen = () => { const s = G.S.seen; return s.plan && typeof s.plan === 'object' ? s.plan : s.plan = {}; };
   const fresh = n => n.uid !== net.user?.uid && n.t > (seen()[n.q] || 0);
   const read = L => { const s = seen(); for (const n of L) s[n.q] = Math.max(s[n.q] || 0, n.t); G.save(); };
+  // The other admins can see how far each has read, from planread/<user id>: the same times, for questions that have notes.
+  const reads = () => net.db.collection('planread');
   const pull = s => s.docs.map(d => { const v = d.data({ serverTimestamps: 'estimate' }); return { id: d.id, ...v, name: v.uid === 'claude' ? 'Claude' : G.cleanName(v.name), t: v.at?.toMillis?.() || Date.now() }; });
   // The new ones, newest first, for the Admin button on the main menu.
   G.planNews = async () => pull(await net.read(col().orderBy('at', 'desc').limit(100))).filter(fresh);
@@ -78,6 +80,16 @@
     const [doc, extra] = await Promise.all([net.read(net.db.doc('plan/current'), again), net.read(net.db.doc('plan/sounds')).then(d => d.exists ? d.data() : {}, () => ({}))]); if (!box.isConnected) return;
     if (!doc.exists) { box.innerHTML = '<p>The plan hasn’t been added yet.</p>'; return; }
     const P = parse({ ...doc.data(), extra: extra.questions }), secOf = id => P.secs.find(s => s.id === id), about = id => P.all.filter(q => q.sec === id); P.groups.push({ t: IDEAS, Q: [] }); let N = [], got = false, from = '', show = 'all'; const NEW = new Set(); // notes labelled New until the page is left
+    let R = null, sent = ''; // what each admin has read, once known, and what this one last sent
+    // Sends what this admin has read, if the database doesn't have it yet. Another device of theirs may have read more, so the later time wins.
+    const share = () => {
+      if (!got || !R || !net.user) return; const was = R.find(r => r.uid === net.user.uid)?.seen || {}, now = {};
+      for (const id of [...new Set(N.map(n => n.q))].sort().slice(-300)) { const t = Math.max(seen()[id] || 0, was[id] || 0); if (t) now[id] = t; }
+      const key = JSON.stringify(now); if (key === sent || Object.keys(now).every(id => now[id] === was[id])) return; sent = key;
+      reads().doc(net.user.uid).set({ name: G.cleanName(G.S.name), seen: now, at: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => { sent = ''; });
+    };
+    // Under someone's own note: which other admins have opened it.
+    const mark = n => { if (!R || n.uid !== net.user?.uid) return ''; const L = R.filter(r => r.uid !== n.uid && (r.seen[n.q] || 0) >= n.t).map(r => r.name); return `<span class="rd ${L.length ? 'yes' : ''}">${L.length ? '✓ Read by ' + esc(L.join(' and ')) : 'Not opened yet'}</span>`; };
     box.innerHTML = `<div class="plan"><div class="news" data-w></div><p>The information is on top and the questions are at the bottom. Tap a heading to open it.</p><button class="btn blue wide" data-qs></button>
       ${P.secs.map(s => `<details id="pi-${esc(s.id)}"><summary>${esc(s.t)}</summary><div class="body"><button class="btn wide" data-ret hidden>Back to the question</button>${blocks(s.L)}${about(s.id).length ? `<button class="btn plain wide" data-ab="${esc(s.id)}">${about(s.id).length === 1 ? 'See the question' : `See the ${about(s.id).length} questions`} about this</button>` : ''}</div></details>`).join('')}
       <h3 id="pq">Questions to settle</h3><p><b data-n></b> Everyone who is an admin sees the same notes, and new ones show up by themselves.</p><button class="btn green wide" data-add="${P.groups.length - 1}">+ Add a question</button><div class="tabs" data-f></div><button class="btn plain wide" data-all hidden>Mark all notes as read</button><p data-none hidden></p><p class="note">Ask Claude marks a note as a question for Claude. Claude doesn’t get an alert, so say “check our notes” in the project chat too.</p>
@@ -100,15 +112,15 @@
     // The box on top: who responded, to which question, and a button that goes straight there. One row for each question, the new
     // ones first, then the latest others until there are three, so both can also see that their own response is there.
     const newsBox = () => {
-      const w = $('[data-w]', box), R = P.all.map(q => { const L = N.filter(n => n.q === q.id), nw = L.filter(n => fresh(n) || NEW.has(n.id)); return { q, n: nw.at(-1) || L.at(-1), first: nw[0] || L.at(-1), k: nw.filter(fresh).length, was: !!nw.length }; }).filter(x => x.n).sort((a, b) => b.was - a.was || b.n.t - a.n.t);
-      const k = R.reduce((a, x) => a + x.k, 0), many = R.filter(x => x.was).length, L = R.slice(0, Math.min(6, Math.max(3, many)));
-      const h = !got ? '<h3>Checking for new responses…</h3>' : `<h3>${k ? k === 1 ? '1 new response for you' : k + ' new responses for you' : 'Nothing new for you'}</h3>${!k && L.length ? '<p>These are the latest responses.</p>' : ''}` + L.map(x => `<div class="nr ${x.k ? 'on' : ''}"><p><b>${x.n.uid === net.user?.uid ? 'You' : esc(x.n.name)}</b> ${DID[x.n.kind] || DID.note}${x.k ? ` <i class="nw">${x.k > 1 ? x.k + ' new' : 'New'}</i>` : ''}<span>${esc(when(x.n.t))}</span></p><p class="on-q">${esc(x.q.t)}</p>${x.n.kind === 'open' || x.n.kind === 'question' ? '' : `<p class="last">${esc(x.n.text)}</p>`}<button class="btn ${x.k ? 'blue' : ''}" data-see="${esc(x.q.id)}" data-at="${esc(x.first.id)}">${x.k ? 'Read and reply' : 'Go to it'}</button></div>`).join('') + (many > L.length ? `<button class="btn wide" data-more>See all ${many} questions with something new</button>` : '');
+      const w = $('[data-w]', box), rows = P.all.map(q => { const L = N.filter(n => n.q === q.id), nw = L.filter(n => fresh(n) || NEW.has(n.id)); return { q, n: nw.at(-1) || L.at(-1), first: nw[0] || L.at(-1), k: nw.filter(fresh).length, was: !!nw.length }; }).filter(x => x.n).sort((a, b) => b.was - a.was || b.n.t - a.n.t);
+      const k = rows.reduce((a, x) => a + x.k, 0), many = rows.filter(x => x.was).length, L = rows.slice(0, Math.min(6, Math.max(3, many)));
+      const h = !got ? '<h3>Checking for new responses…</h3>' : `<h3>${k ? k === 1 ? '1 new response for you' : k + ' new responses for you' : 'Nothing new for you'}</h3>${!k && L.length ? '<p>These are the latest responses.</p>' : ''}` + L.map(x => `<div class="nr ${x.k ? 'on' : ''}"><p><b>${x.n.uid === net.user?.uid ? 'You' : esc(x.n.name)}</b> ${DID[x.n.kind] || DID.note}${x.k ? ` <i class="nw">${x.k > 1 ? x.k + ' new' : 'New'}</i>` : ''}<span>${esc(when(x.n.t))}</span></p><p class="on-q">${esc(x.q.t)}</p>${x.n.kind === 'open' || x.n.kind === 'question' ? '' : `<p class="last">${esc(x.n.text)}</p>`}${mark(x.n)}<button class="btn ${x.k ? 'blue' : ''}" data-see="${esc(x.q.id)}" data-at="${esc(x.first.id)}">${x.k ? 'Read and reply' : 'Go to it'}</button></div>`).join('') + (many > L.length ? `<button class="btn wide" data-more>See all ${many} questions with something new</button>` : '');
       if (w.was === h) return; w.was = h; w.innerHTML = h;
       $$('[data-see]', w).forEach(b => b.onclick = () => { const { see, at } = b.dataset; pick('all'); const el = $('#pq-' + see, box); el.look(); const at1 = $(`[data-id="${at}"]`, el) || el, far = at1.getBoundingClientRect().top - el.getBoundingClientRect().top > el.closest('.panel').clientHeight * .6; go(far ? at1 : el, [at1]); }); // the question stays in sight unless its notes are long
       const m = $('[data-more]', w); if (m) m.onclick = () => { pick('new'); go($('#pq', box), []); };
     };
     const draw = () => {
-      newsBox();
+      newsBox(); share();
       const done = P.all.filter(q => state(N, q.id).answer).length, news = P.all.filter(q => isNew(q.id)).length; $('[data-n]', box).textContent = got ? `${done} of ${P.all.length} answered.` : 'Loading the notes…';
       $('[data-qs]', box).textContent = news ? `Go to the questions (${news} new)` : 'Go to the questions'; $('[data-all]', box).hidden = !news;
       const f = $('[data-f]', box); f.innerHTML = Object.entries(F).map(([k, [n, t]]) => `<button data-k="${k}" class="${k === show ? 'on' : ''}" aria-pressed="${k === show}">${n} (${P.all.filter(q => t(q.id)).length})</button>`).join(''); $$('button', f).forEach(b => b.onclick = () => pick(b.dataset.k));
@@ -120,7 +132,8 @@
         a.innerHTML = answer ? `<p class="ans"><strong>Our answer:</strong> ${esc(answer.text)}<span>${esc(answer.name)}, ${esc(when(answer.t))}</span></p>` : waiting ? '<p class="note">Waiting for Claude</p>' : '';
         if (last && last !== answer && $('.talk', el).hidden) a.innerHTML += `<p class="last"><strong>Latest from ${esc(last.name)}:</strong> ${esc(last.text)}</p>`;
         $('[data-nt]', el).textContent = n ? $('.talk', el).hidden ? `Read the notes (${n})` : 'Hide the notes' : 'Answer or add a note';
-        l.innerHTML = L.map(x => `<div data-id="${esc(x.id)}" class="pn ${x.uid === 'claude' ? 'ai' : ''}"><b>${esc(x.name)}</b> <span>${esc(when(x.t))}${KIND[x.kind] ? ' · ' + KIND[x.kind] : ''}</span>${NEW.has(x.id) || fresh(x) ? ' <i class="nw">New</i>' : ''}${x.kind === 'open' ? '' : `<p>${esc(x.text)}</p>`}${x.uid === net.user?.uid ? `<button data-rm="${esc(x.id)}">Delete</button>` : ''}</div>`).join('') + (answer ? '<button class="btn plain wide" data-op>Open this question again</button>' : '');
+        const lit = $('.pn.lit', l)?.dataset.id;
+        l.innerHTML = L.map(x => `<div data-id="${esc(x.id)}" class="pn ${x.id === lit ? 'lit ' : ''}${x.uid === 'claude' ? 'ai' : ''}"><b>${esc(x.name)}</b> <span>${esc(when(x.t))}${KIND[x.kind] ? ' · ' + KIND[x.kind] : ''}</span>${NEW.has(x.id) || fresh(x) ? ' <i class="nw">New</i>' : ''}${x.kind === 'open' ? '' : `<p>${esc(x.text)}</p>`}${mark(x)}${x.uid === net.user?.uid ? `<button data-rm="${esc(x.id)}">Delete</button>` : ''}</div>`).join('') + (answer ? '<button class="btn plain wide" data-op>Open this question again</button>' : '');
         $$('[data-rm]', l).forEach(b => b.onclick = () => remove('Delete this note?', 'It disappears for everyone. This cannot be undone.', b.dataset.rm));
         const o = $('[data-op]', l); if (o) o.onclick = () => { o.disabled = true; send(el, 'open', 'Opened again').finally(() => o.disabled = false); };
       });
@@ -142,7 +155,7 @@
       const flip = () => { talk.hidden = !talk.hidden; nt.setAttribute('aria-expanded', !talk.hidden); }; if (drafts[id]) flip();
       el.look = () => { if (talk.hidden) flip(); look(); draw(); }; nt.onclick = () => { flip(); look(); draw(); }; talk.onfocusin = () => { const had = N.some(n => n.q === id && fresh(n)); look(); if (had) draw(); };
       const B = $$('[data-k]', el); B.forEach(b => b.onclick = async () => {
-        const v = t.value.trim(); if (!v) { t.focus(); return; } B.forEach(x => x.disabled = true); t.readOnly = true;
+        const v = t.value.trim(); if (!v) { t.focus(); return; } look(); B.forEach(x => x.disabled = true); t.readOnly = true;
         if (await send(el, b.dataset.k, v)) { t.value = ''; delete drafts[id]; } B.forEach(x => x.disabled = false); t.readOnly = false;
       });
       return el;
@@ -174,11 +187,12 @@
       try { await navigator.clipboard.writeText(text); G.toast('Copied', 'Paste it anywhere', 'flag'); } catch (e) { G.toast('Could not copy', 'Your browser did not allow it', 'flag'); }
     };
     sync(); draw();
-    const off = stop = col().orderBy('at').limitToLast(1000).onSnapshot({ includeMetadataChanges: true }, s => {
+    const offR = reads().onSnapshot(s => { if (!box.isConnected) return offR(); if (!R && s.metadata.fromCache) return; R = s.docs.map(d => { const v = d.data(); return { uid: d.id, name: G.cleanName(v.name), seen: v.seen || {} }; }); draw(); }, () => { }), offN = col().orderBy('at').limitToLast(1000).onSnapshot({ includeMetadataChanges: true }, s => {
       if (!box.isConnected) { off(); return; }
       if (got ? !s.docChanges().length : s.metadata.fromCache) return; got = true; // the first list has to be the server's, not what this device remembers
       N = pull(s); sync(); draw();
     }, e => { if (box.isConnected) $('[data-n]', box).textContent = 'The notes could not be loaded. ' + net.why(e); });
+    const off = stop = () => { offN(); offR(); };
     for (const ms of [5000, 15000, 30000]) setTimeout(() => { if (!got && stop === off && box.isConnected) net.revive(); }, ms); // the notes haven't come: dial again
   };
 })();
