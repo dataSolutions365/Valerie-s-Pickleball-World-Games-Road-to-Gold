@@ -236,6 +236,12 @@
     $$('[data-sh]', box).forEach(b => b.onclick = () => { const u = list.find(u => u.own === b.dataset.sh), v = !!b.dataset.v; if (v === !!u.show) return; if (!v) return share(b, false); ui.modal({ title: 'Show it to Valerie?', text: u.n + ' will be under Admin, Testing for Valerie the next time the game is opened. You can switch it back.', yes: 'Show it', over: true, no: () => ui.closeModal(), go: () => share(b, true) }); });
     const put = (id, v) => { S.set.tests = { ...S.set.tests, [id]: v }; G.save(); }; $$('[data-up]', box).forEach(b => b.onclick = () => { put(b.dataset.up, !!b.dataset.v); re(); }); $$('[data-run]', box).forEach(b => b.onclick = () => { put(b.dataset.for, true); go[b.dataset.run](); });
   };
+  // Admin, Coins: what it shows is in a locked file, so it waits for that to open.
+  const coins = (box, re) => {
+    const lock = G.locked.state; if (lock === 'open' && G.coinsTab) return G.coinsTab(box);
+    if (lock === 'open' || lock === 'fail') { box.innerHTML = '<p>This could not be loaded. Check your connection.</p><button class="btn blue" id="lk">Try again</button>'; $('#lk', box).onclick = () => { G.locked.state = ''; G.locked.wait = null; re(); }; return; }
+    G.locked.load().then(() => { if (box.isConnected && G.locked.state !== lock) re(); });
+  };
   SC.mine = { html: () => head('My section', 'menu') + '<div class="panel"><div id="mb" class="list"></div></div>', on(el) { const box = $('#mb', el); if (!G.net.owner) { box.innerHTML = '<p>This page is only for the owner of the game.</p>'; return; } tests(box, () => ui.show('mine'), true); } };
   SC.admin = { html: ({ tab = 'plan' }) => head('Admin', 'menu') + `<div class="panel"><div class="tabs">${[['plan', 'Plan'], ['coins', 'Coins'], ['voices', 'Commentating'], ['tests', 'Testing'], ['testers', 'Testers'], ['errors', 'Errors'], ['logins', 'Logins'], ['tools', 'Testing tools']].map(([k, n]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}</div><div id="ab" class="list">${tab === 'tools' ? `<p>Testing mode opens every world, stage, outfit, paddle and serve and gives you 5,000 coins. In a match, Pause shows buttons to win or lose at once. Your real progress comes back when you turn it off, and nothing you do in it reaches the high scores.</p><button class="btn ${G.free() ? 'red' : ''} wide" id="tm">${G.free() ? 'Turn testing mode off' : 'Turn testing mode on'}</button>${G.free() ? '<button class="btn blue wide" id="tc">Add 5,000 coins</button><button class="btn blue wide" id="tl">Go up a level</button>' : ''}` : '<p>Loading…</p>'}</div></div>`,
     on(el, { tab = 'plan' }) {
@@ -243,7 +249,7 @@
       $$('[data-tab]', el).forEach(b => b.onclick = () => ui.show('admin', { tab: b.dataset.tab })); const box = $('#ab', el), re = () => ui.show('admin', { tab }), T = G.train;
       if (!G.net.admin) { box.innerHTML = '<p>This page is only for the person running the game.</p>'; return; }
       if (tab === 'tools') { $('#tm', el).onclick = () => { T.testing(!G.free()); re(); G.stage.cur.setLook?.(S.look); G.toast(G.free() ? 'Testing mode on' : 'Testing mode off', G.free() ? 'Everything is open' : 'Your real progress is back', 'gear'); }; const c = $('#tc', el), l = $('#tl', el); if (c) c.onclick = () => { S.coins += 5000; G.save(); re(); }; if (l) l.onclick = () => { const i = G.levelInfo(); G.addXP(i.need - i.into); G.save(); }; return; }
-      if (tab === 'coins') return G.coinsTab(box); if (tab === 'voices') return voices(box); if (tab === 'tests') return tests(box, re);
+      if (tab === 'coins') return coins(box, re); if (tab === 'voices') return voices(box); if (tab === 'tests') return tests(box, re);
       const ask = (t, go, text = 'This cannot be undone.', yes = 'Delete') => ui.modal({ title: t, text, yes, red: yes === 'Delete', over: true, no: () => ui.closeModal(), go: async b => { b.disabled = true; try { await go(); re(); } catch (e) { b.disabled = false; ui.modalError(G.net.why(e)); } } });
       const load = async () => {
         try {

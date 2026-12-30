@@ -55,7 +55,7 @@ Results go to `testers` and short error notes to `errors`. Only admins can read 
 
 The Admin screen opens on Plan (`js/plan.js`): the app plan, then the questions to settle, where admins write notes and answers, and add questions of their own, that the others see right away. The plan's text is not in this repository, because the repository is public. It is in the database at `plan/current`, in the simple format described at the top of `js/plan.js`, and is changed from the Firebase console. `plan/sounds` can add more questions with sounds to play; the sounds are in `sounds/`, locked, and only that document has the key. Notes are in `plannotes`. What each admin has read is part of their own save, as `S.seen.plan`. Only admins can read either.
 
-The Coins tab (`js/coins.js`, pictures in `art/coins/`) shows how the coins, passes and membership cards could look. They are pictures only: nothing is in the game or for sale. Prices stay out of this repository until they are decided.
+The Coins tab shows designs that are still being decided. They are in a locked file, `locked/three.bin` (see below), so what it shows is not in this repository.
 
 **Private updates and My section.** The owner is the admin whose `staff` document has `owner: true`. They get a second button on the main menu, My section, with updates nobody else sees. Each is one locked file, `locked/<id>.bin`, opened by `js/locked.js`, with a document `own/<id>` in the database: `show` (false: only the owner, true: every admin sees it under Admin, Testing) and its own `key`. The owner flips `show` in My section. What is inside a locked file, and any key, does not belong in this repository.
 
