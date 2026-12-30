@@ -144,6 +144,13 @@ service cloud.firestore {
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
       allow create: if admin() && said(request.resource.data);
     }
+    // How far each admin has read those notes: question id to the time of the newest note they opened. The other admins see it.
+    match /planread/{uid} {
+      allow read: if admin();
+      allow delete: if me(uid);
+      allow create, update: if me(uid) && admin() && request.resource.data.keys().hasOnly(['name', 'seen', 'at']) && word(request.resource.data.name)
+        && request.resource.data.seen is map && request.resource.data.seen.size() <= 300 && request.resource.data.at == request.time;
+    }
 
     // Admins, by user id. Added only from the Firebase console, never from the game.
     match /staff/{uid} { allow get: if me(uid); }
