@@ -77,8 +77,8 @@
   let last = 'menu', sig = ''; const show = ui.show, coach = ui.coach;
   const state = () => on() + '|' + desk() + '|' + [G.skillPoints(), S.coins, todo(), news.length, staff(), G.net.owner, easy(), G.kid(), S.name, G.net.signedIn(), tiles().map(t => t[0] + fresh(t))].join();
   ui.show = (id, p) => {
-    const was = ui.at; if (HUBS.includes(id)) { if (!on()) id = 'menu'; last = id; } else if (M.tiles.some(t => t[0] === id) && !S.seen.modes?.[id]) { S.seen.modes = { ...S.seen.modes, [id]: 1 }; G.save(); }
-    show(id, p); if (HUBS.includes(ui.at)) sig = state(); if (!on()) return;
+    const was = ui.at, before = last; if (HUBS.includes(id)) { if (!on()) id = 'menu'; last = id; } else if (M.tiles.some(t => t[0] === id) && !S.seen.modes?.[id]) { S.seen.modes = { ...S.seen.modes, [id]: 1 }; G.save(); }
+    show(id, p); if (HUBS.includes(id) && !HUBS.includes(ui.at)) last = before; if (HUBS.includes(ui.at)) sig = state(); if (!on()) return;
     const b = $('#ui .top .back'), to = b?.dataset.go; if (to === 'menu' && last !== 'menu') b.onclick = () => ui.show(last); else if (id === 'how' && was === 'more') b.onclick = () => ui.show('more');
   };
   ui.coach = () => { if (on() && HUBS.includes(ui.at)) $('#ui .coach')?.remove(); else coach(); };
