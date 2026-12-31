@@ -1,5 +1,5 @@
 // The Home Screen with a bar of five pages: Home, Games, My player, Friends and More. On a phone held upright the bar is at the bottom, otherwise on the left.
-// It is the update `bar` (js/updates.js) and replaces the main menu only while that is on. When it is on for everyone, also change guide.html and js/training.js, which describe the earlier menu.
+// It is the update `bar` (js/updates.js), on for everyone since December 30, 2026. With its `live` set to false the earlier main menu in js/ui.js comes back, but guide.html and js/training.js describe this one.
 // A new game mode from G.menus.tiles shows on Home and under New in Games until the player has opened it. A tile without the class 'gold' goes to My player.
 (() => {
   const S = G.S, ui = G.ui, M = G.menus, { SC } = M, esc = G.esc, fmt = n => Number(n || 0).toLocaleString('en-US'), on = () => G.update('bar'), $ = (s, r = document) => r.querySelector(s), HUBS = ['menu', 'games', 'me', 'pals', 'more'];
@@ -72,10 +72,6 @@
     if (!HUBS.includes(ui.at) || $('#ui .modal') || state() === sig) return; const y = $('.pgb')?.scrollTop || 0; ui.show(ui.at); const q = $('.pgb'); if (q) q.scrollTop = y;
   };
   setInterval(() => { look(); link(); }, 1000);
-
-  // Where a training step starts, in the words of this Home Screen.
-  const AT = { Career: 'Games', Adventure: 'Games', Tournaments: 'Games', 'Obstacle courses': 'Games', Practice: 'Games', Locker: 'My player', 'High scores': 'Friends', 'Who’s online': 'Friends', Multiplayer: 'Friends', Settings: 'More' };
-  M.where = s => !on() ? s : s.replace(/^On (the|your) main menu, tap the \*Level\* button at the top/, 'Tap *My player*, then *Skills*').replace(/^On (?:the|your) main menu, tap \*(.+?)\*/, (m, n) => AT[n] ? `Tap *${AT[n]}*, then *${n}*` : m).replace('On the main menu', 'On the Home Screen').replace('the main menu', 'the Home Screen');
 
   M.go.bar = () => ui.show('menu');
 
