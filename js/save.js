@@ -92,8 +92,10 @@
   G.beaten = wid => G.stars(wid, 4) > 0;
   G.adv = wid => S.adv[wid] = S.adv[wid] || { quests: [], golden: false, chest: '' };
   G.courseGolds = () => G.WORLDS.filter(w => G.stars(w.id, 1) === 3).length;
+  // On the page of a piece that is still being checked (js/updates.js), the owner can pick any world. Progress stays as it is.
+  const trying = () => !!G.net?.owner && G.UPDATES.some(u => u.id === G.ui?.at && u.own && u.may && !u.live && u.stage !== 'live');
   G.worldOpen = wid => {
-    if (G.free?.()) return true;
+    if (G.free?.() || trying()) return true;
     const p = G.world(wid).after;
     if (wid === 'candy') return G.WORLDS.filter(x => S.adv[x.id]?.golden).length >= 5;
     if (wid === 'atlantis') return G.courseGolds() >= 4;
