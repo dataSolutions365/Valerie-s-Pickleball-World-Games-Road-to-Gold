@@ -5,14 +5,17 @@
   const leave = () => { document.getElementById('hud').hidden = true; G.input.active = false; G.input.local2 = false; G.input.clear(); };
   Object.assign(play, { enter, leave, retry: null, quit: null });
 
-  // o: { world, foes, doubles, coop, versus, to, wx, haz, powers, mod, rules, custom, title, onEnd(win, match), quit() }
+  // Preston: crabs should not be in every match, and the same goes for every world. With this update, matches that can have hazards get them one time in three.
+  // They always come where the player picked them: the Hazard match in Career, the Hazard havoc day and an own court with hazards on.
+  const RARE = 1 / 3; play.hazards = o => !!o.haz && (o.sure || !!o.custom || o.mod?.hazRate > 1 || !G.update('rarehaz') || Math.random() < RARE);
+  // o: { world, foes, doubles, coop, versus, to, wx, haz, sure, powers, mod, rules, custom, title, onEnd(win, match), quit() }
   play.match = o => {
     const me = G.myPlayer(); let pl;
     if (o.versus) { me.name = S.name; pl = [me, { ...G.foe(o.foes[0], o.fw || o.world.id, .5), ctl: 'p2', name: 'Player 2', serves: me.serves }]; }
     else if (o.doubles) { const pa = G.partner(); if (o.coop) { pa.ctl = 'p2'; pa.name = 'Player 2'; pa.serves = me.serves; } me.look.topCol = S.team.col; pl = [me, pa, ...o.foes.map(n => G.foe(n, o.fw || o.world.id, o.skill))]; if (pl.length < 4) pl.push(G.foe('Partner ' + o.foes[0], o.fw || o.world.id, o.skill)); }
     else pl = [me, G.foe(o.foes[0], o.fw || o.world.id, o.skill)];
     G.input.local2 = !!(o.versus || o.coop);
-    const m = new G.Match({ world: o.world, players: pl, to: o.to || 7, scoring: S.set.scoring, wx: o.wx, hazards: o.haz, powers: o.powers ?? o.haz, mod: o.mod, rules: o.rules, hold: G.update('power'), solo: true }); m.players.forEach(p => { if (p.ctl !== 'ai') p.assist = S.set.assist; });
+    const m = new G.Match({ world: o.world, players: pl, to: o.to || 7, scoring: S.set.scoring, wx: o.wx, hazards: play.hazards(o), powers: o.powers ?? o.haz, mod: o.mod, rules: o.rules, hold: G.update('power'), solo: true }); m.players.forEach(p => { if (p.ctl !== 'ai') p.assist = S.set.assist; });
     play.retry = () => play.match(o); play.quit = o.quit || (() => ui().show('menu'));
     enter(new G.MatchView({ match: m, world: o.world, wx: o.wx, custom: o.custom, title: o.title, song: o.song, onEnd: () => { leave(); const win = m.winner === 0; if (!o.versus) commit(m, win, o); o.onEnd(win, m); } })); G.music(o.song || o.world); G.tipOnce?.(); if (o.rules === 'official') G.train.hit('official');
   };
@@ -33,7 +36,7 @@
     const w = G.world(wid), wi = w.lv, st = G.STAGES[si], sk = G.stageSkill(wi, si), quit = () => ui().show('world', { id: wid });
     if (st.mode === 'course') return play.course({ world: w, title: w.name + ' course', quit, onEnd: r => { if (r.medal) G.setStars(wid, si, r.medal); after({ stars: r.medal, wid, si, ...r }); } });
     const f = { singles: [w.foes[[0, 0, 1, 3, 4][si]]], doubles: [w.foes[1], w.foes[2]] }[st.mode];
-    play.match({ world: w, foes: f, doubles: st.mode === 'doubles', to: st.to, skill: sk, wx: w.wx[st.wx], haz: st.haz, rules: S.set.rules, title: st.t, quit, onEnd: (win, m) => {
+    play.match({ world: w, foes: f, doubles: st.mode === 'doubles', to: st.to, skill: sk, wx: w.wx[st.wx], haz: st.haz, sure: st.sure, rules: S.set.rules, title: st.t, quit, onEnd: (win, m) => {
       const d = m.score[0] - m.score[1], stars = !win ? 0 : d >= Math.ceil(m.to * .6) ? 3 : d >= 3 ? 2 : 1, first = win && !G.stars(wid, si), r = reward(win, m, sk, st.boss ? 2 : 1); if (win) G.setStars(wid, si, stars);
       const next = () => ui().result({ title: win ? 'You win!' : 'So close', score: m.score.join(' – '), stars, coins: r.coins, xp: r.xp, lines: lines(m), sub: win ? (first && si < 4 ? 'Next stage unlocked' : '') : f.join(' and ') + ' took this one. Try again.', again: () => play.stage(wid, si), next: win && si < 4 ? () => play.stage(wid, si + 1) : null, home: quit });
       if (win && st.boss) G.did('champ', wid); if (win && st.boss) play.ceremony({ world: w, title: w.name + ' champion', podium: [{ name: S.name, look: S.look }, { name: f[0], look: G.foeLook(f[0], wid) }, { name: w.foes[3], look: G.foeLook(w.foes[3], wid) }], done: next }); else next();

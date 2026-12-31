@@ -7,6 +7,7 @@
     { id: 'mouse', live: false, n: 'Mouse play', d: 'On a computer, your player follows the mouse everywhere, and clicks and the wheel do the moves.', go: [['match', 'Try a match'], ['course', 'Try a race'], ['explore', 'Try Adventure']] },
     { id: 'bar', own: 'homebar', live: true, n: 'New Home Screen', d: 'A tidier Home Screen with a bar of five pages: Home, Games, My player, Friends and More. My section and Admin are at the top of More.', go: [['bar', 'See it']] },
     { id: 'desk', own: 'deskhome', live: false, n: 'Home Screen for computers', d: 'On a computer, the game modes are back on Home, with a bigger bar on the left, and everything grows with the window. Phones stay as they are, so try this one on a computer.', go: [['desk', 'See it']] },
+    { id: 'rarehaz', own: 'rarehaz', live: false, n: 'Crabs only now and then', d: 'Crabs, sheep, falling coconuts and the other hazards come in about 1 match in 3, in every world. They still always come in the Hazard match in Career, on a Hazard havoc day and on your own courts with hazards on. Online games stay as they are. Play a few matches to see the difference.', go: [['rarehaz', 'Try a match']] },
   ];
   G.update = id => { const u = G.UPDATES.find(u => u.id === id); return !!(u && (u.live || u.stage === 'live' || (!u.own || u.may) && !!(G.net?.admin && G.S.set.tests?.[id]))); };
 })();
