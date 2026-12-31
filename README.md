@@ -97,6 +97,7 @@ This plays computer-only games through the real rules engine in every world and 
 | `js/stage.js` | Drawing loop and keyboard, touch and gamepad input |
 | `js/save.js`, `js/net.js`, `js/training.js` | Saved progress, everything that uses Firebase, and training, error notes and admin |
 | `js/play.js`, `js/ui.js` | Game flow, rewards and screens |
+| `js/home.js` | The Home Screen with a bar of five pages, being tested as the update `bar` |
 | `models/` | 3D models from Hyper3D, cut down to 8,000 triangles and one 1024 px picture each: trophy (ceremonies), statue (Ember Isle), rover (Lunar Orbit). Loaded only where they appear |
 | `music/` | Songs, each downloaded only when it is needed. To swap one, add the MP3 here and change its line in `js/songs.js`. The Music page on the main menu plays them all |
 | `js/mysongs.js` | Players' own songs, picked on the Music page for the menus or a world. They are kept in the browser on that device and are never uploaded or played to opponents |
