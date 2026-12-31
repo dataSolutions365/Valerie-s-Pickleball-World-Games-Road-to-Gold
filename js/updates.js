@@ -5,7 +5,7 @@
   G.UPDATES = [
     { id: 'power', live: false, n: 'Power hits', d: 'Hold Swing (space bar, click or the button) to fill a bar and hit harder. More Strength makes it harder still. The red part may fly out.', go: [['match', 'Try a match'], ['target', 'Try target practice']] },
     { id: 'mouse', live: false, n: 'Mouse play', d: 'On a computer, your player follows the mouse everywhere, and clicks and the wheel do the moves.', go: [['match', 'Try a match'], ['course', 'Try a race'], ['explore', 'Try Adventure']] },
-    { id: 'bar', own: 'homebar', live: false, n: 'New Home Screen', d: 'A tidier Home Screen with a bar of five pages: Home, Games, My player, Friends and More. My section and Admin are at the top of More.', go: [['bar', 'See it']] },
+    { id: 'bar', own: 'homebar', live: true, n: 'New Home Screen', d: 'A tidier Home Screen with a bar of five pages: Home, Games, My player, Friends and More. My section and Admin are at the top of More.', go: [['bar', 'See it']] },
   ];
   G.update = id => { const u = G.UPDATES.find(u => u.id === id); return !!(u && (u.live || u.stage === 'live' || (!u.own || u.may) && !!(G.net?.admin && G.S.set.tests?.[id]))); };
 })();

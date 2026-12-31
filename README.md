@@ -49,7 +49,7 @@ Players hit backhands by themselves when the ball comes to their left side. Hold
 
 ## Training, testers and admin
 
-The Training strip on the main menu opens a checklist that takes a player around the whole game. Tasks tick off when the game sees them happen, and testers can report a problem on any of them. The task list is in `js/training.js`, and `guide.html` shows the same tasks with instructions for the menus and online play. Add `?training` to the game's address to go straight there. If a task or problem type is added, add it to `firestore.rules` too.
+Training, under More, opens a checklist that takes a player around the whole game. Tasks tick off when the game sees them happen, and testers can report a problem on any of them. The task list is in `js/training.js`, and `guide.html` shows the same tasks with instructions for the menus and online play. Add `?training` to the game's address to go straight there. If a task or problem type is added, add it to `firestore.rules` too.
 
 Results go to `testers` and short error notes to `errors`. Only admins can read them, on the Admin screen, which also has a testing mode that opens every world and item without touching the high scores. An admin is an account whose user id has a document in the `staff` collection. Add or remove those in the Firebase console; the game cannot.
 
@@ -57,7 +57,7 @@ The Admin screen opens on Plan (`js/plan.js`): the app plan, then the questions 
 
 The Coins tab shows designs that are still being decided. They are in a locked file, `locked/three.bin` (see below), so what it shows is not in this repository.
 
-**My section and the check-off steps.** The owner is the admin whose `staff` document has `owner: true`. New pieces land in their My section, on the main menu, and go through three checks: the owner checks a piece off, the other admin tests it (Admin, Testing) and signs it off or sends it back with a note, and the owner's last check puts it live. A piece is an entry in `js/updates.js` with `own`, its id; its code asks `G.update('id')`. Where it stands is in the database at `own/<id>`: `stage`, `show` and `hold`. On hold it can be tested but not go live. Players read the live ones once they are connected; for players under 13, who never connect, set `live: true` in `js/updates.js` afterwards.
+**My section and the check-off steps.** The owner is the admin whose `staff` document has `owner: true`. New pieces land in their My section, under More, and go through three checks: the owner checks a piece off, the other admin tests it (Admin, Testing) and signs it off or sends it back with a note, and the owner's last check puts it live. A piece is an entry in `js/updates.js` with `own`, its id; its code asks `G.update('id')`. Where it stands is in the database at `own/<id>`: `stage`, `show` and `hold`. On hold it can be tested but not go live. Players read the live ones once they are connected; for players under 13, who never connect, set `live: true` in `js/updates.js` afterwards.
 
 A piece can also be private: one locked file, `locked/<id>.bin`, opened by `js/locked.js`, with its own `key` in that document. What is inside a locked file, and any key, does not belong in this repository.
 
@@ -97,9 +97,9 @@ This plays computer-only games through the real rules engine in every world and 
 | `js/stage.js` | Drawing loop and keyboard, touch and gamepad input |
 | `js/save.js`, `js/net.js`, `js/training.js` | Saved progress, everything that uses Firebase, and training, error notes and admin |
 | `js/play.js`, `js/ui.js` | Game flow, rewards and screens |
-| `js/home.js` | The Home Screen with a bar of five pages, being tested as the update `bar` |
+| `js/home.js` | The Home Screen with a bar of five pages |
 | `models/` | 3D models from Hyper3D, cut down to 8,000 triangles and one 1024 px picture each: trophy (ceremonies), statue (Ember Isle), rover (Lunar Orbit). Loaded only where they appear |
-| `music/` | Songs, each downloaded only when it is needed. To swap one, add the MP3 here and change its line in `js/songs.js`. The Music page on the main menu plays them all |
+| `music/` | Songs, each downloaded only when it is needed. To swap one, add the MP3 here and change its line in `js/songs.js`. The Music page, under More, plays them all |
 | `js/mysongs.js` | Players' own songs, picked on the Music page for the menus or a world. They are kept in the browser on that device and are never uploaded or played to opponents |
 | `art/` | Title picture, the picture shown when the link is shared, and one picture per world in `art/worlds/` |
 | `lib/`, `fonts/` | three.js, Firebase and fonts, stored here so nothing loads from other sites |
@@ -120,7 +120,7 @@ Deleting an account (Settings) asks for the password or a new Google sign-in fir
 
 ## Firebase
 
-The game uses the Firebase project `valerie-pickleball-world-games` for leaderboards, optional accounts with cloud saves (offered on the title screen and from the user icon on the main menu; guest progress stays on the device, signed-in progress stays with the account, and a new account takes the guest's progress with it), and connecting online matches. Everything else works offline. When one account is used on two devices, the save with more progress wins, but the character (name, look and clothes) is always the one changed last (`G.takeLook` in `js/save.js`).
+The game uses the Firebase project `valerie-pickleball-world-games` for leaderboards, optional accounts with cloud saves (offered on the title screen and from the user icon on the Home Screen; guest progress stays on the device, signed-in progress stays with the account, and a new account takes the guest's progress with it), and connecting online matches. Everything else works offline. When one account is used on two devices, the save with more progress wins, but the character (name, look and clothes) is always the one changed last (`G.takeLook` in `js/save.js`).
 
 - **Sign-in methods needed:** Anonymous, Email/Password and Google. Google uses the web client id in `net.GOOGLE` (`js/net.js`); leaving it empty hides the Google buttons. The game's address, with its final slash, must be on that client's list of redirect addresses.
 - **Database:** Cloud Firestore, protected by `firestore.rules`. Players can only write their own save, their own leaderboard rows (`boards` for all time, `periods` for today and this week) and their own latest-activity note. After each match `js/road.js` shows the player's move on the Road to Gold; the points for beating stronger players online are at the top of `js/week.js`. The weekly competition (`js/week.js`) reads its places from the weekly rows, which stay for about six weeks after a week ends. Each player's own game works out their place and adds their prize, so nothing runs on a server. `online` holds one short note per player with the game open, refreshed every two minutes. `invites` holds challenges, which only the two players involved can read.

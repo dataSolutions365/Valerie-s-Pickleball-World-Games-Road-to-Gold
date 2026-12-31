@@ -50,7 +50,7 @@
   };
   L.notes = async u => (await G.net.read(G.net.db.collection('own/' + u.own + '/log').orderBy('at', 'desc').limit(3))).docs.map(d => ({ ...d.data(), t: d.data().at?.toMillis?.() || Date.now() }));
   // The pieces that wait for this admin.
-  L.todo = () => G.UPDATES.filter(u => u.own && u.may && !u.page && (G.net.owner ? ['mine', 'back'].includes(u.stage) || u.stage === 'signed' && !u.hold : G.net.admin && u.stage === 'qa'));
+  L.todo = () => G.UPDATES.filter(u => u.own && !u.live && u.may && !u.page && (G.net.owner ? ['mine', 'back'].includes(u.stage) || u.stage === 'signed' && !u.hold : G.net.admin && u.stage === 'qa'));
   // Asked once per login, and by regular players only for what is live. After a failure an admin has a button to try again.
   setInterval(() => {
     const net = G.net, id = net?.ready && !net.hold && net.known?.() && net.user ? net.user.uid + (net.admin ? ' admin' : '') : ''; if (id !== who) { const some = !!who; who = id; sig = ''; L.at = 0; L.state = ''; L.wait = null; clear(); if (some) again(); }
