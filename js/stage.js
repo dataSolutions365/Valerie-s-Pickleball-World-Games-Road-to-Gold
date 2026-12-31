@@ -66,6 +66,16 @@
     for (const b of document.querySelectorAll('[data-btn]')) { const k = b.dataset.btn, d = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('down'); inp.fire(0, k, true); }, u = () => { b.classList.remove('down'); inp.fire(0, k, false); }; b.addEventListener('pointerdown', d); b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u); b.addEventListener('contextmenu', e => e.preventDefault()); }
   };
 
+  // Two thumbs on the screen can zoom the whole page on a phone, which pushes the buttons and the score out of sight. While a
+  // game is being played the page stays still, and a page that is zoomed anyway goes back to full size when a game starts, pauses or ends. Menus can still be zoomed.
+  {
+    const vv = window.visualViewport, meta = document.querySelector('meta[name=viewport]'), css = document.createElement('style'); let act = !!inp.active, busy = 0;
+    css.textContent = 'html.still,html.still body,html.still #stage,html.still #hud,html.still #hud *{touch-action:none!important}'; document.head.append(css);
+    const unzoom = () => { if (busy || !vv || vv.scale < 1.02) return; const was = meta.content; busy = 1; meta.content = 'width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no'; setTimeout(() => { meta.content = was; scrollTo(0, 0); setTimeout(() => { busy = 0; }, 700); }, 300); };
+    const set = v => { act = !!v; document.documentElement.classList.toggle('still', act); unzoom(); }; inp.still = unzoom; Object.defineProperty(inp, 'active', { get: () => act, set, configurable: true }); set(act);
+    const stop = e => { if (act && e.cancelable && (e.type !== 'touchmove' || e.touches.length > 1)) e.preventDefault(); }; for (const e of ['gesturestart', 'gesturechange', 'touchmove', 'dblclick']) document.addEventListener(e, stop, { passive: false }); vv?.addEventListener('resize', () => act && unzoom());
+  }
+
   // ---------- particle bursts, shared by every scene ----------
   G.Burst = class {
     constructor(scene, n = 260) { this.n = n; this.i = 0; this.p = new Float32Array(n * 3).fill(-99); this.c = new Float32Array(n * 3); this.v = Array.from({ length: n }, () => [0, 0, 0, 0, 9]); const g = this.g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(this.p, 3)); g.setAttribute('color', new T.BufferAttribute(this.c, 3)); this.m = new T.Points(g, new T.PointsMaterial({ size: .17, vertexColors: true, transparent: true, map: G.blobTex(), depthWrite: false })); this.m.frustumCulled = false; scene.add(this.m); this.tmp = new T.Color(); }
