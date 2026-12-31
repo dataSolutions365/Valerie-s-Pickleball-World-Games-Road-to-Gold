@@ -11,6 +11,13 @@
   const ic = n => OWN[n] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${OWN[n]}"/></svg>` : G.ic(n), dot = n => n ? `<i class="dot">${n}</i>` : '';
   const easy = () => !!G.easy?.list().length, staff = () => !!G.net.admin && !G.kid(), todo = () => staff() ? G.locked.todo().length : 0;
   let news = [], newsAt = 0;
+  // On a computer (the update `desk`) Home also has the main game modes, the bar is bigger, and everything grows with the window. The phone keeps its own Home.
+  const BIG = matchMedia('(min-aspect-ratio:9/10) and (min-height:481px) and (min-width:900px)'), desk = () => on() && BIG.matches && G.update('desk');
+  const size = el => {
+    if (!el?.classList.contains('desk')) return; const own = +getComputedStyle(document.body).getPropertyValue('--big') || 1, k = Math.min(1.8, Math.max(1, Math.min(innerWidth / 1280, innerHeight / 720))) * own, h = innerHeight / k, w = innerWidth / k;
+    el.style.zoom = k; el.classList.toggle('tight', h < 690 || w < 1100); el.classList.toggle('tiny', h < 600 || w < 940); const t = $('.logo h1', el); if (t) M.fit(t);
+  };
+  addEventListener('resize', () => size($('#ui .shell.hb')));
 
   // ---------- game modes that came later ----------
   const tiles = () => M.tiles.filter(t => G.update(t[0])), modes = () => tiles().filter(t => t[4] === 'gold'), fresh = t => !S.seen.modes?.[t[0]];
@@ -21,7 +28,8 @@
   const coins = () => `<span class="cn">${ic('coin')}${fmt(S.coins)}</span>`;
   const card = ([id, n, d, src, isNew]) => `<button class="pt" data-go="${id}"><img src="${src}" alt="" loading="lazy"><span><b>${esc(n)}</b>${esc(d)}</span>${isNew ? '<i class="nw">New</i>' : ''}</button>`, cards = L => `<div class="pts">${L.map(card).join('')}</div>`;
   const line = (to, i, n, d, c = 0, dark = '') => `<button class="ln ${dark}" ${to}><i>${ic(i)}</i><span><b>${esc(n)}</b><em>${esc(d)}</em></span>${dot(c)}${ic('next')}</button>`, go = id => `data-go="${id}"`;
-  const page = (at, title, body, wire) => ({ html: () => `<div class="pg"><header class="top"><h2>${title}</h2>${coins()}</header><div class="pgb">${body()}</div></div>${bar(at)}`, on(el) { el.classList.add('hb'); wire?.(el); } });
+  const page = (at, title, body, wire) => ({ html: () => `<div class="pg"><header class="top"><h2>${title}</h2>${coins()}</header><div class="pgb">${body()}</div></div>${bar(at)}`, on(el) { mark(el); wire?.(el); } });
+  const mark = el => { el.classList.add('hb'); el.classList.toggle('desk', desk()); size(el); };
   const train = () => { const R = S.train, n = G.train.next(); return R.sign ? 'You finished it all' : !R.on ? 'Learn the game, step by step' : n ? G.train.count() + ' of ' + G.train.total + ' done. Next: ' + n.t : 'All done. Open it to sign off'; };
 
   // ---------- Home ----------
@@ -30,23 +38,32 @@
     if (R.on && !R.sign) return `<button class="sp" data-go="training"><i class="si">${ic('flag')}</i><span><b>Training</b>${esc(train())}</span></button>`;
     const D = G.daily(), d = G.dailyFor(D.date); return `<button class="sp" data-go="daily"><img src="${W(d.world)}" alt=""><span><i class="nw day">Today</i><b>Daily challenge</b>${D.match ? 'Won today. New one at midnight' : 'Win 150 coins'}</span></button>`;
   };
+  const MODES = [['career', 'Career', 'Climb through every world', W('beach')], ['adventure', 'Adventure', 'Treasure and quests', W('jungle')], ['cups', 'Tournaments', 'Four cups, one World Games', W('arena')], ['courses', 'Obstacle courses', 'Race the clock and rivals', W('city')]];
+  const deskHome = (chip, week, play) => {
+    const n = modes().filter(fresh).length;
+    return `<div class="tb">${chip}</div><div class="logo"><small>${esc(G.BRAND.top)}</small><h1>${esc(G.BRAND.title)}</h1></div>
+      <div class="hm"><div class="dgo">${play}${G.kid() ? '' : `<button class="btn blue hi" data-go="scores">${ic('bars')}High scores</button>`}</div>${week}
+      <div class="pts">${[...MODES, ['multi', 'Multiplayer', G.kid() ? 'Together or against, on one device' : 'Together, against, or online', W('candy')], ['practice', 'Practice', 'Drills for every shot', W('meadow')]].map(card).join('')}</div>
+      <div class="dnew">${spot()}<button class="sp all" data-go="games"><i class="si">${ic('games')}</i><span><b>All games</b>${n ? n + ' new to try' : 'See every way to play'}</span></button></div></div>${bar('menu')}`;
+  };
   SC.menu = {
     get home() { return on() ? 0 : old.home; },
     html() {
       if (!on()) return old.html(); const n = M.next(), w = G.world(n.w), kid = G.kid(), known = kid || G.net.signedIn();
-      return `<div class="tb"><button class="user" data-user>${ic('user')}<span>${esc(known || S.named ? S.name : 'Sign in')}<small>${known ? 'Level ' + G.levelInfo().level + ' · ' + G.GROUPS[G.group()].n : S.named ? 'Sign in' : 'Keep your progress safe'}</small></span></button>${coins()}${easy() ? `<button class="ez1" data-easy aria-label="Easier to play" title="Easier to play">${ic('easy')}</button>` : ''}</div>
-      <div class="logo"><small>${esc(G.BRAND.top)}</small><h1>${esc(G.BRAND.title)}</h1></div><div class="hm">${spot()}
-      <button class="sp wk" data-go="week">${ic('trophy')}<span><b>${kid ? 'Weekly goals' : 'Weekly competition'}</b><span data-wkp>${kid ? 'Finish them to earn coins' : 'Win matches to win prizes'}</span></span><span class="left"><b data-wkl></b>left</span></button>
-      <button class="btn play" data-act="go"><b>Play</b><span>Next: ${esc(w.name)}, ${G.STAGES[n.i].t.toLowerCase()}${S.set.rules === 'official' && G.STAGES[n.i].mode !== 'course' ? ', official rules' : ''}</span></button></div>${bar('menu')}`;
+      const chip = `<button class="user" data-user>${ic('user')}<span>${esc(known || S.named ? S.name : 'Sign in')}<small>${known ? 'Level ' + G.levelInfo().level + ' · ' + G.GROUPS[G.group()].n : S.named ? 'Sign in' : 'Keep your progress safe'}</small></span></button>${coins()}${easy() ? `<button class="ez1" data-easy aria-label="Easier to play" title="Easier to play">${ic('easy')}</button>` : ''}`;
+      const week = `<button class="sp wk" data-go="week">${ic('trophy')}<span><b>${kid ? 'Weekly goals' : 'Weekly competition'}</b><span data-wkp>${kid ? 'Finish them to earn coins' : 'Win matches to win prizes'}</span></span><span class="left"><b data-wkl></b>left</span></button>`;
+      const play = `<button class="btn play" data-act="go"><b>Play</b><span>Next: ${esc(w.name)}, ${G.STAGES[n.i].t.toLowerCase()}${S.set.rules === 'official' && G.STAGES[n.i].mode !== 'course' ? ', official rules' : ''}</span></button>`;
+      if (desk()) return deskHome(chip, week, play);
+      return `<div class="tb">${chip}</div><div class="logo"><small>${esc(G.BRAND.top)}</small><h1>${esc(G.BRAND.title)}</h1></div><div class="hm">${spot()}${week}${play}</div>${bar('menu')}`;
     },
-    on(el, p) { if (!on()) return old.on(el, p); el.classList.add('hb'); M.fit($('.logo h1', el)); $('[data-user]', el).onclick = M.user; M.week(el); $('[data-act=go]', el).onclick = () => { const n = M.next(); G.play.stage(n.w, n.i); }; const e = $('[data-easy]', el); if (e) e.onclick = openEasy; },
+    on(el, p) { if (!on()) return old.on(el, p); mark(el); M.fit($('.logo h1', el)); $('[data-user]', el).onclick = M.user; M.week(el); $('[data-act=go]', el).onclick = () => { const n = M.next(); G.play.stage(n.w, n.i); }; const e = $('[data-easy]', el); if (e) e.onclick = openEasy; },
   };
   const openEasy = () => { G.easy.back = 'menu'; ui.show('easy'); };
 
   // ---------- the other pages ----------
   SC.games = page('games', 'Games', () => {
     const L = modes().map(t => [t[0], t[2], t[3], pic(t), fresh(t)]), N = L.filter(x => x[4]).reverse(), rest = L.filter(x => !x[4]);
-    return (N.length ? '<h3>New</h3>' + cards(N) : '') + '<h3>Road to Gold</h3>' + cards([['career', 'Career', 'Climb through every world', W('beach')], ['adventure', 'Adventure', 'Treasure and quests', W('jungle')], ['cups', 'Tournaments', 'Four cups, one World Games', W('arena')], ['courses', 'Obstacle courses', 'Race the clock and rivals', W('city')]])
+    return (N.length ? '<h3>New</h3>' + cards(N) : '') + '<h3>Road to Gold</h3>' + cards(MODES)
       + '<h3>Quick play</h3>' + cards([['daily', 'Daily challenge', 'New every day', W('snow')], ['practice', 'Practice', 'Drills for every shot', W('meadow')], ...rest]);
   });
   SC.me = page('me', 'My player', () => { const p = G.skillPoints(); return `<div class="lns">${line(go('locker'), 'shirt', 'Locker', 'Clothes, paddles, dances and serves')}${line('data-skills', 'star', 'Skills', `Level ${G.levelInfo().level}, ${p === 1 ? '1 point' : p + ' points'} to spend`, p)}${tiles().filter(t => t[4] !== 'gold').map(t => line(go(t[0]), t[1], t[2], t[3] || 'See where you are')).join('')}${line(go('team'), 'shield', 'Team', 'Your team and doubles partner')}${line(go('ranks'), 'crown', 'Ranks', 'You are a ' + G.RANKS[G.rank()].n)}${line(go('awards'), 'trophy', 'Awards', 'Trophies, badges and achievements')}</div>`; }, el => { $('[data-skills]', el).onclick = () => ui.show('locker', { tab: 'skills' }); });
@@ -58,7 +75,7 @@
   // ---------- getting around ----------
   // The back arrow returns to the page the player came from. The training strip and the admin buttons have their places on the pages, so the old strip stays away from them.
   let last = 'menu', sig = ''; const show = ui.show, coach = ui.coach;
-  const state = () => on() + '|' + [G.skillPoints(), S.coins, todo(), news.length, staff(), G.net.owner, easy(), G.kid(), S.name, G.net.signedIn(), tiles().map(t => t[0] + fresh(t))].join();
+  const state = () => on() + '|' + desk() + '|' + [G.skillPoints(), S.coins, todo(), news.length, staff(), G.net.owner, easy(), G.kid(), S.name, G.net.signedIn(), tiles().map(t => t[0] + fresh(t))].join();
   ui.show = (id, p) => {
     const was = ui.at; if (HUBS.includes(id)) { if (!on()) id = 'menu'; last = id; } else if (M.tiles.some(t => t[0] === id) && !S.seen.modes?.[id]) { S.seen.modes = { ...S.seen.modes, [id]: 1 }; G.save(); }
     show(id, p); if (HUBS.includes(ui.at)) sig = state(); if (!on()) return;
@@ -73,7 +90,7 @@
   };
   setInterval(() => { look(); link(); }, 1000);
 
-  M.go.bar = () => ui.show('menu');
+  M.go.bar = M.go.desk = () => ui.show('menu');
 
   // ---------- the first screen ----------
   // A small link under the sign-in buttons, once there is something to pick.
