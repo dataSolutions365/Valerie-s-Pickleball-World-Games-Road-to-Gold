@@ -84,7 +84,7 @@ G.STAGES = [
   { t: 'Opening match', mode: 'singles', to: 5, wx: 0, haz: false },
   { t: 'Obstacle course', mode: 'course' },
   { t: 'Doubles clash', mode: 'doubles', to: 5, wx: 1, haz: true },
-  { t: 'Hazard match', mode: 'singles', to: 7, wx: 2, haz: true },
+  { t: 'Hazard match', mode: 'singles', to: 7, wx: 2, haz: true, sure: true },
   { t: 'World champion', mode: 'singles', to: 11, wx: 1, haz: true, boss: true },
 ];
 G.stageSkill = (lv, si) => G.clamp(.06 + (lv * 5 + si) / 55 * .92 + (si === 4 ? .06 : 0), 0, 1);
