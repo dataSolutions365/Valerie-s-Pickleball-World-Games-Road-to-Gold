@@ -23,7 +23,7 @@
   G.DeskView = class {
     // o: { world, wx, lines: cues for G.caster.tell, onLine(words, who, i), onEnd() }
     constructor(o) {
-      this.o = o; Object.assign(this, G.newScene(G.buildWorld(o.world, { weather: o.wx?.[0] }))); const s = this.scene, add = (...m) => s.add(...m), Z = this.z = 11.6; this.t0 = 0; this.i = -1; this.next = .9; this.who = -1; this.k = 0;
+      this.o = o; Object.assign(this, G.newScene(G.buildWorld(o.world, { weather: o.wx?.[0] }))); const s = this.scene, add = (...m) => s.add(...m), Z = this.z = 11.6; this.t0 = 0; this.i = -1; this.next = .9; this.who = -1; this.k = 0; this.ready = false;
       const LOOK = [{ gender: 'boy', skin: '#c98d5f', hair: 'side', hairCol: '#2b1b12', top: 'tux', bottom: 'jeans', botCol: '#1d2440', bod: 'big' }, { gender: 'girl', skin: '#8d5a3a', hair: 'bob', hairCol: '#1b1210', top: 'polo', topCol: '#c4263a', bottom: 'jeans', botCol: '#1d2440', face: 'lashes' }];
       this.cs = LOOK.map((l, i) => {
         const c = G.buildChar(l), P = c.parts, H = P.mouth.parent, black = M('#15171f'); c.root.position.set(i ? .62 : -.62, .3, Z - .75); P.hold.visible = false; add(c.root);

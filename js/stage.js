@@ -1,6 +1,6 @@
 // Renderer, frame loop, and input from keyboard, touch and gamepad.
 (() => {
-  const T = THREE, S = G.S; let renderer, cur = null, last = 0, slowFrames = 0, frames = 0; const $ = id => document.getElementById(id);
+  const T = THREE, S = G.S; let renderer, cur = null, scr = null, first = 0, drawn = 0, last = 0, slowFrames = 0, frames = 0; const $ = id => document.getElementById(id);
   const stage = G.stage = {
     t: 0, w: 1, h: 1, paused: false, get cur() { return cur; },
     init(canvas) {
@@ -9,11 +9,15 @@
     quality(low = S.set.quality === 'low') { stage.low = low; renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = !low; if (cur) { cur.scene.traverse(o => { if (o.isDirectionalLight) o.castShadow = !low; if (o.material) o.material.needsUpdate = true; }); } stage.resize(); },
     resize() { const el = renderer.domElement.parentElement, w = stage.w = el.clientWidth || innerWidth, h = stage.h = el.clientHeight || innerHeight; renderer.setSize(w, h, false); if (cur) { cur.camera.aspect = w / h; cur.frame?.(w / h); cur.camera.updateProjectionMatrix(); } },
     // scene object: { scene, camera, update(dt,t), frame(aspect), dispose() }
-    set(o) { if (cur && cur !== o) { cur.dispose?.(); if (cur.scene) G.dispose(cur.scene); } cur = o; stage.paused = false; if (o) stage.resize(); slowFrames = frames = 0; },
-    tick(dt) { if (!cur) return; if (!stage.paused) { stage.t += dt; pad(); cur.update?.(dt, stage.t); } renderer.render(cur.scene, cur.camera); },
+    set(o) { if (cur && cur !== o) { cur.dispose?.(); if (cur.scene) G.dispose(cur.scene); } cur = o; stage.paused = false; if (o) stage.resize(); slowFrames = frames = 0; curtain(o); },
+    tick(dt) { if (!cur) return; if (!stage.paused) { stage.t += dt; pad(); cur.update?.(dt, stage.t); } renderer.render(cur.scene, cur.camera); lift(); },
   };
+  // The loading screen over the start of a game. It gets a moment to appear, then the new world is drawn behind it, and it goes once that has worked.
+  // A view with ready: false keeps it up until it is ready, for 7 seconds at most.
+  const MOMENT = 450, curtain = o => { scr?.close(); scr = null; if (!o || o instanceof G.MenuView || !G.loading.on()) return; scr = G.loading.game(o); first = performance.now() + MOMENT; drawn = 0; const h = scr; setTimeout(() => h.close(), 9000); };
+  const lift = () => { if (!scr || ++drawn < 3 || cur.ready === false && performance.now() - first < 7000) return; scr.close(); scr = null; };
   function loop(ms) {
-    requestAnimationFrame(loop); if (stage.manual) return; const dt = Math.min(.05, (ms - last) / 1000 || .016); last = ms; if (document.hidden) return; stage.tick(dt);
+    requestAnimationFrame(loop); if (stage.manual) return; const dt = Math.min(.05, (ms - last) / 1000 || .016); last = ms; if (document.hidden || scr && ms < first) return; stage.tick(dt);
     if (S.set.quality === 'auto' && !stage.low && !stage.paused) { frames++; if (dt > .034) slowFrames++; if (frames > 150) { if (slowFrames > 95) stage.quality(true); frames = slowFrames = 0; } }
   }
   G.newScene = world => { const s = new T.Scene(); s.add(world); s.fog = world.userData.fog; const c = new T.PerspectiveCamera(45, 1, .1, 420); return { scene: s, camera: c, world }; };
