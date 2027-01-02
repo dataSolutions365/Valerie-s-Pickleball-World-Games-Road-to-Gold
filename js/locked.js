@@ -6,9 +6,16 @@
 // (AES-GCM, the first 12 bytes are the iv), whose key is only in its document, or else at plan/sounds. Never put a key, or what is inside a locked
 // file, in this repository. An opened file adds itself to G.UPDATES and G.menus.
 (() => {
-  const L = G.locked = { state: '', wait: null, at: 0 }, done = {}, KEEP = 'rtg-live'; let who = '', sig = '';
-  const open = async (f, key) => {
-    const r = await fetch('locked/' + f + '.bin', { cache: 'no-cache' }); if (!r.ok) throw Error('file'); const b = await r.arrayBuffer();
+  const L = G.locked = { state: '', wait: null, at: 0, got: 0, of: 0 }, done = {}, KEEP = 'rtg-live'; let who = '', sig = '';
+  // Downloads a file. Gives up only when nothing has arrived for a while, so a big file on a slow connection gets the time it needs.
+  const get = async f => {
+    const stop = new AbortController(); let t = 0; const alive = () => { clearTimeout(t); t = setTimeout(() => stop.abort(), 20000); }; alive();
+    try {
+      const r = await fetch('locked/' + f + '.bin', { cache: 'no-cache', signal: stop.signal }); if (!r.ok) throw Error('file'); const q = r.body.getReader(), L = [];
+      for (;;) { const { done, value } = await q.read(); if (done) break; L.push(value); alive(); } return await new Blob(L).arrayBuffer();
+    } finally { clearTimeout(t); }
+  };
+  const open = async (f, key, b) => {
     const k = await crypto.subtle.importKey('raw', Uint8Array.from(atob(key), c => c.charCodeAt(0)), 'AES-GCM', false, ['decrypt']), code = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12)));
     if (done[f]) return; const n = G.UPDATES.length; (0, eval)(code); done[f] = 1; G.UPDATES.slice(n).forEach(u => { u.own = f; u.file = true; });
   };
@@ -22,10 +29,12 @@
   const read = async () => {
     const id = who, net = G.net, all = net.db.collection('own'), got = {}; let key = '', bad = null;
     const docs = (await net.read(net.owner ? all : net.admin ? all.where('show', '==', true) : all.where('stage', '==', 'live'))).docs;
+    // All files download at once, and are then opened in the order of the list. got and of are for the loading screen.
+    const bin = {}; for (const { id: f } of docs) if (!done[f] && !mine(f).length) { bin[f] = get(f); bin[f].then(() => { if (id === who) L.got++; }, () => { }); } L.got = 0; L.of = Object.keys(bin).length;
     for (const d of docs) {
       const x = d.data(), f = d.id; if (id !== who) return false;
       try {
-        if (!done[f] && !mine(f).length) { if (!x.key && !key && net.admin) key = String((await net.read(net.db.doc('plan/sounds'))).data()?.key || ''); await open(f, x.key || key); }
+        if (bin[f]) { if (!x.key && !key && net.admin) key = String((await net.read(net.db.doc('plan/sounds'))).data()?.key || ''); await open(f, x.key || key, await bin[f]); }
         got[f] = x;
       } catch (e) { bad = e; }
     }
@@ -51,9 +60,12 @@
   L.notes = async u => (await G.net.read(G.net.db.collection('own/' + u.own + '/log').orderBy('at', 'desc').limit(3))).docs.map(d => ({ ...d.data(), t: d.data().at?.toMillis?.() || Date.now() }));
   // The pieces that wait for this admin.
   L.todo = () => G.UPDATES.filter(u => u.own && !u.live && u.may && !u.page && (G.net.owner ? ['mine', 'back'].includes(u.stage) || u.stage === 'signed' && !u.hold : G.net.admin && u.stage === 'qa'));
+  const login = () => { const net = G.net; return net?.ready && !net.hold && net.known?.() && net.user ? net.user.uid + (net.admin ? ' admin' : '') : ''; };
+  // Has everything for the player who is signed in now arrived, or failed?
+  L.settled = () => login() === who && (L.state === 'open' || L.state === 'fail');
   // Asked once per login, and by regular players only for what is live. After a failure an admin has a button to try again.
   setInterval(() => {
-    const net = G.net, id = net?.ready && !net.hold && net.known?.() && net.user ? net.user.uid + (net.admin ? ' admin' : '') : ''; if (id !== who) { const some = !!who; who = id; sig = ''; L.at = 0; L.state = ''; L.wait = null; clear(); if (some) again(); }
+    const id = login(); if (id !== who) { const some = !!who; who = id; sig = ''; L.at = 0; L.state = ''; L.wait = null; clear(); if (some) again(); }
     if (id && G.menus && G.ui?.at && !L.state) L.load();
   }, 1000);
 })();

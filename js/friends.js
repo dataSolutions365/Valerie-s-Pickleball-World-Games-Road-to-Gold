@@ -69,7 +69,7 @@
     G.play.leave(); ui().show('menu'); let L = null, over = false, timer = 0;
     const stop = () => { over = true; joining = null; clearTimeout(timer); F.done(); }, fail = t => { if (over) return; stop(); L?.drop(); ui().closeModal(); ui().modal({ title: 'No game this time', text: t, no: () => ui().closeModal(), noLabel: 'OK', over: true }); };
     const say = t => { const p = document.querySelector('.modal .panel p'); if (p) p.textContent = t; };
-    ui().modal({ title: 'Joining ' + v.name, text: 'Connecting…', over: true, noLabel: 'Leave', no: () => { stop(); L?.close(); net.db.doc('invites/' + v.id).delete().catch(() => { }); ui().closeModal(); } }); timer = setTimeout(() => fail(v.name + ' could not be reached.'), 45000);
+    ui().modal({ title: 'Joining ' + v.name, text: 'Connecting…', over: true, noLabel: 'Leave', no: () => { stop(); L?.close(); net.db.doc('invites/' + v.id).delete().catch(() => { }); ui().closeModal(); } }); G.loading.dialog(); timer = setTimeout(() => fail(v.name + ' could not be reached.'), 45000);
     joining = { id: v.id, fail, go: async code => { try {
       L = await net.join(code); if (over) return L.drop(); L.onDrop = () => fail('Could not connect. Some networks block direct play. Try the same Wi-Fi.');
       const ready = () => { clearTimeout(timer); timer = setTimeout(() => fail('The game did not start.'), 70000); say('Connected. Waiting for ' + v.name + ' to start…'); const P = new net.Party([L], false); P.onLeft = () => fail(v.name + ' left.'); P.onMsg = d => { const c = d.t === 'start' && net.cleanStart(d); if (!c || over) return; over = true; joining = null; clearTimeout(timer); G.play.together(P, c); }; }; if (L.peer) ready(); else L.onReady = ready;
@@ -88,7 +88,7 @@
     sending = { stop };
     const draw = () => {
       if (over) return; const ready = T.filter(p => p.st === 'in'), wait = T.some(p => p.st === 'wait' || p.st === 'yes'); if (ready.length && !wait) return begin(ready);
-      ui().modal({ title: ready.length || wait ? 'Challenge sent' : 'No game this time', text: game(o.kind)[1] + place(o) + (o.kind === 'course' ? '' : '. ' + F.terms(o)), html: `<div class="list">${T.map(p => `<div class="item"><i class="num">${esc(p.name[0])}</i><div><b>${esc(p.name)}</b><span>${word[p.st]}</span></div></div>`).join('')}</div>`, over: true, yes: ready.length ? 'Start now' : wait ? '' : 'Try again', go: () => ready.length ? begin(ready) : (stop(), F.send(o)), noLabel: wait ? 'Cancel' : 'Close', no: () => { stop(); ui().closeModal(); } });
+      ui().modal({ title: ready.length || wait ? 'Challenge sent' : 'No game this time', text: game(o.kind)[1] + place(o) + (o.kind === 'course' ? '' : '. ' + F.terms(o)), html: `<div class="list">${T.map(p => `<div class="item"><i class="num">${esc(p.name[0])}</i><div><b>${esc(p.name)}</b><span>${word[p.st]}</span></div></div>`).join('')}</div>`, over: true, yes: ready.length ? 'Start now' : wait ? '' : 'Try again', go: () => ready.length ? begin(ready) : (stop(), F.send(o)), noLabel: wait ? 'Cancel' : 'Close', no: () => { stop(); ui().closeModal(); } }); if (wait) G.loading.dialog();
     };
     const set = (p, st) => { if (over || p.st === st) return; p.st = st; if (st === 'no' || st === 'busy' || st === 'none' || st === 'bad') { p.off?.(); if (p.L) { p.L.onDrop = null; p.L.cancel?.(); p.L.drop(); p.L = null; } } draw(); };
     const begin = got => {

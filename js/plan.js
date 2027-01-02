@@ -44,7 +44,7 @@
   };
   const sound = (el, key) => {
     const say = $('span', el), load = async () => {
-      say.textContent = 'Loading…'; say.hidden = false;
+      say.innerHTML = G.loading.mini('Loading…', true); say.hidden = false;
       try {
         const a = document.createElement('audio'); a.controls = true; a.preload = 'metadata'; a.setAttribute('aria-label', $('b', el).textContent); a.src = URL.createObjectURL(await unlock(el.dataset.sound, key)); say.hidden = true; el.append(a);
         a.onplay = () => { $$('.plan audio', document).forEach(x => x !== a && x.pause()); G.trySong(null); const t = setInterval(() => { if (!a.isConnected) a.pause(); if (a.paused) { clearInterval(t); if (!$$('.plan audio', document).some(x => !x.paused)) G.musicAgain(); } }, 250); };
@@ -76,7 +76,7 @@
 
   G.planTab = async box => {
     stop?.(); stop = null;
-    const again = () => { if (box.isConnected) box.innerHTML = '<p>Still loading. Trying the connection again…</p>'; };
+    const again = () => { if (box.isConnected) box.innerHTML = G.loading.line('Still loading. Trying the connection again…', true); };
     const [doc, extra] = await Promise.all([net.read(net.db.doc('plan/current'), again), net.read(net.db.doc('plan/sounds')).then(d => d.exists ? d.data() : {}, () => ({}))]); if (!box.isConnected) return;
     if (!doc.exists) { box.innerHTML = '<p>The plan hasn’t been added yet.</p>'; return; }
     const P = parse({ ...doc.data(), extra: extra.questions }), secOf = id => P.secs.find(s => s.id === id), about = id => P.all.filter(q => q.sec === id); P.groups.push({ t: IDEAS, Q: [] }); let N = [], got = false, from = '', show = 'all'; const NEW = new Set(); // notes labelled New until the page is left
@@ -114,7 +114,7 @@
     const newsBox = () => {
       const w = $('[data-w]', box), rows = P.all.map(q => { const L = N.filter(n => n.q === q.id), nw = L.filter(n => fresh(n) || NEW.has(n.id)); return { q, n: nw.at(-1) || L.at(-1), first: nw[0] || L.at(-1), k: nw.filter(fresh).length, was: !!nw.length }; }).filter(x => x.n).sort((a, b) => b.was - a.was || b.n.t - a.n.t);
       const k = rows.reduce((a, x) => a + x.k, 0), many = rows.filter(x => x.was).length, L = rows.slice(0, Math.min(6, Math.max(3, many)));
-      const h = !got ? '<h3>Checking for new responses…</h3>' : `<h3>${k ? k === 1 ? '1 new response for you' : k + ' new responses for you' : 'Nothing new for you'}</h3>${!k && L.length ? '<p>These are the latest responses.</p>' : ''}` + L.map(x => `<div class="nr ${x.k ? 'on' : ''}"><p><b>${x.n.uid === net.user?.uid ? 'You' : esc(x.n.name)}</b> ${DID[x.n.kind] || DID.note}${x.k ? ` <i class="nw">${x.k > 1 ? x.k + ' new' : 'New'}</i>` : ''}<span>${esc(when(x.n.t))}</span></p><p class="on-q">${esc(x.q.t)}</p>${x.n.kind === 'open' || x.n.kind === 'question' ? '' : `<p class="last">${esc(x.n.text)}</p>`}${mark(x.n)}<button class="btn ${x.k ? 'blue' : ''}" data-see="${esc(x.q.id)}" data-at="${esc(x.first.id)}">${x.k ? 'Read and reply' : 'Go to it'}</button></div>`).join('') + (many > L.length ? `<button class="btn wide" data-more>See all ${many} questions with something new</button>` : '');
+      const h = !got ? '<h3>Checking for new responses…</h3>' + G.loading.line('Loading the notes…', true) : `<h3>${k ? k === 1 ? '1 new response for you' : k + ' new responses for you' : 'Nothing new for you'}</h3>${!k && L.length ? '<p>These are the latest responses.</p>' : ''}` + L.map(x => `<div class="nr ${x.k ? 'on' : ''}"><p><b>${x.n.uid === net.user?.uid ? 'You' : esc(x.n.name)}</b> ${DID[x.n.kind] || DID.note}${x.k ? ` <i class="nw">${x.k > 1 ? x.k + ' new' : 'New'}</i>` : ''}<span>${esc(when(x.n.t))}</span></p><p class="on-q">${esc(x.q.t)}</p>${x.n.kind === 'open' || x.n.kind === 'question' ? '' : `<p class="last">${esc(x.n.text)}</p>`}${mark(x.n)}<button class="btn ${x.k ? 'blue' : ''}" data-see="${esc(x.q.id)}" data-at="${esc(x.first.id)}">${x.k ? 'Read and reply' : 'Go to it'}</button></div>`).join('') + (many > L.length ? `<button class="btn wide" data-more>See all ${many} questions with something new</button>` : '');
       if (w.was === h) return; w.was = h; w.innerHTML = h;
       $$('[data-see]', w).forEach(b => b.onclick = () => { const { see, at } = b.dataset; pick('all'); const el = $('#pq-' + see, box); el.look(); const at1 = $(`[data-id="${at}"]`, el) || el, far = at1.getBoundingClientRect().top - el.getBoundingClientRect().top > el.closest('.panel').clientHeight * .6; go(far ? at1 : el, [at1]); }); // the question stays in sight unless its notes are long
       const m = $('[data-more]', w); if (m) m.onclick = () => { pick('new'); go($('#pq', box), []); };

@@ -145,7 +145,7 @@
     const course = c.kind === 'course', res = pl.map(() => undefined), show = v => v === null ? 'left' : course ? v.toFixed(2) + ' s' : String(v), sc = pl.map(() => 0); let mine = false, timer = 0, last = -1;
     const check = () => {
       if (ended || !mine) return; const wait = others.filter(i => res[i] === undefined);
-      if (wait.length) { ui().modal({ title: show(res[you]), text: 'Waiting for ' + wait.map(i => pl[i].name).join(' and ') + ' to finish…', no: () => { clearTimeout(timer); quit(); }, noLabel: 'Leave' }); return; }
+      if (wait.length) { ui().modal({ title: show(res[you]), text: 'Waiting for ' + wait.map(i => pl[i].name).join(' and ') + ' to finish…', no: () => { clearTimeout(timer); quit(); }, noLabel: 'Leave' }); G.loading.dialog(); return; }
       clearTimeout(timer); end(); G.train.together(c); const o = pl.map((q, i) => i).sort((a, b) => res[a] === null ? 1 : res[b] === null ? -1 : course ? res[a] - res[b] : res[b] - res[a]), best = res[o[0]], top = o.filter(i => res[i] === best), win = res[you] === best;
       ui().result({ title: top.length > 1 && win ? 'It’s a tie!' : win ? 'You win!' : pl[o[0]].name + ' wins', score: show(res[you]), sub: o.map((i, k) => (k + 1) + '. ' + (i === you ? 'You' : pl[i].name) + ' ' + show(res[i])).join(' · '), ...pay(win), again, home: out });
     };

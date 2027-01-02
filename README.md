@@ -59,6 +59,8 @@ The Coins tab shows designs that are still being decided. They are in a locked f
 
 **My section and the check-off steps.** The owner is the admin whose `staff` document has `owner: true`. New pieces land in their My section, under More, and go through three checks: the owner checks a piece off, the other admin tests it (Admin, Testing) and signs it off or sends it back with a note, and the owner's last check puts it live. A piece is an entry in `js/updates.js` with `own`, its id; its code asks `G.update('id')`. Where it stands is in the database at `own/<id>`: `stage`, `show` and `hold`. On hold it can be tested but not go live. Players read the live ones once they are connected; for players under 13, who never connect, set `live: true` in `js/updates.js` afterwards.
 
+**Loading screens.** `js/loading.js` has everything that shows while the player waits: the full screen with the bouncing ball (`open`, `during`), the same ball inside a page (`line`) or a dialog (`dialog`), and a small one beside text (`mini`). Use them for anything that takes time. My section and Admin always show them; for players they are the update `loads`. Games get the screen by themselves, from `js/stage.js`.
+
 A piece can also be private: one locked file, `locked/<id>.bin`, opened by `js/locked.js`, with its own `key` in that document. What is inside a locked file, and any key, does not belong in this repository.
 
 ## Run it on your computer
