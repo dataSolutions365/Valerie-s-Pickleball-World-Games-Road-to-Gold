@@ -30,6 +30,10 @@
 <link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)" href="icons/launch-1242x2688.jpg">
 <link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="icons/launch-828x1792.jpg">
 <link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="icons/launch-750x1334.jpg">
+<script>
+// On a weak connection one of the game's files can get lost. The game then looked fine, but no game would start. The check is at the end of this page.
+window.lost = []; addEventListener('error', e => { const t = e.target; if (lost && t && (t.tagName === 'SCRIPT' || t.rel === 'stylesheet')) lost.push(t.src || t.href); }, true);
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -101,5 +105,14 @@
 <script src="js/play.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/home.js"></script>
+<script>
+// Something got lost: open the page again, twice at most, and after that say so, with a button. Files that are added later (sign-in) don't count.
+(() => {
+  const gone = lost, K = 'reopened'; let n = 9; lost = null; try { n = +sessionStorage.getItem(K) || 0; if (gone.length) sessionStorage.setItem(K, n + 1); else sessionStorage.removeItem(K); } catch (e) { }
+  if (!gone.length) return; console.warn('lost on the way:', gone.join(' ')); if (n < 2) return location.reload();
+  document.body.innerHTML = '<div role="alert" style="position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;background:#10264a;color:#fff;font:600 18px/1.4 Figtree,system-ui,sans-serif"><h1 style="margin:0;font-size:28px">The game did not load all the way</h1><p style="margin:0;max-width:26em">The connection is weak right now. Your progress is safe.</p><button style="border:0;border-radius:16px;padding:14px 28px;background:#ffc531;color:#10264a;font:inherit">Try again</button></div>';
+  const b = document.querySelector('button'); b.focus(); b.onclick = () => { try { sessionStorage.removeItem(K); } catch (e) { } location.reload(); };
+})();
+</script>
 </body>
 </html>
