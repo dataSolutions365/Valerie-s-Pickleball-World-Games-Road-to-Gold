@@ -63,10 +63,17 @@
   inp.steerMouse = (ok, s) => { document.body.classList.toggle('mouse', ok); const p = pads[0]; p.mx = s?.x || 0; p.mz = s?.z || 0; p.a = s?.a ?? null; p.to = s?.to || null; merge(p); };
   // floating stick on the left, buttons on the right
   inp.bindTouch = () => {
-    const zone = $('stickzone'), base = $('stick'), knob = $('knob'); let id = null, ox = 0, oy = 0; const p = pads[0];
-    zone.addEventListener('pointerdown', e => { if (id !== null) return; id = e.pointerId; zone.setPointerCapture(id); ox = e.clientX; oy = e.clientY; const r = zone.getBoundingClientRect(); base.style.left = ox - r.left + 'px'; base.style.top = oy - r.top + 'px'; base.classList.add('on'); e.preventDefault(); });
-    zone.addEventListener('pointermove', e => { if (e.pointerId !== id) return; let x = (e.clientX - ox) / 46, y = (e.clientY - oy) / 46; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } p.sx = x; p.sz = y; merge(p); knob.style.transform = `translate(${x * 34}px,${y * 34}px)`; });
-    const up = e => { if (e.pointerId !== id) return; id = null; p.sx = p.sz = 0; merge(p); knob.style.transform = ''; base.classList.remove('on'); base.style.left = base.style.top = ''; }; zone.addEventListener('pointerup', up); zone.addEventListener('pointercancel', up);
+    // A phone sometimes never says that a finger was lifted. So the stick always follows the newest finger, and lets go once the phone's own
+    // list of touches has none left on it. downs: where each finger on the stick started.
+    const zone = $('stickzone'), base = $('stick'), knob = $('knob'), downs = new Map(); let id = null; const p = pads[0];
+    const still = () => { p.sx = p.sz = 0; merge(p); knob.style.transform = ''; };
+    const free = () => { downs.clear(); if (id === null) return; id = null; still(); base.classList.remove('on'); base.style.left = base.style.top = ''; };
+    const take = (i, [x, y]) => { id = i; still(); const r = zone.getBoundingClientRect(); base.style.left = x - r.left + 'px'; base.style.top = y - r.top + 'px'; base.classList.add('on'); };
+    zone.addEventListener('pointerdown', e => { e.preventDefault(); const o = [e.clientX, e.clientY]; downs.set(e.pointerId, o); take(e.pointerId, o); try { zone.setPointerCapture(e.pointerId); } catch (q) { } });
+    addEventListener('pointermove', e => { if (e.pointerId !== id) return; const [ox, oy] = downs.get(id); let x = (e.clientX - ox) / 46, y = (e.clientY - oy) / 46; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } p.sx = x; p.sz = y; merge(p); knob.style.transform = `translate(${x * 34}px,${y * 34}px)`; });
+    // With two fingers on the stick, lifting the newest gives it back to the other one.
+    const up = e => { if (!downs.delete(e.pointerId) || e.pointerId !== id) return; const o = [...downs].pop(); if (o) take(...o); else free(); }; for (const e of ['pointerup', 'pointercancel']) addEventListener(e, up);
+    for (const t of ['touchstart', 'touchend', 'touchcancel']) addEventListener(t, e => { if (downs.size && ![...e.touches].some(f => zone.contains(f.target))) free(); }, { capture: true, passive: true });
     for (const b of document.querySelectorAll('[data-btn]')) { const k = b.dataset.btn, d = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); b.classList.add('down'); inp.fire(0, k, true); }, u = () => { b.classList.remove('down'); inp.fire(0, k, false); }; b.addEventListener('pointerdown', d); b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u); b.addEventListener('contextmenu', e => e.preventDefault()); }
   };
 
